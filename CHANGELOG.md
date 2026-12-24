@@ -16,7 +16,7 @@ A rewrite with a new API. The README explains how to [come from version 1](READM
 - Phrases next to the short forms, in any order: `next fri 5pm`, `3 days before end of month`,
   `first monday of june`, `in two weeks`, `w30`, `q3`, `tonight at 9`, `half past 5`, `17-may-24`,
   `first 3 days of june`, `2 weeks starting monday`, `in 2 and a half hours`, `9-5 friday`, `first half of june`,
-  `mon - fri next week`, `weekend after next`, `within the next week`, `june 3 for 2 weeks`.
+  `mon - fri next week`, `weekend after next`, `within the next week`, `june 3 for 2 weeks`, `week ending friday`.
 - Spanish, Italian, Dutch and Portuguese, regional conventions such as `en-GB`, and `defineLocale`,
   which takes whatever is missing from `Intl`.
 - Time zones with daylight saving, holidays, other weekends, limits, own shortcuts, and `prefer` to

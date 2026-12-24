@@ -102,7 +102,11 @@ export const pt = defineLocale({
     ['dezessete', 'dezassete'], ['dezoito'], ['dezenove', 'dezanove'], ['vinte'],
     ['vinte e um', 'vinte e uma'], ['vinte e dois'], ['vinte e três'], ['vinte e quatro'], ['vinte e cinco'], ['vinte e seis'],
     ['vinte e sete'], ['vinte e oito'], ['vinte e nove'], ['trinta'], ['trinta e um'],
-    ...largerNumbers({ 40: 'quarenta', 45: 'quarenta e cinco', 50: 'cinquenta', 60: 'sessenta', 90: 'noventa', 100: 'cem' }),
+    ...largerNumbers(
+      ['trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'],
+      ['um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'],
+      (ten, unit) => ({ um: ['um', 'uma'], dois: ['dois', 'duas'] }[unit] ?? [unit]).map((name) => `${ten} e ${name}`), 'cem',
+    ),
   ],
   ordinals: [
     ['primeiro', 'primeira', 'primeiros', 'primeiras'], ['segundo', 'segunda', '2ª'], ['terceiro', 'terceira', '3ª'],

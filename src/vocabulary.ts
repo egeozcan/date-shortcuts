@@ -49,6 +49,8 @@ export type Meaning =
   | { type: 'before' }
   /** "2 weeks starting Monday". */
   | { type: 'starting' }
+  /** "week ending Friday". */
+  | { type: 'ending' }
   /** "for", as in "Friday for 3 days". */
   | { type: 'lasting' }
   /** `from` is set if the word also begins a range: "Friday from 2 to 4". */
@@ -62,7 +64,8 @@ export type Meaning =
   /** `isDay` where the word means a day as well, like the Spanish "mañana". */
   | { type: 'time'; seconds: number; part?: true; twelve?: true; isDay?: true }
   /** Minutes after or before a full hour: "half past", "y cuarto". */
-  | { type: 'minutes'; value: number }
+  /** `isHalf` is set for the "half" in "a half hour", unlike the one in "2 and a half hours". */
+  | { type: 'minutes'; value: number; isHalf?: true }
   /** What stands behind the hour and the minutes in Turkish: "5'i 10 geçe", "5'e 10 var". */
   | { type: 'minuteMark'; value: 1 | -1 }
   /** `seconds` is the time for "tomorrow am", where nothing says which hour. */
@@ -226,6 +229,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   const froms = folded(words.from);
   add(words.after, (form) => ({ type: 'after', ...(froms.has(form) && { from: true }) }));
   add(words.starting, { type: 'starting' });
+  add(words.ending, { type: 'ending' });
   add(words.lasting, { type: 'lasting' });
   // The Italian "prima settimana" is the first week, and not a week ago.
   const firsts = folded(locale.ordinals.flat());
@@ -258,7 +262,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     const days = folded(words.tomorrow);
     add(names, (form) => ({ type: 'time', seconds: times[part], ...(PARTS.has(part) ? { part: true } : { twelve: true }), ...(days.has(form) && { isDay: true }) }));
   }
-  for (const [phrase, value] of Object.entries(locale.minutes)) add([phrase], { type: 'minutes', value });
+  for (const [phrase, value] of Object.entries(locale.minutes)) add([phrase], { type: 'minutes', value, ...(words.half?.includes(phrase) && { isHalf: true as const }) });
   const openly = folded(words.sinceOrFrom);
   add([...(words.since ?? []), ...(words.sinceOrFrom ?? [])], (form) => ({ type: 'since', ...(openly.has(form) && { orFrom: true }) }));
   const datives = [...untils].filter((form) => form.startsWith("'"));

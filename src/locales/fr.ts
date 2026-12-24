@@ -87,7 +87,17 @@ export const fr = defineLocale({
     ['vingt'],
     ['vingt et un', 'vingt-et-un'], ['vingt-deux'], ['vingt-trois'], ['vingt-quatre'], ['vingt-cinq'],
     ['vingt-six'], ['vingt-sept'], ['vingt-huit'], ['vingt-neuf'], ['trente'], ['trente et un', 'trente-et-un'],
-    ...largerNumbers({ 40: 'quarante', 45: 'quarante-cinq', 50: 'cinquante', 60: 'soixante', 90: 'quatre-vingt-dix', 100: 'cent' }),
+    ...largerNumbers(
+      ['trente', 'quarante', 'cinquante', 'soixante', 'soixante-dix', 'quatre-vingts', 'quatre-vingt-dix'],
+      ['un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf'],
+      (ten, unit, value) => {
+        // 71 is "soixante et onze" and 95 "quatre-vingt-quinze".
+        const teens = ['onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf'];
+        const last = ten.endsWith('-dix') ? teens[(value % 10) - 1]! : unit;
+        const first = value > 80 ? 'quatre-vingt' : ten.replace(/-dix$/, '');
+        return value % 10 === 1 && value < 80 ? [`${first} et ${last}`, `${first}-et-${last}`] : `${first}-${last}`;
+      }, 'cent',
+    ),
   ],
   ordinals: [
     ['premier', 'première', 'premiers', 'premières'], ['deuxième', 'second', 'seconde'], ['troisième'], ['quatrième'], ['cinquième'],

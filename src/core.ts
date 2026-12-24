@@ -399,6 +399,10 @@ class Engine implements DateShortcuts {
         }
         return result;
       },
+      dayOf: (text) => {
+        const timed = this.allowTime ? null : attempt(() => this.with({ allowTime: true }).parse(text));
+        return timed?.ok ? timed.value.iso.slice(0, 10) : null;
+      },
       format: (result) => this.format(result),
       hint: (result) => this.hintAt(result, context),
     };

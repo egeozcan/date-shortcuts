@@ -50,7 +50,7 @@ const RANGES: Cases = {
     // A start and a length.
     'june 3 for 2 weeks': '2024-06-03/2024-06-16', 'for 2 weeks from june 3': '2024-06-03/2024-06-16', 'tomorrow 3pm for 1 hour': '2024-05-16T15:00/2024-05-16T16:00',
     '1 hour starting tomorrow 3pm': '2024-05-16T15:00/2024-05-16T16:00', 'now for 2 hours': '2024-05-15T10:00/2024-05-15T12:00',
-    'tomorrow 11pm for 3 hours': '2024-05-16T23:00/2024-05-17T02:00', 'week beginning june 3': '2024-06-03/2024-06-09', 'for 3 days': 'syntax',
+    'tomorrow 11pm for 3 hours': '2024-05-16T23:00/2024-05-17T02:00', 'week beginning june 3': '2024-06-03/2024-06-09', 'for 3 days': '2024-05-15/2024-05-17',
     // The time at the end belongs to the last day.
     '3 to 7 june at noon': '2024-06-03/2024-06-07T12:00', '3rd to 7th june at 12': '2024-06-03/2024-06-07T12:00',
     '20 to 24 of this month at 6pm': '2024-05-20/2024-05-24T18:00', '9-5 june 3': '2024-06-03T09:00/2024-06-03T17:00',

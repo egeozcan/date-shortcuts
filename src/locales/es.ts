@@ -93,7 +93,11 @@ export const es = defineLocale({
     ['diecinueve'], ['veinte'],
     ['veintiuno', 'veintiún', 'veintiuna'], ['veintidós'], ['veintitrés'], ['veinticuatro'], ['veinticinco'], ['veintiséis'],
     ['veintisiete'], ['veintiocho'], ['veintinueve'], ['treinta'], ['treinta y uno', 'treinta y un'],
-    ...largerNumbers({ 40: 'cuarenta', 45: 'cuarenta y cinco', 50: 'cincuenta', 60: 'sesenta', 90: 'noventa', 100: 'cien' }),
+    ...largerNumbers(
+      ['treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'],
+      ['uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'],
+      (ten, unit) => (unit === 'uno' ? ['uno', 'un', 'una'] : [unit]).map((name) => `${ten} y ${name}`), 'cien',
+    ),
   ],
   ordinals: [
     ['primer', 'primero', 'primera', 'primeros', 'primeras'], ['segundo', 'segunda'], ['tercer', 'tercero', 'tercera'],

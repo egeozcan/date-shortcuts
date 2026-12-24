@@ -89,6 +89,27 @@ function clock(hour: string, minute: string, second = '0'): Meaning & { type: 'c
   return { type: 'clock', hour: Number(hour), minute: Number(minute), second: Number(second), padded: hour[0] === '0' };
 }
 
+/**
+ * "9 30" is a time where the second number can be neither an hour nor a day of a month. In "May 9 30" and "9 30 May",
+ * something else says what it is, and in "last 9 30" nobody knows.
+ */
+function joinClocks(lexemes: Lexeme[]): void {
+  const digitsOf = (lexeme: Lexeme | undefined) => {
+    const [first, ...rest] = lexeme?.readings.length === 1 ? lexeme.readings[0]! : [];
+    return first?.type === 'number' && rest.length === 0 ? first.digits : '';
+  };
+  const is = (lexeme: Lexeme | undefined, ...types: Meaning['type'][]) =>
+    lexeme?.readings.some(([first]) => first !== undefined && types.includes(first.type) && !(first.type === 'filler' && first.at)) ?? false;
+  for (let i = lexemes.length - 2; i >= 0; i--) {
+    const [hour, minute] = [digitsOf(lexemes[i]), digitsOf(lexemes[i + 1])];
+    if (!/^\d{1,2}$/.test(hour) || !/^(?:00|[345]\d)$/.test(minute) || Number(hour) > 24 || !lexemes[i + 1]!.spaced) continue;
+    const next = lexemes.slice(i + 2).find((lexeme) => !is(lexeme, 'filler'));
+    if (is(lexemes[i - 1], 'month', 'unit', 'quarterMark', 'relative', 'sign', 'half', 'in') && !is(lexemes[i - 1], 'to')) continue;
+    if (is(next, 'month', 'unit', 'number', 'date', 'clock', 'ordinal', 'minutes')) continue;
+    lexemes.splice(i, 2, { ...lexemes[i]!, readings: [[clock(hour, minute)]], end: lexemes[i + 1]!.end });
+  }
+}
+
 /** Reads "HHMM" and "HMM" as a time. */
 export function compactClock(digits: string): Meaning {
   return clock(digits.slice(0, -2), digits.slice(-2));
@@ -408,6 +429,7 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     const others = lexeme.readings.filter(([first]) => first?.type !== 'time');
     if (isListed && others.some(([first]) => first?.type === 'relativeDay')) lexeme.readings = others;
   });
+  joinClocks(lexemes);
   sortMonths(lexemes);
   return lexemes;
 

@@ -113,7 +113,11 @@ export const de = defineLocale({
     ['einundzwanzig'], ['zweiundzwanzig'], ['dreiundzwanzig'], ['vierundzwanzig'],
     ['fünfundzwanzig', 'fuenfundzwanzig'], ['sechsundzwanzig'], ['siebenundzwanzig'], ['achtundzwanzig'],
     ['neunundzwanzig'], ['dreißig'], ['einunddreißig'],
-    ...largerNumbers({ 40: 'vierzig', 45: 'fünfundvierzig', 50: 'fünfzig', 60: 'sechzig', 90: 'neunzig', 100: 'hundert' }),
+    ...largerNumbers(
+      ['dreißig', 'vierzig', 'fünfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig'],
+      ['ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun'],
+      (ten, unit) => `${unit}und${ten}`, ['hundert', 'einhundert'],
+    ),
   ],
   ordinals: [
     ...['erst', 'zweit', 'dritt', 'viert', 'fünft', 'sechst', 'siebt', 'acht', 'neunt', 'zehnt', 'elft', 'zwölft'],

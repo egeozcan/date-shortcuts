@@ -914,6 +914,17 @@ describe('attributes and properties', () => {
     expect(await page.evaluate(() => document.activeElement!.id)).toBe('other');
   });
 
+  it('leave the help of the browser to the page', async () => {
+    await open('<date-shortcut-input autocomplete="bday" inputmode="numeric"></date-shortcut-input>');
+    const attributes = () => field().evaluate((input) => ['autocomplete', 'inputmode', 'enterkeyhint'].map((name) => input.getAttribute(name)));
+    expect(await attributes()).toEqual(['bday', 'numeric', 'done']);
+    await host().evaluate((element) => {
+      element.removeAttribute('autocomplete');
+      element.removeAttribute('inputmode');
+    });
+    expect(await attributes()).toEqual(['off', null, 'done']);
+  });
+
   it('take the name from other elements', async () => {
     await open('<b id="x">Due</b> <i id="y">date</i><date-shortcut-input aria-labelledby="x y"></date-shortcut-input>');
     expect(await field().getAttribute('aria-label')).toBe('Due date');
@@ -1000,11 +1011,13 @@ describe('attributes and properties', () => {
       element.value = 'this week';
       element.mode = 'range';
       element.required = true;
-      document.body.append(element);
+      const form = Object.assign(document.createElement('form'), { id: 'late-form' });
+      (element as unknown as { form: string }).form = 'late-form';
+      document.body.append(form, element);
       customElements.define('late-input', Late);
-      return [element.value, element.getAttribute('mode'), element.hasAttribute('required')];
+      return [element.value, element.getAttribute('mode'), element.hasAttribute('required'), element.form === form];
     });
-    expect(result).toEqual(['2024-05-12/2024-05-18', 'range', true]);
+    expect(result).toEqual(['2024-05-12/2024-05-18', 'range', true, true]);
   });
 
   it('report mistakes without breaking the field', async () => {
@@ -1022,6 +1035,13 @@ describe('attributes and properties', () => {
     await field().fill('in 5 Wochen');
     await page.keyboard.press('Enter');
     expect(await value()).toBe('');
+  });
+
+  it('report a mode that does not exist', async () => {
+    await open('');
+    const error = page.waitForEvent('console', (entry) => entry.type() === 'error');
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<date-shortcut-input mode="date-range"></date-shortcut-input>'));
+    expect((await error).text()).toContain('mode: "date-range" is none of');
   });
 
   it('drop only the option that is wrong', async () => {
@@ -1635,6 +1655,16 @@ describe('a page that changes around the field', () => {
     expect(await host().locator('[part=description]').textContent()).toBe('Irgendein Tag');
   });
 
+  it('is named by a label that comes after it', async () => {
+    await open('');
+    await page.evaluate(() => {
+      const element = Object.assign(document.createElement('date-shortcut-input'), { id: 'a' });
+      const label = Object.assign(document.createElement('label'), { htmlFor: 'a', textContent: 'Due' });
+      document.body.append(element, label);
+    });
+    await expect.poll(() => field().getAttribute('aria-label')).toBe('Due');
+  });
+
   it('follows a description that comes and goes', async () => {
     await open('<form><date-shortcut-input aria-describedby="help problem"></date-shortcut-input><p id="help">Any day</p></form>');
     const description = () => host().locator('[part=description]').textContent();
@@ -1749,6 +1779,19 @@ describe('values and options that do not fit at once', () => {
     expect(await field().getAttribute('aria-label')).toBe('Due');
     await host().evaluate((element) => element.setAttribute('aria-describedby', 'b'));
     expect(await host().locator('[part=description]').textContent()).toBe('Any day');
+  });
+
+  it('offers a date with day and month the other way around, but does not choose it', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type('17/5/2024');
+    expect(await optionTexts()).toEqual(['5/17/2024']);
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('');
+    await field().click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-17');
   });
 
   it('has no name where a framework says null', async () => {

@@ -122,10 +122,10 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `fri noon` | 2024-05-17T12:00 |
 | `tonight` | 2024-05-15T20:00 |
 | `tonight at 9`, `9 in the evening` | 2024-05-15T21:00 |
-| `half past 5`, `5:30`, `1730 hours` | 2024-05-15T17:30 |
+| `half past 5`, `5:30`, `at 5 30`, `1730 hours` | 2024-05-15T17:30 |
 | `eod` | 2024-05-15T23:59 |
 
-`3/5` is March 5 in the United States and May 3 in most other places. The region decides, and nothing is swapped behind your back: `17/5` is an error in the locale `en`.
+`3/5` is March 5 in the United States and May 3 in most other places. The region decides, and nothing is swapped behind your back: `17/5` is an error in the locale `en`, for which completion offers `5/17`.
 
 ### Ranges
 
@@ -155,7 +155,10 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `first half of june` | 2024-06-01/2024-06-15 |
 | `h2`, `second half of the year` | 2024-07-01/2024-12-31 |
 | `within 2 weeks` | 2024-05-15/2024-05-29 |
-| `june 3 for 2 weeks` | 2024-06-03/2024-06-16 |
+| `june 3 for 2 weeks`, `from june 3 2 weeks` | 2024-06-03/2024-06-16 |
+| `for 3 days` | 2024-05-15/2024-05-17 |
+| `week ending friday` | 2024-05-11/2024-05-17 |
+| `quarter ending june 30` | 2024-04-01/2024-06-30 |
 | `the week before june 5` | 2024-05-29/2024-06-04 |
 | `this and next week` | 2024-05-12/2024-05-25 |
 | `sat and sun` | 2024-05-18/2024-05-19 |
@@ -179,6 +182,7 @@ Some phrases have no single right meaning. These are the choices made here:
 
 - **`next friday` is the Friday of next week**, not the one in two days. `friday` alone is the closest one ahead, and so is `coming friday`. `this friday` is the one of this week, or of the next one if it has passed. `last friday` is the latest one before today.
 - **Open dates are ahead.** `march`, `5/3`, `q1` or `friday` mean the next one, today included. Use the option [`prefer`](#options) for forms that ask about the past, such as a date of birth. What has already begun but is not over counts as ahead: `week of may 13`, and `3 weeks after may 1`, which is May 22. Only a length of a few months can reach back like that: `a year from june 1` is June 1 of next year.
+- **Parts of the current month are in this month**, even if they are over: `start of may` and `first week of may` are in 2024, while `may 6` is in 2025.
 - **`last 7 days` includes today**, and so does `next 7 days`. `last week` is the week before this one, but `past week` and `in the last week` are the last seven days, and `within the next week` the next seven.
 - **The first week of a month** is its first seven days, whatever day it begins on. The first week of a year is the ISO week 1, which may begin in December.
 - **A period next to a range** is about both halves: `mon - fri next week`, `june to august next year`. `friday to monday next week` still begins this Friday.
@@ -229,7 +233,7 @@ It usually takes one to five milliseconds on a desktop computer, and rarely more
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 95 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 98 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -237,7 +241,8 @@ It usually takes one to five milliseconds on a desktop computer, and rarely more
 | `value` | The initial value: an ISO date or any shortcut, such as `today`. A shortcut is resolved once and keeps its date from then on. |
 | `locale` | Default: the closest `lang` attribute, followed when it changes, or English if that language is not available. |
 | `time-zone`, `prefer`, `min`, `max`, `default-time` | See [options](#options). |
-| `name`, `form`, `required`, `disabled`, `readonly`, `autofocus`, `placeholder`, `title`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. Without a label, the `title` names the field. |
+| `name`, `form`, `required`, `disabled`, `readonly`, `autofocus`, `placeholder`, `title`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. Without a label, the `title` names the field. In a modal `<dialog>`, browsers may focus something else first; call `focus()` after `showModal()`. |
+| `autocomplete`, `inputmode`, `enterkeyhint` | For the browser and the keyboard on the screen. `autocomplete` is `off` by default, so that the browser does not cover the suggestions with its own. |
 
 Shortcuts in `value`, `min`, `max` and your own `shortcuts` may be in English on any page, whatever its language: `min="today"` works in a German field as well. If the field follows the language of the page, English also wins where a text means something in both languages: `dec 25` is Christmas in French too, where it would be December 2025. Dates in numbers alone are read as people there write them: `5/3` is March 5 on a French page. With a `locale`, that language wins. What people type is only read in the language of the field.
 
@@ -284,6 +289,8 @@ It is an ordinary element, so there is nothing to install. The property `value` 
 ```tsx
 <date-shortcut-input value={due} min="today" onChange={(event) => setDue(event.currentTarget.value)} />
 ```
+
+Update the state in `onChange`, also if you refuse a value: React does not put the old one back by itself.
 
 If the page is rendered on a server, or the element is defined after React has rendered, React writes attributes instead of properties. That is enough for everything but `options` and `onpreview`. During development, React may warn about `defaultValue` there, but it works. Set the other two through a `ref`:
 
@@ -392,7 +399,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 84 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 65 kB for one:
+`createDateShortcuts` contains all languages, about 87 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 67 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';
@@ -418,7 +425,7 @@ const sv = defineLocale({
 createDateShortcuts({ locale: sv }).parse('om 3 dagar');
 ```
 
-There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. `{dag|dagar}` picks the singular or the plural; a language with more forms lists them in the order in which counting reaches them, as in the Polish `{tydzień|tygodnie|tygodni}` for 1, 2 and 5. Where a word decides about the form of the next one, `continuations` lists what can follow it, as in German: `{ vor: ['{n} Tagen', 'einer Woche'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. A list or a field that does not exist throws a `TypeError`. A phrase that cannot be read with your words is never offered, so if one is missing from the suggestions, pass it to `parse` to see why. To add words to a built-in language, import it from `date-shortcut-parser` and spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
+There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. The same happens if your own names of months or weekdays leave out those that `Intl` uses, so list both. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. `{dag|dagar}` picks the singular or the plural; a language with more forms lists them in the order in which counting reaches them, as in the Polish `{tydzień|tygodnie|tygodni}` for 1, 2 and 5. Where a word decides about the form of the next one, `continuations` lists what can follow it, as in German: `{ vor: ['{n} Tagen', 'einer Woche'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. A list or a field that does not exist throws a `TypeError`. A phrase that cannot be read with your words is never offered, so if one is missing from the suggestions, pass it to `parse` to see why. To add words to a built-in language, import it from `date-shortcut-parser` and spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
 
 ## Coming from version 1
 

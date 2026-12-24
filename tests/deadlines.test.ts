@@ -97,6 +97,45 @@ const HALVES: Both = {
   pt: { 'a partir de segunda até sexta': ['unexpected_range', '2024-05-20/2024-05-24'] },
 };
 
+/** Two numbers that are one time, halves and quarters of a unit, and numbers in words. */
+const NUMBERS: Both = {
+  en: {
+    'at 9 30': ['2024-05-15T09:30', '2024-05-15T09:30/2024-05-15T09:30'], 'tomorrow 9 30': ['2024-05-16T09:30', '2024-05-16T09:30/2024-05-16T09:30'], '9 30 on friday': ['2024-05-17T09:30', '2024-05-17T09:30/2024-05-17T09:30'],
+    'june 5 9 30': ['2024-06-05T09:30', '2024-06-05T09:30/2024-06-05T09:30'], 'tomorrow from 9 30 to 11 15': ['unexpected_range', '2024-05-16T09:30/2024-05-16T11:15'],
+    '9 to 5 30': ['unexpected_range', '2024-05-15T09:00/2024-05-15T17:30'], 'until 9 30': ['unexpected_range', '2024-05-15T10:00/2024-05-15T21:30'], 'by 5 30': ['2024-05-15T17:30', '2024-05-15T10:00/2024-05-15T17:30'],
+    'may 9 30': ['2030-05-09', '2030-05-09/2030-05-09'], '9 30 may': ['syntax', 'syntax'], '9 30 days': ['2024-06-08', '2024-06-08/2024-06-08'],
+    'in a half hour': ['2024-05-15T10:30', '2024-05-15T10:30/2024-05-15T10:30'], '3 half hours': ['2024-05-15T11:30', '2024-05-15T11:30/2024-05-15T11:30'],
+    'in an hour and a quarter': ['2024-05-15T11:15', '2024-05-15T11:15/2024-05-15T11:15'], 'an hour and three quarters ago': ['2024-05-15T08:15', '2024-05-15T08:15/2024-05-15T08:15'],
+    'thirty-five days ago': ['2024-04-10', '2024-04-10/2024-04-10'], 'in seventy two hours': ['2024-05-18T10:00', '2024-05-18T10:00/2024-05-18T10:00'], 'in one hundred days': ['2024-08-23', '2024-08-23/2024-08-23'],
+  },
+  de: { 'um 9 30': ['2024-05-15T09:30', '2024-05-15T09:30/2024-05-15T09:30'], '9 30 Uhr': ['2024-05-15T09:30', '2024-05-15T09:30/2024-05-15T09:30'], 'in fünfunddreißig Tagen': ['2024-06-19', '2024-06-19/2024-06-19'], 'vor dreiundvierzig Tagen': ['2024-04-02', '2024-04-02/2024-04-02'] },
+  es: { 'a las 17 horas 30': ['2024-05-15T17:30', '2024-05-15T17:30/2024-05-15T17:30'], 'en treinta y cinco días': ['2024-06-19', '2024-06-19/2024-06-19'], 'hace ochenta y un días': ['2024-02-24', '2024-02-24/2024-02-24'] },
+  fr: { 'demain 9 30': ['2024-05-16T09:30', '2024-05-16T09:30/2024-05-16T09:30'], 'il y a soixante-quinze jours': ['2024-03-01', '2024-03-01/2024-03-01'], 'dans soixante et onze jours': ['2024-07-25', '2024-07-25/2024-07-25'], 'dans quatre-vingt-cinq jours': ['2024-08-08', '2024-08-08/2024-08-08'] },
+  it: { 'sabato 18 ore 9 30': ['2024-05-18T09:30', '2024-05-18T09:30/2024-05-18T09:30'], 'tra trentotto giorni': ['2024-06-22', '2024-06-22/2024-06-22'], 'tra trentatré giorni': ['2024-06-17', '2024-06-17/2024-06-17'] },
+  nl: { 'morgen om 9 30': ['2024-05-16T09:30', '2024-05-16T09:30/2024-05-16T09:30'], 'over drieënveertig dagen': ['2024-06-27', '2024-06-27/2024-06-27'] },
+  pt: { 'às 17 horas e 30 minutos': ['2024-05-15T17:30', '2024-05-15T17:30/2024-05-15T17:30'], 'há trinta e duas semanas': ['2023-10-04', '2023-10-04/2023-10-04'] },
+  tr: { 'bir saat çeyrek sonra': ['2024-05-15T11:15', '2024-05-15T11:15/2024-05-15T11:15'], 'otuz beş gün sonra': ['2024-06-19', '2024-06-19/2024-06-19'] },
+};
+
+/** What a length counts from, and up to where. */
+const LENGTHS: Both = {
+  en: {
+    'for 3 days': ['unexpected_range', '2024-05-15/2024-05-17'], 'for 2 hours': ['unexpected_range', '2024-05-15T10:00/2024-05-15T12:00'], 'from monday 2 weeks': ['unexpected_range', '2024-05-20/2024-06-02'],
+    'week ending friday': ['unexpected_range', '2024-05-11/2024-05-17'], '30 days ending may 31': ['unexpected_range', '2024-05-02/2024-05-31'], 'the quarter ending june 30': ['unexpected_range', '2024-04-01/2024-06-30'],
+    'year ending march 31': ['unexpected_range', '2024-04-01/2025-03-31'], 'week ending': ['syntax', 'syntax'], '3 hours ending friday': ['syntax', 'syntax'],
+    'rolling 30 days': ['unexpected_range', '2024-04-16/2024-05-15'], 'this month so far': ['unexpected_range', '2024-05-01/2024-05-15'], 'up to friday': ['unexpected_range', '2024-05-15/2024-05-17'],
+    'jan 1 to date': ['unexpected_range', '2024-01-01/2024-05-15'], 'last calendar month': ['2024-04-01', '2024-04-01/2024-04-30'], 'about an hour ago': ['2024-05-15T09:00', '2024-05-15T09:00/2024-05-15T09:00'],
+    'this time tomorrow': ['2024-05-16T10:00', '2024-05-16T10:00/2024-05-16T10:00'],
+    // This week, and not the one of a year ago or ahead.
+    'may 1 to start of the week': ['unexpected_range', '2024-05-01/2024-05-12'], 'april 1 to middle of the week': ['unexpected_range', '2024-04-01/2024-05-15'], 'june 3 to start of the week': ['syntax', 'reversed_range'],
+    'q4 to start of the year': ['unexpected_range', '2023-10-01/2024-01-01'],
+    // Two periods, and not the last week of this month.
+    'last week and this month': ['syntax', 'syntax'], 'last month and last week': ['syntax', 'syntax'], 'last week and this week': ['unexpected_range', '2024-05-05/2024-05-18'],
+  },
+  de: { 'für 3 Tage': ['unexpected_range', '2024-05-15/2024-05-17'], 'ab Montag 2 Wochen': ['unexpected_range', '2024-05-20/2024-06-02'], 'letzte Woche und diesen Monat': ['syntax', 'syntax'] },
+  nl: { 'vanaf maandag 2 weken': ['unexpected_range', '2024-05-20/2024-06-02'] },
+};
+
 /** What people say more often than they write it. */
 const SPOKEN: Both = {
   en: {
@@ -122,7 +161,7 @@ const SPOKEN: Both = {
 };
 
 describe('what is due', () => {
-  it.each([...rows(WITHIN), ...rows(HOURS), ...rows(PERIODS), ...rows(HALVES), ...rows(SPOKEN)])('in %s: "%s"', (locale, input, date, range) => {
+  it.each([...rows(WITHIN), ...rows(HOURS), ...rows(PERIODS), ...rows(HALVES), ...rows(NUMBERS), ...rows(LENGTHS), ...rows(SPOKEN)])('in %s: "%s"', (locale, input, date, range) => {
     const dates = engine({ locale });
     expect([read(dates, input), readRange(dates, input)]).toEqual([date, range]);
   });
@@ -139,6 +178,8 @@ describe('what is due', () => {
   it('has ranges from tomorrow on', () => {
     const dates = engine({ min: 'tomorrow' });
     expect(['wed - fri', '15 - 20', 'this week'].map((text) => readRange(dates, text))).toEqual(['2024-05-22/2024-05-24', '2024-06-15/2024-06-20', 'too_early']);
+    // The first day has been, and it makes no difference which end has the month.
+    expect(['may 10 - 20', '10-20 may', '16 - 20 may'].map((text) => readRange(dates, text))).toEqual(['2025-05-10/2025-05-20', '2025-05-10/2025-05-20', '2024-05-16/2024-05-20']);
   });
 });
 

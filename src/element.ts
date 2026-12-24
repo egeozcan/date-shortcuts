@@ -17,14 +17,14 @@ import type { DateResult, DateShortcuts, DateShortcutsOptions, RangeResult, Sugg
 export type DateShortcutInputMode = 'date' | 'datetime' | 'range' | 'datetime-range';
 
 /** What can be set on the element, for the JSX types of a framework. */
-export type DateShortcutInputProps = Partial<Pick<
-  DateShortcutInputElement,
-  | 'value' | 'defaultValue' | 'mode' | 'options' | 'locale' | 'timeZone' | 'prefer' | 'min' | 'max' | 'defaultTime' | 'placeholder'
-  | 'name' | 'required' | 'disabled' | 'readOnly'
->> & {
-  onpreview?: (event: Event & { currentTarget: DateShortcutInputElement }) => void;
+export type DateShortcutInputProps = {
+  [Name in
+    | 'value' | 'defaultValue' | 'mode' | 'options' | 'locale' | 'timeZone' | 'prefer' | 'min' | 'max' | 'defaultTime' | 'placeholder'
+    | 'name' | 'required' | 'disabled' | 'readOnly']?: DateShortcutInputElement[Name] | undefined;
+} & {
+  onpreview?: ((event: Event & { currentTarget: DateShortcutInputElement }) => void) | undefined;
   /** The id of a form elsewhere on the page. */
-  form?: string;
+  form?: string | undefined;
 };
 
 type Result = DateResult | RangeResult;
@@ -39,6 +39,9 @@ const REFLECTED = {
 
 /** The attributes that JSX writes for `timeZone`, `defaultTime` and `defaultValue` on a server, where it knows nothing of properties. */
 const WITHOUT_HYPHEN: Record<string, string> = { 'time-zone': 'timezone', 'default-time': 'defaulttime', value: 'defaultvalue' };
+
+/** Attributes for the browser's own help, with their values where the page has none. */
+const FOR_THE_BROWSER: Record<string, string | null> = { autocomplete: 'off', enterkeyhint: 'done', inputmode: null };
 
 /** In front of a text that is no date, in the state that a browser keeps of a form. */
 const REJECTED = 'text:';
@@ -270,7 +273,8 @@ export class DateShortcutInputElement extends BaseElement {
   static get observedAttributes(): string[] {
     return [
       'locale', 'mode', 'time-zone', 'prefer', 'default-time', 'min', 'max', 'value', 'placeholder', 'required',
-      'readonly', 'aria-label', 'aria-labelledby', 'aria-describedby', 'title', 'lang', ...Object.values(WITHOUT_HYPHEN),
+      'readonly', 'aria-label', 'aria-labelledby', 'aria-describedby', 'title', 'lang', ...Object.keys(FOR_THE_BROWSER),
+      ...Object.values(WITHOUT_HYPHEN),
     ];
   }
 
@@ -476,7 +480,7 @@ export class DateShortcutInputElement extends BaseElement {
   connectedCallback(): void {
     // Properties may have been set before the element was defined; run them through the setters.
     const reflected = Object.keys(REFLECTED) as (keyof typeof REFLECTED)[];
-    for (const name of ['options', 'mode', 'name', 'disabled', 'required', 'readOnly', ...reflected, 'defaultValue', 'value'] as const) {
+    for (const name of ['options', 'mode', 'name', 'disabled', 'required', 'readOnly', 'form', ...reflected, 'defaultValue', 'value'] as const) {
       if (Object.prototype.hasOwnProperty.call(this, name)) {
         const value = (this as Record<string, unknown>)[name];
         delete (this as Record<string, unknown>)[name];
@@ -561,7 +565,11 @@ export class DateShortcutInputElement extends BaseElement {
   attributeChangedCallback(name: string, previous: string | null, value: string | null): void {
     if (previous === value) return;
     if (name === 'placeholder') this.#input.placeholder = value ?? '';
-    else if (name === 'readonly') {
+    else if (name in FOR_THE_BROWSER) {
+      const written = value ?? FOR_THE_BROWSER[name];
+      if (written === null || written === undefined) this.#input.removeAttribute(name);
+      else this.#input.setAttribute(name, written);
+    } else if (name === 'readonly') {
       this.#input.readOnly = value !== null;
       if (value !== null) this.#close();
     } else if (name === 'aria-label' || name === 'aria-labelledby' || name === 'aria-describedby' || name === 'title') this.#updateLabel();
@@ -830,6 +838,8 @@ export class DateShortcutInputElement extends BaseElement {
 
   #createEngine(): DateShortcuts {
     const { mode } = this;
+    const wanted = this.getAttribute('mode');
+    if (wanted && wanted.toLowerCase() !== mode) console.error(`<${this.localName}>`, `mode: "${wanted}" is none of date, datetime, range and datetime-range.`);
     const attribute = (name: string) => this.getAttribute(name) || this.getAttribute(WITHOUT_HYPHEN[name] ?? name) || undefined;
     const options: DateShortcutsOptions = { ...this.#options, allowTime: mode.startsWith('datetime') };
     const given: DateShortcutsOptions = {
@@ -1241,14 +1251,16 @@ export class DateShortcutInputElement extends BaseElement {
     // A page that is translated changes its labels.
     this.#names?.disconnect();
     const texts = [...descriptions, ...names, ...labels];
+    // A label can come after its field.
+    const isUnnamed = !name && this.id !== '';
     this.#names = new MutationObserver((changes) => {
       const isChanged = changes.some(({ target }) => texts.some((element) => element.contains(target)));
       const referenced = [...this.#referenced('aria-describedby'), ...this.#referenced('aria-labelledby')];
-      if (isChanged || referenced.length !== texts.length - labels.length || referenced.some((element, i) => element !== texts[i])) this.#updateLabel();
+      if (isChanged || (isUnnamed && this.#internals.labels.length > 0) || referenced.length !== texts.length - labels.length || referenced.some((element, i) => element !== texts[i])) this.#updateLabel();
     });
     for (const element of texts) this.#names.observe(element, { subtree: true, childList: true, characterData: true });
     // The message of a form comes and goes.
-    if (this.hasAttribute('aria-describedby') || this.hasAttribute('aria-labelledby')) this.#names.observe(this.getRootNode(), { subtree: true, childList: true });
+    if (isUnnamed || this.hasAttribute('aria-describedby') || this.hasAttribute('aria-labelledby')) this.#names.observe(this.getRootNode(), { subtree: true, childList: true });
   }
 
   /** Reads the current text and offers completions for it. */
@@ -1473,7 +1485,8 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   #onKeyDown(event: KeyboardEvent): void {
-    if (event.isComposing) return;
+    // Safari ends a composition before it tells of the key that did so, with this code.
+    if (event.isComposing || event.keyCode === 229) return;
     if (!this.#isEditable) {
       if (event.key === 'Enter') this.#submit();
       return;

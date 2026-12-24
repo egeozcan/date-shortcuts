@@ -93,7 +93,12 @@ export const it = defineLocale({
     ['diciotto'], ['diciannove'], ['venti'],
     ['ventuno', 'ventun'], ['ventidue'], ['ventitré'], ['ventiquattro'], ['venticinque'], ['ventisei'],
     ['ventisette'], ['ventotto'], ['ventinove'], ['trenta'], ['trentuno'],
-    ...largerNumbers({ 40: 'quaranta', 45: 'quarantacinque', 50: 'cinquanta', 60: 'sessanta', 90: 'novanta', 100: 'cento' }),
+    ...largerNumbers(
+      ['trenta', 'quaranta', 'cinquanta', 'sessanta', 'settanta', 'ottanta', 'novanta'],
+      ['uno', 'due', 'tré', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove'],
+      // "trentuno" and "trentotto" lose a vowel.
+      (ten, unit) => (/^[uo]/.test(unit) ? ten.slice(0, -1) : ten) + unit, 'cento',
+    ),
   ],
   ordinals: [
     ['primo', 'prima', 'primi', 'prime'], ['secondo', 'seconda'], ['terzo', 'terza'], ['quarto', 'quarta'], ['quinto', 'quinta'],

@@ -57,6 +57,8 @@ export interface LocaleWords {
 
   /** Between a length and its first day: "2 weeks starting Monday". */
   starting?: string[];
+  /** Between a length and its last day: "week ending Friday". */
+  ending?: string[];
 
   /** "start", as in "start of month". */
   start?: string[];
@@ -318,7 +320,7 @@ export function defineLocale(definition: LocaleDefinition): Locale {
 /** All lists of words that there are; the compiler complains about a missing one. */
 const WORDS = Object.keys({
   now: 0, today: 0, tomorrow: 0, yesterday: 0, dayAfterTomorrow: 0, dayBeforeYesterday: 0, next: 0, coming: 0, afterNext: 0,
-  beforeLast: 0, last: 0, past: 0, ahead: 0, this: 0, ago: 0, in: 0, later: 0, within: 0, by: 0, before: 0, after: 0, starting: 0,
+  beforeLast: 0, last: 0, past: 0, ahead: 0, this: 0, ago: 0, in: 0, later: 0, within: 0, by: 0, before: 0, after: 0, starting: 0, ending: 0,
   lasting: 0, start: 0, middle: 0, end: 0, half: 0, halfMonth: 0, halfYear: 0, to: 0, untilDay: 0, from: 0, and: 0, following: 0, since: 0, sinceOrFrom: 0, until: 0, am: 0, pm: 0,
   hourMark: 0, hours: 0, minutesPast: 0, minutesTo: 0, nthWorkday: 0, quarterMark: 0, at: 0, on: 0, filler: 0,
 } satisfies Record<keyof LocaleWords, 0>);

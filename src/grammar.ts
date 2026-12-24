@@ -493,6 +493,8 @@ export class Parser {
         return [[j + 1, { ...e, ...(isContainer(next.unit) && { isPeriod: true as const }), deferred: [{ type: 'shift', unit: next.unit, amount: value }] }]];
       }
     }
+    // "last week and this month" are two periods, and not the last week of this month.
+    if (!isBlank(e) && this.tokens.slice(0, i).findLast(({ meaning }) => meaning.type !== 'filler' || meaning.and)?.meaning.type === 'filler') return [];
     // "this and next week" is about two of them.
     if (this.tokens.slice(i + 1, j).some(({ meaning }) => meaning.type === 'filler' && meaning.and)) return [];
     // "the last of June" is not the last June, but its last day.
@@ -886,9 +888,17 @@ export class Parser {
       // "2 and a half hours", and in Turkish "2 buçuk saat".
       const half = this.meaning(start + 1);
       const hasHalf = half?.type === 'minutes' && half.value === 30 && this.meaning(start + 2)?.type === 'unit';
+      // "a half hour" is half of one.
+      const isHalf = hasHalf && half.isHalf === true;
       const at = start + (hasHalf ? 2 : 1);
       const unit = this.meaning(at);
       if (number?.type !== 'number') {
+        if (previous === 'hour' && number?.type === 'unit' && number.unit === 'quarter' && !number.short) {
+          // The Turkish "bir saat çeyrek".
+          operations.push({ type: 'shift', unit: 'minute', amount: sign * 15 });
+          i = start + 1;
+          break;
+        }
         // "2 hours and a half", "un an et demi", but not "10 minutes ten past".
         if (number?.type === 'minutes' && number.value > 0 && previous && (previous !== 'minute' || number.value === 30)) {
           const amount = sign * number.value;
@@ -915,10 +925,16 @@ export class Parser {
       if (unit?.type !== 'unit' || (unit.glued && this.tokens[at]!.spaced)) break;
       // In the Italian "sabato 18 ore 21" the hour comes after "ore", and nothing takes 18 hours.
       if (unit.at && ['number', 'clock'].includes(this.meaning(at + 1)?.type ?? '') && !this.minutesAt(at + 1)) break;
+      if (previous === 'hour' && unit.unit === 'quarter' && number.value <= 3) {
+        // "an hour and a quarter" and "an hour and three quarters".
+        operations.push({ type: 'shift', unit: 'minute', amount: sign * 15 * number.value });
+        i = at + 1;
+        break;
+      }
       // After hours, "m" can only mean minutes.
       const kind = (previous === 'hour' || isTimed) && unit.unit === 'month' && unit.short ? 'minute' : unit.unit;
       operations.push({
-        type: 'shift', unit: kind, amount: sign * (number.value + (hasHalf ? 0.5 : 0)), ...(kind === 'month' && unit.short && { isShort: true as const }),
+        type: 'shift', unit: kind, amount: sign * (isHalf ? number.value / 2 : number.value + (hasHalf ? 0.5 : 0)), ...(kind === 'month' && unit.short && { isShort: true as const }),
       });
       previous = kind;
       i = at + 1;
@@ -943,6 +959,28 @@ export class Parser {
     return isMinute ? { next: i + 2, value: number.value } : null;
   }
 
+  /** The 30 in "at 9 30" and "a las 17 horas 30", but not that in "at 9 30 May". */
+  private bareMinutes(i: number): { next: number; value: number } | null {
+    const word = this.meaning(i);
+    if (word?.type === 'filler' && word.and) i++;
+    const number = this.meaning(i);
+    if (number?.type !== 'number' || number.digits.length !== 2 || !(number.value < 60) || !this.tokens[i]!.spaced) return null;
+    const [after, direct] = [this.meaning(this.skip(i + 1)), this.meaning(i + 1)];
+    if (['month', 'unit', 'number', 'clock', 'date', 'hourMark', 'minutes'].includes(after?.type ?? '') || direct?.type === 'sign') return null;
+    return { next: i + 1, value: number.value };
+  }
+
+  /** "at 9 30", "um 17 30" and "9 30 am". */
+  private spacedClock(i: number, e: Expression, value: number, digits: string): Step[] {
+    const minutes = digits.length > 0 && digits.length <= 2 && value <= 24 && this.meaning(i + 1)?.type === 'number' ? this.bareMinutes(i + 1) : null;
+    if (!minutes) return [];
+    const marker = this.meaning(minutes.next);
+    // "May 9 10 am" is ten o'clock.
+    if (marker?.type === 'meridiem' && (value < 1 || value > 12 || (minutes.value <= 12 && !this.follows('at', i)))) return [];
+    if (marker?.type === 'meridiem') return this.time(minutes.next + 1, e, to24Hours(value, marker.pm), minutes.value);
+    return this.unmarkedTime(minutes.next, e, value, minutes.value, 0, digits[0] === '0');
+  }
+
   /** The Turkish "5'i 10 geçe" and "5'e çeyrek var" are ten past and a quarter to five. */
   private spokenClock(i: number, e: Expression, hour: number): Step[] | null {
     const j = this.skip(i + 1);
@@ -959,9 +997,10 @@ export class Parser {
     const mark = this.meaning(i + 1);
     const isMark = mark?.type === 'hourMark' || (mark?.type === 'unit' && mark.mark === true);
     if ((!isMark && !(mark?.type === 'unit' && mark.unit === 'hour')) || digits.length === 0 || digits.length > 2) return [];
-    const minutes = this.minutesAt(i + 2);
+    const minutes = this.minutesAt(i + 2) ?? (isMark || (mark.type === 'unit' && mark.at) ? null : this.bareMinutes(i + 2));
     if (!minutes || COUNTING.has(this.meaning(this.skip(minutes.next))?.type)) return [];
-    const isPlaced = this.follows('at', i) || this.options.preferHour || !free(e);
+    // "17 horas e 30 minutos" is no length either.
+    const isPlaced = this.follows('at', i) || this.options.preferHour || !free(e) || (mark.type === 'unit' && mark.clock === true && value > 12 && value < 24);
     if (!isPlaced && !(isMark && value >= 6)) return [];
     return this.unmarkedTime(minutes.next, e, value, minutes.value, 0, digits[0] === '0');
   }
@@ -1157,6 +1196,10 @@ export class Parser {
     const ending = this.meaning(i + 1);
     const isUntil = ending?.type === 'filler' && ending.dative && (ending.dative === 'until' ? i + 2 === this.tokens.length : this.meaning(i + 2)?.type === 'filler' && i + 3 === this.tokens.length);
     if (isUntil && value <= 24 && free(e, 'weekday', 'relativeDay')) return this.unmarkedTime(i + 1, e, value, 0, 0, false, 'at');
+    const steps: Step[] = [];
+    const spaced = this.spacedClock(i, e, value, digits);
+    const isMarked = spaced.length > 0 && this.meaning(i + 2)?.type === 'meridiem';
+    if (isMarked) return spaced;
     // In "Friday 17 from 9 to 11", only the 9 is an hour.
     const preferHour = this.options.preferHour && !this.tokens.slice(i + 1).some(({ meaning }) => isSmall(meaning));
     // The Turkish "öğlen 1" is an hour after noon.
@@ -1166,7 +1209,9 @@ export class Parser {
     // The German "morgen 9" is tomorrow at nine, and not the morning of the 9th.
     const before = this.previous(i);
     const isTomorrow = before?.type === 'time' && before.isDay === true && !this.follows('on', i);
-    const day = (isFull = false): Step[] => (canTakeDay(e, isFull) && !(isTomorrow && !isFull) && !(isAfterNoon && value <= 3) ? [[i + 1, { ...e, day: value }]] : []);
+    // The 30 in "Friday 5 30" is no day of a month that nobody has named.
+    const isAfterHour = e.time !== undefined && !e.time.part && this.meaning(i - 1)?.type === 'number' && this.tokens[i]!.spaced;
+    const day = (isFull = false): Step[] => (!(isAfterHour && !isFull) && canTakeDay(e, isFull) && !(isTomorrow && !isFull) && !(isAfterNoon && value <= 3) ? [[i + 1, { ...e, day: value }]] : []);
     // The "ore" in the Italian "2 ore domani" is no "at", because no time comes after it.
     const at = this.meaning(i + 1);
     const isAmount = at?.type === 'filler' && at.at === true && !at.to && !at.on && !['number', 'clock', 'time'].includes(this.meaning(this.skip(i + 1))?.type ?? '');
@@ -1179,7 +1224,7 @@ export class Parser {
     if (month > 0 && this.isMonth(month) && dayOf && isSmall(dayOf)) return hour('at');
     // "9 to 5 on June 3" and "at 5 June 3".
     if ((this.isBeforeOn(i) && (e.day !== undefined || !this.hasNamedMonth(i, e))) || (this.follows('at', i) && !this.follows('to', i))) {
-      return [...this.joinedMinutes(i, e, value, digits), ...hour('at')];
+      return spaced.length > 0 ? spaced : [...this.joinedMinutes(i, e, value, digits), ...hour('at')];
     }
     if (next?.type === 'month' && !next.unit) {
       const last = this.meaning(this.skip(i + 1) + 1);
@@ -1187,7 +1232,7 @@ export class Parser {
       const isDated = this.options.isBeforeDay && last !== undefined && isSmall(last) && value <= (hour12 ? 12 : 24);
       return this.options.preferHour && isDated ? [...hour(), ...day(true)] : day(true);
     }
-    if (this.follows('at', i)) return [...this.joinedMinutes(i, e, value, digits), ...hour('at')];
+    if (this.follows('at', i)) return spaced.length > 0 ? spaced : [...this.joinedMinutes(i, e, value, digits), ...hour('at')];
     // "15 minutes before 9".
     if (free(e) && e.deferred.some(isElapsed)) return hour('at');
     if (this.previous(i)?.type === 'month') {
@@ -1200,7 +1245,8 @@ export class Parser {
         return [...this.shortYear(i, e, value), ...day()];
       }
       if (e.day === undefined) return day();
-      return digits.length === 2 && !preferHour && !this.isRatherHour(value, digits) ? this.shortYear(i, e, value) : [...hour(), ...this.shortYear(i, e, value)];
+      if (digits.length === 1) return [...spaced, ...hour()];
+      return !preferHour && !this.isRatherHour(value, digits) ? [...spaced, ...this.shortYear(i, e, value)] : [...spaced, ...hour(), ...this.shortYear(i, e, value)];
     }
     // "por la mañana el 3" and "de manhã no dia 3".
     if (e.time?.part && free(e) && this.follows('on', i) && !this.follows('at', i) && next?.type !== 'time') return day();
@@ -1222,14 +1268,17 @@ export class Parser {
       const isHour = !hour12 || this.options.preferHour || (value >= 1 && value <= 12);
       const near: Step[] = [[i + 1, { ...e, day: value, isNear: true }]];
       if (!this.options.allowTime) return [...near, ...day()];
-      if (!isHour) return day();
+      if (!isHour) return [...day(), ...spaced];
+      if (spaced.length > 0) return [...near, ...spaced, ...hour()];
       if (!this.options.bareHours && !this.options.preferHour && !e.time) return [...day(), ...hour()];
       return preferHour ? [...hour(), ...near] : [...near, ...hour()];
     }
     if (e.day !== undefined && digits.length === 2 && this.hasNamedMonth(i, e)) {
       // "May 17 24" and "May 17, 24". In "Sept 5 10", nobody looks 14 years back for an appointment.
-      return preferHour || this.isRatherHour(value, digits) ? [...hour(), ...this.shortYear(i, e, value)] : [...this.shortYear(i, e, value), ...hour()];
+      return preferHour || this.isRatherHour(value, digits) ? [...spaced, ...hour(), ...this.shortYear(i, e, value)] : [...spaced, ...this.shortYear(i, e, value), ...hour()];
     }
+    // "June 5 9 30".
+    if (e.day !== undefined && this.hasNamedMonth(i, e)) return [...spaced, ...hour()];
     // "15 mar" is a date in Spanish, even though "mar" is short for Tuesday too.
     if (free(e) && next?.type === 'weekday' && !preferHour) {
       const near: Step[] = canTakeDay(e) ? [[i + 1, { ...e, day: value, isNear: true }]] : [];
@@ -1237,7 +1286,8 @@ export class Parser {
     }
     // "March 17" is a day, and so is "17" on its own; "+1d 17" is a time.
     const isHourFirst = preferHour || (e.month === undefined && e.period === undefined && e.operations.length > 0);
-    return isHourFirst ? [...hour(), ...day()] : [...day(), ...hour()];
+    if (this.options.preferHour || e.relativeDay !== undefined) steps.push(...spaced);
+    return isHourFirst ? [...steps, ...hour(), ...day()] : [...steps, ...day(), ...hour()];
   }
 
   /** True for the "dreißig" in "fünf Uhr dreißig": minutes in words, and nothing that counts something else. */

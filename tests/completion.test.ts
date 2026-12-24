@@ -86,7 +86,17 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['es', 'primer lunes de', ['primer lunes de mayo', 'primer lunes de junio']], ['pt', 'primeira segunda de', ['primeira segunda de maio']], ['fr', 'premier lundi de', ['premier lundi de mai', 'premier lundi de juin']],
   ['de', 'erster Montag im', ['erster Montag im Monat', 'erster Montag im Juni']], ['de', 'erster Montag im Ju', ['erster Montag im Juni', 'erster Montag im Juli']],
   ['en', 'end of d', ['end of day', 'end of december']], ['en', 'friday 5om', ['friday 5pm']], ['en', '5qm', ['5am']],
-  ['de', 'um 17 u', ['um 17 uhr']], ['de', 'morgen um 9 ', ['morgen um 9', 'morgen um 21:00']], ['pt', 'duas ', ['duas semanas', 'duas horas']], ['pt', 'dois ', ['dois dias', 'dois meses']],
+  ['de', 'um 17 u', ['um 17 uhr']], ['de', 'morgen um 9 ', ['morgen um 9', 'morgen um 21:00']],
+  // The first Monday of a month, however it is written, and the end of a period with an article.
+  ['de', 'am ersten Montag i', ['am ersten Montag im Monat', 'am ersten Montag im Juni']], ['de', 'erster Arbeitstag d', ['erster Arbeitstag des Monats']], ['de', 'am ersten Mont', ['am ersten Montag nächsten Monats']],
+  ['fr', 'le premier lundi d', ['le premier lundi du mois prochain', 'le premier lundi du mois']], ['it', 'il primo lunedì d', ['il primo lunedì del prossimo mese', 'il primo lunedì del mese']],
+  ['pt', 'a primeira segunda-feira d', ['a primeira segunda-feira do próximo mês']], ['es', 'el último viernes d', ['el último viernes del mes']], ['nl', 'de eerste maandag v', ['de eerste maandag van de maand']],
+  ['fr', 'la fin d', ['la fin du mois', 'la fin de la semaine']], ['de', 'am Ende', ['am Ende der Woche', 'am Ende des Jahres']], ['nl', 'het einde ', ['het einde van de maand']], ['pt', 'o fim d', ['o fim do mês']],
+  ['en', 'at 9 3', ['at 9 30']], ['en', 'tomorrow at 9 4', ['tomorrow at 9 45']], ['es', 'mañana a las 9 3', ['mañana a las 9 30']],
+  ['en', 'on the ', ['on the 16th', 'on the 1st']], ['en', 'next month on the ', ['next month on the 1st', 'next month on the 15th']], ['en', 'june 2t', ['june 2nd']], ['en', 'end of 202', ['end of 2024', 'end of 2025']],
+  // The other order of day and month.
+  ['en', '17/5/2024', ['5/17/2024']], ['en', '17/5', ['5/17']], ['en', '31/12/2024 5pm', ['12/31/2024 5pm']], ['de', '5/17/2024', ['17/5/2024']],
+  ['pt', 'duas ', ['duas semanas', 'duas horas']], ['pt', 'dois ', ['dois dias', 'dois meses']],
 ];
 
 const RANGES: typeof DATES = [
@@ -143,6 +153,9 @@ const RANGES: typeof DATES = [
   ['it', 'dalle 9 ', ['dalle 9 alle 17:00']], ['it', 'dal 1 giu', ['dal 1 giugno al 5 giugno']], ['it', 'tra le 9 ', ['tra le 9 e le 17:00']], ['it', 'tra il ', ['tra il lunedì e il venerdì', 'tra il venerdì e la domenica']],
   ['it', 'tra il 3 e ', ['tra il 3 e il 7 giugno']], ['pt', 'das 9h ', ['das 9h às 17:00']], ['pt', 'entre as 9 e ', ['entre as 9 e as 17:00']], ['fr', 'de 9h ', ['de 9h à 17:00']], ['de', 'von 9 Uhr ', ['von 9 Uhr bis 17:00']],
   ['de', 'bis Ende d', ['bis Ende der Woche', 'bis Ende des Monats']], ['de', 'spätestens ', ['spätestens Freitag', 'spätestens nächste Woche']], ['nl', 'uiterlijk ', ['uiterlijk vrijdag']],
+  ['en', 'for ', ['for 3 days', 'for a week']], ['en', 'week e', ['week ending Friday']], ['en', '30 days ending ', ['30 days ending Friday']], ['en', 'between may 20 a', ['between may 20 and May 24']],
+  ['en', 'between 9am a', ['between 9am and 5pm']], ['en', '6/3/2024 - 6/7/', ['6/3/2024 - 6/7/2024']], ['en', 'second half of 202', ['second half of 2024']], ['en', '3 days ago to', ['3 days ago to today']],
+  ['en', 'tomorrow 9am ', ['tomorrow 9am to 5pm']], ['de', 'morgen 9 Uhr ', ['morgen 9 Uhr bis 17:00']], ['es', 'mañana a las 9:00 ', ['mañana a las 9:00 a las 17:00']], ['en', '17/5/2024 - 20/5/2024', ['5/17/2024 - 5/20/2024']],
   ['it', 'fino al ', ['fino al prossimo mese']], ['tr', 'salıdan c', ['salıdan cumaya']], ['nl', 'vandaag tot ', ['vandaag tot morgen']],
 ];
 
@@ -171,6 +184,7 @@ describe('completions', () => {
     ['de', 'vom 3', /3 (?:Tage|Wochen)/], ['en', 'from 3', /days|weeks|May to/], ['de', 'in d', /diese|nächste Freitag/], ['it', 'negli ', /settimana|ora$/],
     ['en', '3 days after', /afternoon/], ['de', '20. mai b', /binnen/], ['tr', "9'dan ", /Mayıs|Haziran/], ['tr', "17'sinden ", /Mayıs|Haziran/], ['pt', 'duas ', /dias|meses/],
     ['pt', 'dois ', /semanas|horas/], ['de', 'morgen um 9 ', /Freitag|heute/], ['es', 'hasta las ', /viernes|semana/], ['it', 'dal v', /al domenica/],
+    ['fr', 'vendredi a', / a /], ['it', '3 giorni d', /3 giorni \d/], ['en', 'next month on', /hundred/],
   ])('leave out what nobody would write in %s: "%s"', (locale, input, wrong) => {
     const dates = engine({ locale });
     for (const text of texts([...dates.suggest(input), ...dates.suggestRange(input)])) expect(text).not.toMatch(wrong);
@@ -180,6 +194,18 @@ describe('completions', () => {
     const dates = engine();
     for (const text of texts([...dates.suggest('half past five'), ...dates.suggestRange('june 3 - 5')])) expect(text).not.toMatch(/weeks|5 May$/);
     for (const text of texts([...dates.suggest('+2w'), ...dates.suggestRange('from mon')])) expect(text).not.toMatch(/workday|from on /);
+  });
+
+  it('leave out times of a range where a date is asked for', () => {
+    for (const [locale, input] of [['it', 'venerdì d'], ['pt', 'amanhã d'], ['es', 'el primer lunes d']] as const) {
+      expect(texts(engine({ locale }).suggest(input)).join('; ')).not.toMatch(/ (?:dalle|das|de las) /);
+    }
+  });
+
+  it('offer the day of a copied moment where times are not allowed', () => {
+    const dates = engine({ allowTime: false });
+    expect(texts(dates.suggest('2024-05-24T15:30:00.000Z'))).toEqual(['2024-05-24']);
+    expect(texts(dates.suggest('May 24, 2024 3:30 PM'))).toEqual(['2024-05-24']);
   });
 
   it('are the same with a default time', () => {

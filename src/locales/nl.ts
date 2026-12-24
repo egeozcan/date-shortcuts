@@ -96,7 +96,11 @@ export const nl = defineLocale({
     ['negentien'], ['twintig'],
     ['eenentwintig'], ['tweeëntwintig'], ['drieëntwintig'], ['vierentwintig'], ['vijfentwintig'], ['zesentwintig'],
     ['zevenentwintig'], ['achtentwintig'], ['negenentwintig'], ['dertig'], ['eenendertig'],
-    ...largerNumbers({ 40: 'veertig', 45: 'vijfenveertig', 50: 'vijftig', 60: 'zestig', 90: 'negentig', 100: 'honderd' }),
+    ...largerNumbers(
+      ['dertig', 'veertig', 'vijftig', 'zestig', 'zeventig', 'tachtig', 'negentig'],
+      ['een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen'],
+      (ten, unit) => `${unit}${/(?:twee|drie)$/.test(unit) ? 'ën' : 'en'}${ten}`, 'honderd',
+    ),
   ],
   ordinals: [
     'eerste', 'tweede', 'derde', 'vierde', 'vijfde', 'zesde', 'zevende', 'achtste', 'negende', 'tiende', 'elfde', 'twaalfde',
@@ -144,7 +148,7 @@ export const nl = defineLocale({
     'een dag', 'een week', 'een maand', 'een jaar', 'een week geleden', '{n} uur geleden', 'een maand geleden', 'een jaar geleden', 'de eerste {weekday} van de maand', 'de laatste {weekday} van de maand',
     'de laatste werkdag van de maand', 'de laatste dag van de maand', 'de eerste werkdag van volgende maand',
     'de volgende werkdag',
-    'half {month}',
+    'half {month}', 'einde van de maand', 'einde van de week', 'einde van het jaar', 'einde van volgende maand', 'einde van volgende week', 'einde van het kwartaal', 'einde van volgend kwartaal', 'einde van {month}',
   ],
   rangePhrases: [
     'deze week', 'afgelopen 7 dagen', 'deze maand', 'afgelopen {n} {dag|dagen}', 'vorige week', 'vorige maand',

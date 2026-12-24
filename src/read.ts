@@ -181,7 +181,7 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
     const range = ordered(reading.end.seconds === null ? wholeDay(context) : rightNow(context), reading.end, lexemes, options);
     return range instanceof DateShortcutError ? range : { ...reading, ...range, isSpan: true };
   };
-  const amounts = readAmounts(lexemes, context, options) ?? readLasting(lexemes, context, options);
+  const amounts = readAmounts(lexemes, context, options) ?? readLasting(lexemes, context, options) ?? readEnding(lexemes, context, options);
   if (amounts) return amounts;
   const named = readNamedDays(lexemes, context, options);
   if (named) return named;
@@ -557,9 +557,24 @@ function readAmounts(lexemes: readonly Lexeme[], context: Context, options: Read
 function readLasting(lexemes: readonly Lexeme[], context: Context, options: ReadOptions): RangeReading | null {
   // The Dutch "3 dagen voor maandag" counts back from Monday, and "maandag voor 3 dagen" lasts three days.
   const at = lexemes.findIndex((lexeme, i) => can(lexeme, 'lasting') && !(can(lexeme, 'before') && !can(lexemes[i + 2] ?? lexeme, 'unit')));
+  const [first, number, unit] = [lexemes[0]!, lexemes.at(-2), lexemes.at(-1)!];
+  const isFrom = can(first, 'from') || first.readings.some(([meaning]) => meaning?.type === 'since' && meaning.orFrom);
+  if (at < 0 && lexemes.length > 3 && isFrom && !lexemes.slice(1, -2).some((lexeme) => can(lexeme, 'to') || can(lexeme, 'and')) && number && isNumber(number) && can(unit, 'unit') && !can(unit, 'hourMark')) {
+    // The German "ab Montag 2 Wochen" needs no other word.
+    const start = readDate(lexemes.slice(1, -2), { context }, options);
+    if (start instanceof DateShortcutError || start.isSpan || start.precision === 'month' || isBareDay(start.expression)) return null;
+    const reading = readDate([number, unit, { ...first, readings: [[{ type: 'starting' }]] }, ...lexemes.slice(1, -2)], { context }, options);
+    return reading instanceof DateShortcutError || !reading.expression.lasting ? null : { start: reading.start, end: reading.end };
+  }
   if (at < 0 || at === lexemes.length - 1) return null;
   const starting = (lexeme: Lexeme): Lexeme => ({ ...lexeme, readings: [[{ type: 'starting' }]] });
   const rest = lexemes.slice(at + 1);
+  if (at === 0 && can(rest.at(-1)!, 'unit')) {
+    // "for 3 days" begins now.
+    const isTimed = rest.at(-1)!.readings.some(([first]) => first?.type === 'unit' && (first.unit === 'hour' || first.unit === 'minute'));
+    const now: Meaning = isTimed ? { type: 'now' } : { type: 'relativeDay', days: 0 };
+    return readLasting([{ ...rest[0]!, readings: [[now]] }, ...lexemes], context, options);
+  }
   const from = at > 0 ? -1 : rest.findIndex((lexeme) => can(lexeme, 'from') || can(lexeme, 'starting'));
   if (at === 0 && (from < 1 || from === rest.length - 1)) return null;
   // "starting tomorrow for 2 weeks".
@@ -569,6 +584,23 @@ function readLasting(lexemes: readonly Lexeme[], context: Context, options: Read
     : [...rest.slice(0, from), starting(rest[from]!), ...rest.slice(from + 1)];
   const reading = readDate(turned, { context }, options);
   return reading instanceof DateShortcutError || !reading.expression.lasting ? null : { start: reading.start, end: reading.end };
+}
+
+/** "week ending Friday" and "30 days ending May 31": the last day is one of them. */
+function readEnding(lexemes: readonly Lexeme[], context: Context, options: ReadOptions): RangeReading | null {
+  const at = lexemes.findIndex((lexeme) => can(lexeme, 'ending'));
+  if (at < 1) return null;
+  const length = lexemes.slice(0, at).filter((lexeme) => !can(lexeme, 'filler') || can(lexeme, 'number'));
+  const [first, unit = first] = length;
+  if (length.length === 0 || length.length > 2 || !can(unit!, 'unit') || (length.length === 2 && !can(first!, 'number'))) return null;
+  const amount: Lexeme[] = length.length === 2 ? length : [{ ...first!, readings: [[{ type: 'number', value: 1, digits: '' }]] }, unit!];
+  const end = readDate(lexemes.slice(at + 1), { context }, options);
+  if (end instanceof DateShortcutError || end.isSpan || end.end.seconds !== null) return null;
+  // The quarter ending June 30 begins three months before July 1.
+  const word = (meaning: Meaning): Lexeme => ({ ...lexemes[at]!, readings: [[meaning]] });
+  const next = fromEpochDay(end.end.day + 1);
+  const start = readDate([...amount, word({ type: 'before' }), word({ type: 'date', year: next.year, month: next.month, day: next.day })], { context }, options);
+  return start instanceof DateShortcutError || start.start.seconds !== null ? null : { start: start.start, end: end.end };
 }
 
 /** True for 9 and 17, but not for 24 and 48. */
@@ -1098,6 +1130,11 @@ function joinHalves(
     end = readDate(right, { context }, options);
     if (end instanceof DateShortcutError) return end;
     begin = readStart(end.end);
+    if (context.isAhead && !(begin instanceof DateShortcutError) && begin.start.day < today) {
+      // Where the past is not allowed, "10 - 20 May" is next year's, like "May 10 - 20".
+      const later = readDate(right, { context: { ...context, anchor: onDay(end.start, end.start.day + 1, context) } }, options);
+      if (!(later instanceof DateShortcutError)) [end, begin] = [later, readStart(later.end)];
+    }
   } else if (isOpenDate(from) && to.year !== undefined) {
     // "May 13 - May 17, 2024": the same for the year.
     begin = readStart(end.end);
@@ -1125,6 +1162,12 @@ function joinHalves(
     const coming = readEnd(begin, wholeDay(context));
     if (!(coming instanceof DateShortcutError)) end = coming;
   }
+  const isAboutNow = isOpenDate(from) && !isOpenDate(to) && (to.period?.bare === true || to.operations.some((operation) => operation.type === 'edge' && operation.unit !== undefined));
+  if (isBefore(end.end, begin.start) && isAboutNow && !context.anchor) {
+    // "May 1 to start of the week" is about this week, and not about the one of May 1.
+    const current = readEnd(begin, wholeDay(context));
+    if (!(current instanceof DateShortcutError)) end = current;
+  }
   if (isBefore(end.end, begin.start) && isOpen(from)) {
     // "mon - today" can only be the last Monday, and "end of May to today" that of last year. In "June 3 to next Friday",
     // nobody means the last June.
@@ -1137,6 +1180,9 @@ function joinHalves(
       begin = readStart(onDay(end.end, begin.start.day - 31, context));
     }
     if (begin instanceof DateShortcutError) return begin;
+    // "June 3 to start of the week" is not about last year, unlike "Q4 to start of the year".
+    const isShort = to.period?.unit === 'week' || to.period?.unit === 'month' || to.operations.some((operation) => operation.type === 'edge' && (operation.unit === 'week' || operation.unit === 'month'));
+    if (isAboutNow && isShort && today - begin.start.day > 183) return failure('reversed_range', 'The range ends before it starts.', [...left, ...right], options.input);
   }
 
   // "29 - 31" is within one month, even if the month in between has no 31st.

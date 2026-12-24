@@ -126,7 +126,11 @@ export const tr = defineLocale({
     ['bir'], ['iki'], ['üç'], ['dört'], ['beş'], ['altı'], ['yedi'], ['sekiz'], ['dokuz'], ['on'], ['on bir', 'onbir'], ['on iki', 'oniki'], ['on üç', 'onüç'], ['on dört', 'ondört'], ['on beş', 'onbeş'], ['on altı', 'onaltı'], ['on yedi', 'onyedi'], ['on sekiz', 'onsekiz'], ['on dokuz', 'ondokuz'], ['yirmi'],
     ['yirmi bir'], ['yirmi iki'], ['yirmi üç'], ['yirmi dört'], ['yirmi beş'], ['yirmi altı'], ['yirmi yedi'],
     ['yirmi sekiz'], ['yirmi dokuz'], ['otuz'], ['otuz bir'],
-    ...largerNumbers({ 40: 'kırk', 45: 'kırk beş', 50: 'elli', 60: 'altmış', 90: 'doksan', 100: 'yüz' }),
+    ...largerNumbers(
+      ['otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'],
+      ['bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'],
+      (ten, unit) => `${ten} ${unit}`, 'yüz',
+    ),
   ],
   ordinals: [['ilk', 'birinci'], ['ikinci'], ['üçüncü'], ['dördüncü'], ['beşinci']],
   ordinalSuffixes: ["'inci", "'ıncı", "'üncü", "'uncu", "'nci", "'ncı", "'si", "'sı", "'i", "'ı", "'ü", "'u", "'inde", "'ında", "'ünde", "'unda", "'sinde",
