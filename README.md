@@ -178,11 +178,13 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 Some phrases have no single right meaning. These are the choices made here:
 
 - **`next friday` is the Friday of next week**, not the one in two days. `friday` alone is the closest one ahead, and so is `coming friday`. `this friday` is the one of this week, or of the next one if it has passed. `last friday` is the latest one before today.
-- **Open dates are ahead.** `march`, `5/3`, `q1` or `friday` mean the next one, today included. Use the option [`prefer`](#options) for forms that ask about the past, such as a date of birth. What has already begun but is not over counts as ahead: `week of may 13`, and `3 weeks after may 1`, which is May 22.
+- **Open dates are ahead.** `march`, `5/3`, `q1` or `friday` mean the next one, today included. Use the option [`prefer`](#options) for forms that ask about the past, such as a date of birth. What has already begun but is not over counts as ahead: `week of may 13`, and `3 weeks after may 1`, which is May 22. Only a length of a few months can reach back like that: `a year from june 1` is June 1 of next year.
 - **`last 7 days` includes today**, and so does `next 7 days`. `last week` is the week before this one, but `past week` and `in the last week` are the last seven days, and `within the next week` the next seven.
 - **The first week of a month** is its first seven days, whatever day it begins on. The first week of a year is the ISO week 1, which may begin in December.
 - **A period next to a range** is about both halves: `mon - fri next week`, `june to august next year`. `friday to monday next week` still begins this Friday.
 - **`2 weeks starting monday`** is a range. Where a single date is expected, it is the day after its end.
+- **`the 2 weeks before june 5`** are a range of 14 days up to June 4, and `2 weeks before june 5` is a single day.
+- **`july 4th weekend`** is the weekend closest to July 4, and `weekend of dec 25` works the same way. `june 1st weekend` and `may 3rd weekend` are the first and the third one of the month.
 - **`monday 2 weeks ago`** is the Monday closest to that day, and so is `friday in 3 months`. `friday in 2 weeks` counts from the coming Friday, as `2 weeks from friday` does. `may 10 a year ago` is about last year.
 - **`m` means months**, except next to a time: `+3m`, but `+1h30m`, `5pm +30m`, `now-15m` and `9am for 45m`. `min` always means minutes.
 - **Four digits are a day** if they can be one: `0930` is September 30, `1730` is a time, and so is `mon 0930`. Completion offers `09:30` as well.
@@ -222,7 +224,7 @@ It takes a few milliseconds on a desktop computer, so there is no need to delay 
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 80 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 84 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -238,7 +240,7 @@ Attributes have a property of the same name, such as `timeZone` for `time-zone` 
 
 | Property | |
 | :--- | :--- |
-| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut; one that cannot be read leaves the field empty, with a warning in the console. Without a time in `mode`, only the day of a value is used, until `mode` allows more. A value with a `Z` or an offset is converted to the time zone of the field. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
+| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut; one that cannot be read leaves the field empty, with a warning in the console. Without a time or a range in `mode`, only the day or the start of a value is used, until `mode` allows more. A value with a `Z` or an offset is converted to the time zone of the field. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
 | `defaultValue` | The attribute `value`, to which a reset of the form returns. A page that keeps the value in a state of its own, as with the bindings [below](#in-a-framework), gets that state back instead. |
 | `clear()` | Empties the field, including a text that is not a date, for which `value` is empty already. |
 | `result` | The complete [result](#results) or `null`. |
@@ -276,7 +278,7 @@ It is an ordinary element, so there is nothing to install. The property `value` 
 <date-shortcut-input value={due} min="today" onChange={(event) => setDue(event.currentTarget.value)} />
 ```
 
-If the page is rendered on a server, or the element is defined after React has rendered, React writes attributes instead of properties. That is enough for everything but `options` and `onpreview`; set those through a `ref`:
+If the page is rendered on a server, or the element is defined after React has rendered, React writes attributes instead of properties. That is enough for everything but `options` and `onpreview`. During development, React may warn about `defaultValue` there, but it works. Set the other two through a `ref`:
 
 ```tsx
 <date-shortcut-input
@@ -383,7 +385,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 70 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 54 kB for one:
+`createDateShortcuts` contains all languages, about 74 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 56 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';

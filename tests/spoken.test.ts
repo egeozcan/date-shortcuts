@@ -72,7 +72,7 @@ const DATES: Record<string, Record<string, string>> = {
     'mayısın sonu': '2024-05-31', 'otuz mayıs': '2024-05-30', 'evvelki gün': '2024-05-13',
     'çeyrek saat sonra': '2024-05-15T10:15', '20 mayıs haftası': '2024-05-20', "15 Mayıs'ta": '2024-05-15',
     "Mayıs 15'te": '2024-05-15', "saat 10'da": '2024-05-15T10:00', 'saat 7 buçuk': '2024-05-15T07:30',
-    "yarın saat 10'da": '2024-05-16T10:00', "15'inden 20'sine": 'unknown_word',
+    "yarın saat 10'da": '2024-05-16T10:00', "15'inden 20'sine": 'unexpected_range',
   },
 };
 

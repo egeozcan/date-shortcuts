@@ -22,6 +22,8 @@ export type DateShortcutInputProps = Partial<Pick<
   | 'name' | 'required' | 'disabled' | 'readOnly'
 >> & {
   onpreview?: (event: Event & { currentTarget: DateShortcutInputElement }) => void;
+  /** The id of a form elsewhere on the page. */
+  form?: string;
 };
 
 type Result = DateResult | RangeResult;
@@ -34,8 +36,8 @@ const REFLECTED = {
   placeholder: 'placeholder',
 } as const;
 
-/** The attributes that JSX writes for `timeZone` and `defaultTime` on a server, where it knows nothing of properties. */
-const WITHOUT_HYPHEN: Record<string, string> = { 'time-zone': 'timezone', 'default-time': 'defaulttime' };
+/** The attributes that JSX writes for `timeZone`, `defaultTime` and `defaultValue` on a server, where it knows nothing of properties. */
+const WITHOUT_HYPHEN: Record<string, string> = { 'time-zone': 'timezone', 'default-time': 'defaulttime', value: 'defaultvalue' };
 
 /** In front of a text that is no date, in the state that a browser keeps of a form. */
 const REJECTED = 'text:';
@@ -386,7 +388,8 @@ export class DateShortcutInputElement extends BaseElement {
     });
     this.addEventListener('invalid', () => {
       // Checking a new form should not cover it with messages. The browser shows its own when a form is sent.
-      if (this.#isTouched) this.#showError();
+      // Neither should a page that checks its form with every key.
+      if (this.#isTouched && !this.#isEditing) this.#showError();
     });
   }
 
@@ -451,7 +454,7 @@ export class DateShortcutInputElement extends BaseElement {
       this.#source = source;
       this.#isEntered = isEntered;
     } else {
-      this.#setFrom(this.#isDirty ? this.#source : (this.getAttribute('value') ?? ''));
+      this.#setFrom(this.#isDirty ? this.#source : this.defaultValue);
     }
   }
 
@@ -476,8 +479,8 @@ export class DateShortcutInputElement extends BaseElement {
       if (value !== null) this.#close();
     } else if (name === 'aria-label' || name === 'aria-labelledby' || name === 'aria-describedby' || name === 'title') this.#updateLabel();
     else if (name === 'lang') this.#languageChanged();
-    else if (name === 'value') {
-      if (!this.#isDirty && this.#isReady) this.#setFrom(value ?? '');
+    else if (name === 'value' || name === WITHOUT_HYPHEN.value) {
+      if (!this.#isDirty && this.#isReady) this.#setFrom(this.defaultValue);
     } else if (name === 'required') {
       if (value === null) this.#input.removeAttribute('aria-required');
       else this.#input.setAttribute('aria-required', 'true');
@@ -559,14 +562,16 @@ export class DateShortcutInputElement extends BaseElement {
   set value(value: string) {
     const text = String(value ?? '');
     // A page with a state of its own creates the field with a value, or gives back what was entered.
-    const isBound = this.#isReady ? this.#isEntered && text === this.value : !this.hasAttribute('value');
+    const isBound = this.#isReady ? this.#isEntered && text === this.value : !this.hasAttribute('value') && !this.hasAttribute('defaultvalue');
     if (isBound || this.#bound !== null) this.#bound = text;
     // Frameworks set the value they already have whenever they render, which must not disturb someone who is typing or
     // choosing, nor take away a text that is no date before it can be corrected.
     if ((this.#isEditing || this.#isOpen) && text === this.#given) return;
     this.#given = text;
-    if (this.#isReady && (text === this.value || (this.#result && this.#readValue(text)?.iso === this.value))) {
+    if (this.#isReady && (text === this.value || (this.#result && this.#readGiven(text)?.iso === this.value))) {
       this.#isDirty = true;
+      // There may be more of it than this mode has room for.
+      if (text !== this.value && ISO.test(text)) this.#source = text;
       return;
     }
     this.#isDirty = true;
@@ -576,7 +581,7 @@ export class DateShortcutInputElement extends BaseElement {
 
   /** The value of the attribute `value`, to which the field returns when its form is reset. */
   get defaultValue(): string {
-    return this.getAttribute('value') ?? '';
+    return this.getAttribute('value') ?? this.getAttribute('defaultvalue') ?? '';
   }
 
   set defaultValue(value: string) {
@@ -685,6 +690,7 @@ export class DateShortcutInputElement extends BaseElement {
   get form(): HTMLFormElement | null {
     return this.#internals.form;
   }
+
 
   get labels(): NodeList {
     return this.#internals.labels;
@@ -834,8 +840,32 @@ export class DateShortcutInputElement extends BaseElement {
 
   /** Reads what was typed. */
   #read(text: string): Result | DateShortcutError {
-    const result = this.#readWith(this.dates, text);
-    return isMismatch(result) && this.#keepsWeekdays(text) ? this.#readWith(this.#withoutWeekdays, text) : result;
+    const result = this.#readWith(this.#readerFor(text), text);
+    return this.#hasMovedStart(text, result) ? new DateShortcutError('reversed_range', 'The range ends before it starts.', text) : result;
+  }
+
+  /**
+   * True if someone changed "Mon, May 20 – Fri, May 24, 2024" to end on May 17, which only makes sense if the start is
+   * a year earlier. Nobody asked for that.
+   */
+  #hasMovedStart(text: string, result: Result | DateShortcutError): boolean {
+    const last = this.#last;
+    if (last?.kind !== 'range' || result instanceof DateShortcutError || result.kind !== 'range') return false;
+    const [start = ''] = /^.*?\s[-–—]\s/.exec(this.dates.format(last)) ?? [];
+    return start !== '' && text.startsWith(start) && result.end.iso < last.start.iso && result.start.year !== result.end.year;
+  }
+
+  /**
+   * What reads a text: without a look at the weekdays if the field wrote them. They would not only be wrong, but could
+   * also be right in another year: "Thu, Dec 25 – Mon, Dec 28, 2026" is not about the Christmas of 2025.
+   */
+  #readerFor(text: string): DateShortcuts {
+    if (!this.#last || !this.#keepsWeekdays(text)) return this.dates;
+    if (isMismatch(this.#readWith(this.dates, text))) return this.#withoutWeekdays;
+    const shape = (value: string) => value.replace(/[\p{L}\p{M}]+/gu, 'a').replace(/\d+/g, '0');
+    const written = this.dates.format(this.#last);
+    if (text === written || shape(text) !== shape(written)) return this.dates;
+    return this.#readWith(this.#withoutWeekdays, text) instanceof DateShortcutError ? this.dates : this.#withoutWeekdays;
   }
 
   get #withoutWeekdays(): DateShortcuts {
@@ -857,15 +887,15 @@ export class DateShortcutInputElement extends BaseElement {
 
   #suggest(text: string): Suggestion[] {
     // Next to a wrong weekday, the date itself is still worth an offer.
-    const dates = text && isMismatch(this.#readWith(this.dates, text)) ? this.#withoutWeekdays : this.dates;
-    return this.#isRange ? dates.suggestRange(text) : dates.suggest(text);
+    const dates = text && isMismatch(this.#readWith(this.dates, text)) ? this.#withoutWeekdays : this.#readerFor(text);
+    return this.#isRange ? dates.suggestRange(text).filter((found) => !this.#hasMovedStart(found.text, found.result)) : dates.suggest(text);
   }
 
   /** Sets the value from a script, without events. */
   #setFrom(text: string): void {
     this.#rejected = null;
     this.#source = text;
-    this.#result = text.trim() ? this.#readValue(text) : null;
+    this.#result = text.trim() ? this.#readGiven(text) : null;
     if (text.trim() && !this.#result && this.#isReady) console.warn(`<${this.localName}> value: "${text}" is not a ${this.#isRange ? 'range' : 'date'}.`);
     this.#last = this.#result;
     this.#isEntered = false;
@@ -876,6 +906,11 @@ export class DateShortcutInputElement extends BaseElement {
     this.#status.textContent = '';
     this.#afterChange();
     this.#close();
+  }
+
+  /** Reads a value from a script, and as much of a range or a time as there is room for. */
+  #readGiven(text: string): Result | null {
+    return this.#readValue(ISO.test(text) ? this.#inThisMode(text) : text);
   }
 
   #readValue(text: string): Result | null {

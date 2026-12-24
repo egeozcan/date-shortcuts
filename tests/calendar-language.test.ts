@@ -103,14 +103,76 @@ const RANGES: Cases = {
   },
 };
 
+/** Dates and lengths that depend on each other, halves of years, and noon with an hour. */
+const PLANS: Cases = {
+  en: {
+    'a year from june 1': '2025-06-01', '52 weeks from june 3': '2025-06-02', '6 months from december 1': '2025-06-01', '3 weeks after may 1': '2024-05-22',
+    '90 days from april 1': '2024-06-30', 'july 4th weekend': '2024-07-06', 'july 4 weekend': '2024-07-06', '4th of july weekend': '2024-07-06',
+    'july 4th weekend 2023': '2023-07-01', 'weekend of dec 25 2023': '2023-12-23', 'weekend of may 22': '2024-05-25', 'weekend of may 26': '2024-05-25',
+    'may 3rd weekend': '2024-05-18', 'first weekend of june': '2024-06-01', '2 weeks before june 5': '2024-05-22', '24q1': '2024-01-01', 'cob': '2024-05-15T17:00',
+    'close of business friday': '2024-05-17T17:00', 'the following week': '2024-05-19', 'following monday': '2024-05-20',
+  },
+  de: {
+    'morgen mittag 1': '2024-05-16T13:00', 'morgen mittag um 12:30': '2024-05-16T12:30', 'morgen Mittag um halb eins': '2024-05-16T12:30',
+    'Montag Mittag 13 Uhr': '2024-05-20T13:00', 'heute mittag': '2024-05-15T12:00',
+  },
+  es: {
+    'mañana mediodía 1': '2024-05-16T13:00', 'la semana que entra': '2024-05-20',
+  },
+  fr: {
+    'demain midi 1': '2024-05-16T13:00',
+  },
+  tr: {
+    'öğlen 1': '2024-05-15T13:00', "yarın öğlen 1'de": '2024-05-16T13:00', 'öğlen 3 haziran': '2024-06-03T12:00', '1 hazirandan önceki cuma': '2024-05-31',
+    '1 hazirandan sonraki pazartesi': '2024-06-03', 'cumadan önceki gün': '2024-05-16', 'mayıstan önceki ay': '2024-04-01', '1 hazirandan 2 gün önce': '2024-05-30',
+    "20'sinden sonraki cuma": '2024-05-24',
+  },
+};
+
+const PERIODS: Cases = {
+  en: {
+    'end of may to today': '2023-05-31/2024-05-15', 'end of may to tomorrow': 'reversed_range', 'end of april to today': '2024-04-30/2024-05-15',
+    'Mon, May 20 – today': 'reversed_range', 'july 1 for a year': '2024-07-01/2025-06-30', 'starting tomorrow for 2 weeks': '2024-05-16/2024-05-29',
+    'from june 3 for 2 weeks': '2024-06-03/2024-06-16', 'the 2 weeks before june 5': '2024-05-22/2024-06-04', 'the 3 days after june 5': '2024-06-06/2024-06-08',
+    'the 2 weeks before june': '2024-05-18/2024-05-31', 'july 4th weekend': '2024-07-06/2024-07-07', 'weekend in 2 weeks': '2024-06-01/2024-06-02',
+    '1st to 3rd quarter': '2024-01-01/2024-09-30', 'may 17, 2-4pm': '2024-05-17T14:00/2024-05-17T16:00', 'june 3, 9-17': '2024-06-03T09:00/2024-06-03T17:00',
+    'until 9': '2024-05-15T10:00/2024-05-15T21:00', 'through friday': '2024-05-15/2024-05-17', 'monday through friday': '2024-05-20/2024-05-24',
+    'h1 2024': '2024-01-01/2024-06-30', '2024 h2': '2024-07-01/2024-12-31',
+  },
+  de: {
+    'Ende Mai bis heute': '2023-05-31/2024-05-15', 'Monatsende bis heute': 'reversed_range', '22.-24. KW': '2024-05-27/2024-06-16', '22. bis 24. KW': '2024-05-27/2024-06-16',
+    '1.-3. Quartal 2024': '2024-01-01/2024-09-30', '1. und 2. Quartal': '2024-01-01/2024-06-30', '1.-3. Mai': '2025-05-01/2025-05-03', '2. Hj. 2024': '2024-07-01/2024-12-31',
+  },
+  es: {
+    '1S24': '2024-01-01/2024-06-30', 'mañana a viernes': '2024-05-16/2024-05-17', '2 a 4 de la tarde': '2024-05-15T14:00/2024-05-15T16:00',
+    'lo que va de año': '2024-01-01/2024-05-15',
+  },
+  fr: {
+    'du 1er au 3e trimestre': '2024-01-01/2024-09-30', 'fin mai à demain': 'reversed_range',
+  },
+  it: {
+    'dal primo al terzo trimestre': '2024-01-01/2024-09-30', 'dal venerdì alla domenica': '2024-05-17/2024-05-19',
+  },
+  nl: {
+    'morgen 15 uur voor 1 uur': '2024-05-16T15:00/2024-05-16T16:00', 'maandag voor 3 dagen': '2024-05-20/2024-05-22',
+  },
+  pt: {
+    '1S24': '2024-01-01/2024-06-30', '2S2024': '2024-07-01/2024-12-31', '1T24': '2024-01-01/2024-03-31', '1º ao 3º trimestre de 2024': '2024-01-01/2024-09-30',
+  },
+  tr: {
+    '22.-24. hafta': '2024-05-27/2024-06-16', 'mayıs sonu - bugün': '2023-05-31/2024-05-15', "ayın 20'sinden 24'üne kadar": '2024-05-20/2024-05-24',
+    "haziranın 3'ünden 7'sine kadar": '2024-06-03/2024-06-07', "15'inden 20'sine": '2024-05-15/2024-05-20',
+  },
+};
+
 const rows = (cases: Cases) => Object.entries(cases).flatMap(([locale, list]) => Object.entries(list).map(([input, expected]) => [locale, input, expected] as const));
 
 describe('the language of invitations', () => {
-  it.each(rows(DATES))('has dates in %s: "%s"', (locale, input, expected) => {
+  it.each([...rows(DATES), ...rows(PLANS)])('has dates in %s: "%s"', (locale, input, expected) => {
     expect(read(engine({ locale }), input)).toBe(expected);
   });
 
-  it.each(rows(RANGES))('has ranges in %s: "%s"', (locale, input, expected) => {
+  it.each([...rows(RANGES), ...rows(PERIODS)])('has ranges in %s: "%s"', (locale, input, expected) => {
     expect(readRange(engine({ locale }), input)).toBe(expected);
   });
 

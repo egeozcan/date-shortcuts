@@ -77,7 +77,7 @@ export const de = defineLocale({
     end: ['ende'],
     half: ['hälfte', 'haelfte'],
     halfMonth: ['monatshälfte'],
-    halfYear: ['halbjahr', 'halbjahres', 'jahreshälfte'],
+    halfYear: ['halbjahr', 'halbjahres', 'jahreshälfte', 'hj', 'hj.'],
     to: ['bis', 'bis zum', 'bis einschließlich', 'bis einschl.'],
     from: ['von', 'vom', 'zwischen', 'ab', 'ab dem', 'ab der'],
     and: ['und'],
@@ -105,7 +105,7 @@ export const de = defineLocale({
     'zwanzig nach': 20, '20 nach': 20, 'fünf vor halb': -35, '5 vor halb': -35, 'fünf nach halb': -25, '5 nach halb': -25,
   },
   numbers: [
-    ['ein', 'eins', 'eine', 'einem', 'einen', 'einer'], ['zwei'], ['drei', 'ein paar'], ['vier'], ['fünf', 'fuenf'], ['sechs'],
+    ['ein', 'eins', 'eine', 'einem', 'einen', 'einer', 'eines'], ['zwei'], ['drei', 'ein paar'], ['vier'], ['fünf', 'fuenf'], ['sechs'],
     ['sieben'], ['acht'], ['neun'], ['zehn'], ['elf'], ['zwölf', 'zwoelf'], ['dreizehn'], ['vierzehn'],
     ['fünfzehn', 'fuenfzehn'], ['sechzehn'], ['siebzehn'], ['achtzehn'], ['neunzehn'], ['zwanzig'],
     ['einundzwanzig'], ['zweiundzwanzig'], ['dreiundzwanzig'], ['vierundzwanzig'],
@@ -121,6 +121,7 @@ export const de = defineLocale({
   ].map((stem) => inflect(stem)),
   ordinalDot: true,
   shortcuts: {
+    vorwoche: 'letzte Woche', vormonat: 'letzter Monat', vorjahr: 'letztes Jahr', 'H1': '1. Halbjahr', 'H2': '2. Halbjahr',
     'Rest der Woche': 'heute - eow', 'Rest des Monats': 'heute - eom', 'Rest des Quartals': 'heute - eoq',
     'Rest des Jahres': 'heute - eoy', 'Rest des Tages': 'jetzt - eod', heuer: 'dieses Jahr',
     ...compounds(),
@@ -170,10 +171,11 @@ export const de = defineLocale({
     'der letzte Monat', 'der nächste Monat', 'das letzte Wochenende', 'das nächste Wochenende', 'das letzte Quartal',
     'das nächste Quartal', 'das letzte Jahr', 'das nächste Jahr', 'seit {weekday}', 'bis {weekday}', 'Q1', 'Q2', 'Q3', 'Q4', '{month}',
     'seit {n} {Tag|Tagen}', 'seit {n} {Woche|Wochen}', 'seit {n} {Monat|Monaten}', 'kommendes Wochenende',
-    'kommende Woche', 'erste Woche im {month}', 'letzte Woche im {month}', 'erstes Wochenende im {month}', 'letztes Wochenende im {month}', 'erste Hälfte {month}', 'zweite Hälfte {month}', '1. Halbjahr', '2. Halbjahr', 'Woche vom {d}. {month}',
+    'kommende Woche', 'erste Woche im {month}', 'letzte Woche im {month}', 'erstes Wochenende im {month}', 'letztes Wochenende im {month}', 'Rest der Woche', 'Rest des Monats', 'Rest des Jahres', 'Rest des Tages', 'Rest des Quartals', 'erste Hälfte {month}', 'zweite Hälfte {month}', '1. Halbjahr', '2. Halbjahr', 'Woche vom {d}. {month}',
   ],
   continuations: {
     ...afterWithin,
+    innerhalb: ['{n} {Tag|Tagen}', '{n} {Woche|Wochen}', '{n} {Monat|Monaten}', '{n} {Jahr|Jahren}', '{n} {Stunde|Stunden}', '{n} {Minute|Minuten}', 'einer Woche', 'eines Monats', 'eines Tages', 'eines Jahres', 'einer Stunde'],
     ...Object.fromEntries(['in', 'binnen'].map((word) => [word, [
       '{n} {Tag|Tagen}', '{n} {Woche|Wochen}', '{n} {Monat|Monaten}', '{n} {Jahr|Jahren}', '{n} {Stunde|Stunden}', '{n} {Minute|Minuten}',
       'einer Woche', 'einem Monat', 'einem Tag', 'einem Jahr', 'einer Stunde', 'einer halben Stunde', '{n} {Arbeitstag|Arbeitstagen}',

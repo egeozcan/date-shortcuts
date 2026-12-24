@@ -64,7 +64,7 @@ export const pt = defineLocale({
     end: ['fim', 'final'],
     half: ['metade'],
     halfMonth: ['quinzena'],
-    halfYear: ['semestre'],
+    halfYear: ['semestre', 's'],
     to: ['a', 'às', 'à', 'ao', 'até', 'até o', 'até as', 'até às'],
     from: ['de', 'do', 'da', 'das', 'desde', 'desde as', 'entre', 'entre as'],
     and: ['e'],
@@ -137,6 +137,7 @@ export const pt = defineLocale({
     'em uma hora', 'em meia hora', 'daqui a {n} {dia|dias}', 'daqui a {n} {semana|semanas}', 'daqui a uma semana', 'daqui a um mês', 'um dia', 'uma semana', 'um mês', 'um ano', 'uma hora',
     'o próximo mês', 'o mês passado', 'a próxima semana', 'a semana passada', 'o próximo ano', 'o ano passado',
     'o último dia do mês', 'a primeira {weekday:1,2,3,4,5} do mês', 'a última {weekday:1,2,3,4,5} do mês', 'o {weekday:0,6}', 'a {weekday:1,2,3,4,5}',
+    'amanhã de manhã', 'amanhã à tarde', 'amanhã à noite',
   ],
   rangePhrases: [
     'esta semana', 'últimos 7 dias', 'este mês', '{último|últimos} {n} {dia|dias}', 'semana passada', 'mês passado',
@@ -150,7 +151,7 @@ export const pt = defineLocale({
     'as {próxima|próximas} {n} {semana|semanas}', 'os {próximo|próximos} {n} {mês|meses}', 'a semana passada',
     'a próxima semana', 'o mês passado', 'o próximo mês', 'o ano passado', 'o próximo ano', 'o próximo trimestre',
     'o próximo fim de semana', 'desde {weekday}',
-    'até {weekday}', 'primeira quinzena de {month}', 'segunda quinzena de {month}', 'primeira semana de {month}', 'última semana de {month}', 'semana de {d} de {month}', 'T1', 'T2', 'T3', 'T4', '{month}',
+    'até {weekday}', 'primeira quinzena de {month}', 'segunda quinzena de {month}', 'primeira semana de {month}', 'última semana de {month}', 'semana de {d} de {month}', 'T1', 'T2', 'T3', 'T4', '{month}', 'resto da semana', 'resto do mês', 'resto do ano', 'resto do dia', 'resto do trimestre',
   ],
   continuations: {
     'dentro de': [

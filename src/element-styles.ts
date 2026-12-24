@@ -68,7 +68,7 @@ export const styles = /* css */ `
   [part=hint]:empty { display: none; }
   /* Still has a width, which tells when there is room for it again. */
   [part=hint].cut { position: absolute; inset-inline-end: 0; visibility: hidden; }
-  [part=message] { margin-block-start: 0.3em; color: var(--_error); font-size: 0.85em; }
+  [part=message] { margin-block-start: 0.3em; color: var(--_error); font-size: 0.85em; white-space: normal; }
   [part=list] {
     display: grid; grid-template-columns: 1fr auto auto; align-content: start; column-gap: 1em;
     position: fixed; inset: auto; margin: 0; padding: 4px; overflow: auto; overscroll-behavior: contain;
@@ -95,6 +95,7 @@ export const styles = /* css */ `
     grid-template-columns: minmax(0, 1fr) auto;
     [part=option-text] { white-space: pre-wrap; }
     [part=option-label] { grid-row: 2; grid-column: 1 / -1; color: var(--_muted); font-size: 0.9em; white-space: normal; }
+    [part=option]:hover [part=option-label] { color: color-mix(in srgb, var(--_text) 72%, var(--_background)); }
     [part=option][aria-selected=true] [part=option-label] { color: inherit; }
     [part=option-hint] { grid-column: 2; }
   }

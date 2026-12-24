@@ -56,7 +56,7 @@ export const es = defineLocale({
     beforeLast: ['penúltimo', 'penúltima'],
     half: ['mitad'],
     halfMonth: ['quincena'],
-    halfYear: ['semestre'],
+    halfYear: ['semestre', 's'],
     to: ['a', 'al', 'hasta', 'hasta el', 'a las', 'a la', 'hasta la', 'hasta las'],
     from: ['de', 'del', 'desde', 'desde el', 'entre', 'entre el', 'de la', 'de las', 'desde la', 'desde las', 'entre las'],
     and: ['y'],
@@ -98,6 +98,8 @@ export const es = defineLocale({
   ],
   ordinalSuffixes: ['o', 'a', 'er', 'ro', 'do', 'to'],
   shortcuts: {
+    'lo que va de año': 'ytd', 'lo que va del año': 'ytd', 'lo que va de mes': 'mtd', 'lo que va del mes': 'mtd', 'lo que va de semana': 'wtd', 'en lo que va de año': 'ytd', 'en lo que va del año': 'ytd',
+    'la semana que entra': 'próxima semana', 'el mes que entra': 'próximo mes', 'el año que entra': 'próximo año',
     'resto de la semana': 'hoy - eow', 'resto del mes': 'hoy - eom', 'resto del trimestre': 'hoy - eoq',
     'resto del año': 'hoy - eoy', 'resto del día': 'ahora - eod',
     'esta noche': 'hoy noche', anoche: 'ayer noche', 'esta tarde': 'hoy tarde', 'esta mañana': 'hoy a la mañana', 'media hora': '30 minutos', 'un cuarto de hora': '15 minutos',
@@ -140,7 +142,7 @@ export const es = defineLocale({
     'la próxima semana', 'el mes pasado', 'el próximo mes', 'el año pasado', 'el próximo año', 'el próximo trimestre',
     'el próximo fin de semana', 'desde el {weekday}', 'hasta el {weekday}',
     'T1', 'T2', 'T3', 'T4', '{month}',
-    'desde hace {n} {día|días}', 'primera quincena de {month}', 'segunda quincena de {month}', 'primera semana de {month}', 'última semana de {month}', 'semana del {d} de {month}',
+    'desde hace {n} {día|días}', 'lo que va de año', 'lo que va de mes', 'primera quincena de {month}', 'segunda quincena de {month}', 'primera semana de {month}', 'última semana de {month}', 'semana del {d} de {month}', 'resto de la semana', 'resto del mes', 'resto del año', 'resto del día', 'resto del trimestre',
   ],
   continuations: {
     'dentro de': ['{n} {día|días}', '{n} {semana|semanas}', '{n} {mes|meses}', '{n} {año|años}', '{n} {hora|horas}', '{n} {minuto|minutos}', 'un día', 'una semana', 'un mes', 'un año', 'una hora', 'media hora'],

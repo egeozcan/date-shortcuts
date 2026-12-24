@@ -37,9 +37,10 @@ export type Meaning =
   | { type: 'now' }
   /**
    * 2 is the one after the next. `coming` is the closest one ahead for days, and the next one for everything else.
-   * A `rolling` one ends or begins now: "past month", "within the next month".
+   * A `rolling` one ends or begins now: "past month", "within the next month". `nearby` is set if the word can also be
+   * about another date, as in the Turkish "1 hazirandan önceki cuma", the Friday before June 1.
    */
-  | { type: 'relative'; value: Relative; coming?: true; rolling?: true; counts?: true }
+  | { type: 'relative'; value: Relative; coming?: true; rolling?: true; counts?: true; nearby?: true }
   /** An `alone` one can stand before a unit without a number. */
   | { type: 'ago'; alone?: true }
   /** `suffix` words only come after an amount: "3 days later". `later` ones do not say "from now". */
@@ -79,9 +80,9 @@ export type Meaning =
   /**
    * `at` marks words that a time follows, `on` those that a day follows, and `and` those that only join amounts:
    * "1 year and 2 months". `to` is set if the same word also connects a range, such as the French "à", and `mark` for
-   * dots and commas.
+   * dots and commas. `ending` is set for endings that mean "from", such as the Turkish "-dan".
    */
-  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true; by?: true; mark?: true };
+  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true; by?: true; mark?: true; ending?: true };
 
 /** A shortcut of the user: text in the same language, or a function that returns such text. */
 export type Shortcut = string | ((context: { today: string }) => string);
@@ -190,8 +191,12 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   // "last" stands before a number: "May last 3 days" are three days of May, and "el mes pasado 3 días" are not.
   const templates = [...locale.phrases, ...locale.rangePhrases, ...Object.entries(locale.continuations).flatMap(([head, list]) => list.map((next) => `${head} ${next}`))];
   const counting = new Set(templates.flatMap((template) => fold(/^(.*\S) \{n\}/.exec(template)?.[1] ?? '').split(' ').slice(-1)));
+  // The Turkish "önceki" comes from "önce", and "sonraki" from "sonra".
+  const nearby = words.from?.length ? [] : [...folded(words.ago, words.later)];
   const relative = (value: Relative, flags: { coming?: true; rolling?: true } = {}) =>
-    (form: string): Meaning => ({ type: 'relative', value, ...flags, ...(counting.has(form.split(' ').at(-1)!) && { counts: true }) });
+    (form: string): Meaning => ({
+      type: 'relative', value, ...flags, ...(counting.has(form.split(' ').at(-1)!) && { counts: true }), ...(nearby.some((word) => form.split(' ').at(-1)! !== word && form.split(' ').at(-1)!.startsWith(word)) && { nearby: true }),
+    });
   // "in the last month" is up to now, but "in the last week of June" is not.
   add(words.past, relative(-1, { rolling: true }));
   add(words.ahead, relative(1, { rolling: true }));
@@ -250,7 +255,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.by, (form) => ({ type: 'until', by: true, ...(ats.has(form) && { at: true }) }));
   add(words.by?.filter((word) => !ats.has(fold(word))), { type: 'filler', by: true });
   const ons = folded(words.on);
-  add(words.filler?.filter((word) => !ons.has(fold(word))), { type: 'filler' });
+  add(words.filler?.filter((word) => !ons.has(fold(word))), (form) => ({ type: 'filler', ...((tos.has(form) && tos.has(`'${form}`)) || (form.startsWith("'") && tos.has(form)) ? { ending: true } : {}) }));
   for (const [word, meaning] of Object.entries(UNIVERSAL)) add([word], meaning);
   for (const { word, at } of smallWords(locale.tag)) {
     // "kl." and "kl".

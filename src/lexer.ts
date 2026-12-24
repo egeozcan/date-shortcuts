@@ -254,7 +254,10 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     // Italian "la 2a domenica".
     const isCounted = () => vocabulary.phrases.get(/^ ?(\p{L}+)/u.exec(after.slice(dot + suffix!.length))?.[1] ?? '')?.[0]?.type === 'weekday';
     if (suffix !== undefined && (!isUnit(suffix, vocabulary) || isCounted())) {
-      return { length: digits.length + dot + suffix.length, readings: [[ordinal]] };
+      // The Turkish "20'sinden" says "from" at its end, which is a word of its own here.
+      const from = /\p{L}{3}$/u.exec(suffix)?.[0] ?? '';
+      const hasEnding = suffix !== from && vocabulary.phrases.get(from)?.some((meaning) => meaning.type === 'filler' && meaning.ending);
+      return { length: digits.length + dot + suffix.length - (hasEnding ? from.length : 0), readings: [[ordinal]] };
     }
     if (vocabulary.ordinalDot && CLOSING_DOT.test(after)) {
       return { length: digits.length + 1, readings: [[ordinal]] };

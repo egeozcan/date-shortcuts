@@ -55,7 +55,7 @@ export const fr = defineLocale({
     end: ['fin'],
     half: ['moitié'],
     halfMonth: ['quinzaine'],
-    halfYear: ['semestre'],
+    halfYear: ['semestre', 's'],
     to: ['à', 'au', "jusqu'au", "jusqu'à", "jusqu'en"],
     from: ['de', 'du', 'entre'],
     and: ['et'],
@@ -119,6 +119,7 @@ export const fr = defineLocale({
     "l'année prochaine", '1er {month}', 'le 1er {month}', 'dans un jour', 'dans une semaine', 'dans un mois',
     'dans un an', 'dans une heure', 'dans une demi-heure', 'un jour', 'une semaine', 'un mois', 'un an',
     'ce matin', 'cet après-midi', 'le mois dernier', 'la semaine dernière', "l'année dernière", 'le week-end dernier',
+    'midi', 'mi-{month}',
   ],
   rangePhrases: [
     'cette semaine', '7 derniers jours', 'ce mois', '{n} {dernier jour|derniers jours}', 'semaine dernière',
@@ -135,7 +136,7 @@ export const fr = defineLocale({
     "l'année dernière", "l'année prochaine", 'le week-end dernier', 'le week-end prochain', 'depuis {weekday}', "jusqu'à {weekday}",
     'T1', 'T2', 'T3', 'T4', '{month}',
     'depuis {n} {jour|jours}', 'depuis {n} {semaine|semaines}', 'depuis {n} mois', 'première quinzaine de {month}', 'deuxième quinzaine de {month}', 'première semaine du mois',
-    'dernière semaine du mois', 'semaine du {d} {month}',
+    'dernière semaine du mois', 'semaine du {d} {month}', 'reste de la semaine', 'reste du mois', "reste de l'année", 'reste de la journée', 'reste du trimestre', 'au cours des 7 derniers jours', 'au cours des 30 derniers jours',
   ],
   continuations: {
     "d'ici": ['demain', '{weekday}', '{n} {jour|jours}', '{n} {semaine|semaines}', '{n} mois', 'la fin du mois', 'la semaine prochaine', 'la fin de la semaine', "la fin de l'année"],
@@ -179,6 +180,7 @@ export const fr = defineLocale({
     au: ['{weekday}', '{d} {month}', '1er {month}', 'mois prochain', 'week-end prochain', 'trimestre prochain'],
     'à partir de': ['demain', '{weekday}', 'la semaine prochaine', '{month}'],
     'à partir du': ['{d} {month}', '1er {month}', 'mois prochain'],
+    'au cours des': ['7 derniers jours', '30 derniers jours', '{n} {dernier jour|derniers jours}', '{n} {dernière semaine|dernières semaines}', '{n} derniers mois'],
     "à partir d'": ["aujourd'hui"],
   },
   // In Quebec, this is not the end of the week but the whole weekend.

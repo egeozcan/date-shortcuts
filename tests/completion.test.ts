@@ -64,7 +64,16 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['de', 'heute in 3', ['heute in 3 Tagen', 'heute in 3 Monaten']], ['de', 'in einer halben S', ['in einer halben Stunde']],
   // Letters the wrong way around.
   ['en', 'in tow weeks', ['in two weeks']], ['en', '3 days aog', ['3 days ago']], ['en', 'edn of month', ['end of month']],
-  ['en', 'end of teh month', ['end of the month']], ['en', 'june 5 5mp', ['june 5 5pm']],
+  ['en', 'end of teh month', ['end of the month']], ['en', 'june 5 5mp', ['june 5 5pm']], ['en', 'first monday of jnue', ['first monday of june']],
+  // Words that only begin a phrase.
+  ['en', 'middle', ['middle of the month', 'middle of the year']], ['en', 'upcoming ', ['upcoming Friday', 'upcoming week']], ['en', 'weekend of ', ['weekend of May 18', 'weekend of May 25']],
+  ['en', 'in a c', ['in a couple of days', 'in a couple of weeks']], ['en', '3 days after', ['3 days after today', '3 days after tomorrow']], ['en', 'clos', ['close of business']],
+  ['en', '1st monday of n', ['1st monday of next week', '1st monday of next month', '1st monday of november']], ['en', 'friday of n', ['friday of next week']],
+  ['fr', 'mi', ['midi', 'mi-mai', 'mi-juin']], ['nl', 'half j', ['half juni', 'half jaar']], ['nl', 'voorl', ['voorlaatste werkdag van de maand']],
+  ['pt', 'no ', ['no próximo mês', 'no próximo ano']], ['pt', 'no di', ['no dia 1 de maio']], ['pt', 'amanhã de ', ['amanhã de manhã']], ['pt', '1º ', ['1º de junho', '1º de julho']],
+  ['it', '1° ', ['1° giugno', '1° luglio']], ['es', 'a las 5 d', ['a las 5 d', 'a las 5 de la tarde']], ['tr', 'haftaya ', ['haftaya Pazartesi', 'haftaya Cuma']],
+  // The hour is given, so the rest of the day is what is missing.
+  ['de', 'um 17 u', ['um 17 uhr']], ['de', 'morgen um 9 ', ['morgen um 9', 'morgen um 21:00']], ['pt', 'duas ', ['duas semanas', 'duas horas']], ['pt', 'dois ', ['dois dias', 'dois meses']],
 ];
 
 const RANGES: typeof DATES = [
@@ -102,6 +111,12 @@ const RANGES: typeof DATES = [
   ['en', 'last 1', ['last 14 days', 'last 12 months']], ['en', 'last 9', ['last 9 days', 'last 90 days']], ['en', 'quarter to d', ['quarter to date']],
   ['fr', "jusqu'à la fin du ", ["jusqu'à la fin du mois"]], ['fr', 'première quinzaine d', ['première quinzaine de mai', "première quinzaine d'août"]],
   ['es', 'hasta fin de ', ['hasta fin de mes', 'hasta fin de año']], ['pt', 'até o fim do ', ['até o fim do mês']], ['nl', 'tot eind van ', ['tot eind van de maand']],
+  ['en', 'week starting ', ['week starting Monday']], ['en', 'through ', ['through Friday', 'through tomorrow']], ['en', 'the last ', ['the last 7 days', 'the last week']],
+  ['en', 'june 1 for a', ['june 1 for a week', 'june 1 for a month']], ['en', 'first 2 weeks ', ['first 2 weeks of May', 'first 2 weeks of June']], ['en', 'monday too friday', ['monday to friday']],
+  ['fr', 'entre le 3 et le ', ['entre le 3 et le 7 juin']], ['es', 'entre el lunes y el ', ['entre el lunes y el 24 de mayo']], ['it', 'dal ve', ['dal venerdì alla domenica']],
+  ['de', 'freitag 9-', ['freitag 9-17:00', 'freitag 9-12:00']], ['es', 'viernes de 9 a ', ['viernes de 9 a 17:00']], ['es', 'hasta las ', ['hasta las 9:00', 'hasta las 17:00']],
+  ['es', '20 al ', ['20 al 24 de mayo', '20 al viernes']], ['de', 'rest', ['rest der Woche', 'rest des Monats']], ['nl', 'tot en ', ['tot en met vrijdag', 'tot en met morgen']],
+  ['fr', 'au c', ['au cours des 7 derniers jours']], ['tr', "9'dan ", ["9'dan 17'ye"]], ['tr', 'haftanın ', ['haftanın geri kalanı']],
   ['it', 'fino al ', ['fino al prossimo mese']], ['tr', 'salıdan c', ['salıdan cumaya']], ['nl', 'vandaag tot ', ['vandaag tot morgen']],
 ];
 
@@ -126,6 +141,8 @@ describe('completions', () => {
     ['it', 'fino a ', /a prossim/], ['pt', 'até ', /até próxim/], ['es', 'del 3 al 7 de ', /hoy|mañana|viernes/], ['es', 'de 9 a 17h', /horas/],
     ['en', 'in t', /in this /], ['en', 'within the ', /friday|night|workday/i], ['en', 'by ', /last|this/], ['en', 'weekend a', /now|tonight|morning/],
     ['de', 'vom 3', /3 (?:Tage|Wochen)/], ['en', 'from 3', /days|weeks|May to/], ['de', 'in d', /diese|nächste Freitag/], ['it', 'negli ', /settimana|ora$/],
+    ['en', '3 days after', /afternoon/], ['de', '20. mai b', /binnen/], ['tr', "9'dan ", /Mayıs|Haziran/], ['tr', "17'sinden ", /Mayıs|Haziran/], ['pt', 'duas ', /dias|meses/],
+    ['pt', 'dois ', /semanas|horas/], ['de', 'morgen um 9 ', /Freitag|heute/], ['es', 'hasta las ', /viernes|semana/], ['it', 'dal v', /al domenica/],
   ])('leave out what nobody would write in %s: "%s"', (locale, input, wrong) => {
     const dates = engine({ locale });
     for (const text of texts([...dates.suggest(input), ...dates.suggestRange(input)])) expect(text).not.toMatch(wrong);

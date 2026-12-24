@@ -248,6 +248,10 @@ export class Parser {
       case 'now':
         return free(e) ? [[i + 1, { ...e, now: true }]] : [];
       case 'relativeDay':
+        // The Turkish "cumadan önceki gün" is the day before Friday, although "önceki gün" alone is the day before yesterday.
+        if (token.days === -2 && isEnding(this.meaning(i - 1)) && !isBlank(e) && !e.time && e.deferred.length === 0) {
+          return [[i + 1, { ...e, deferred: [{ type: 'shift', unit: 'day', amount: -1 }] }]];
+        }
         return free(e) ? [[i + 1, { ...e, relativeDay: token.days }]] : [];
       case 'instant':
         return free(e) && !hasTime(e) ? [[i + 1, { ...e, instant: token.instant }]] : [];
@@ -386,12 +390,12 @@ export class Parser {
   private minutes(i: number, e: Expression, value: number): Step[] {
     const { hour12 } = this.options;
     const { time } = e;
-    if (time && !time.part) {
+    // "midi et demi" is half past noon, and "mittag halb eins" is as well.
+    if (time && !time.part && !(time.twelve && this.meaning(i + 1)?.type === 'number')) {
       const next = this.meaning(i + 1);
       // The Turkish "1 buçuk saat" is an hour and a half, not one more hour after half past one.
       if (next?.type === 'unit' && !next.at === !this.follows('at', i - 1) && next.unit === 'hour') return [];
-      // "midi et demi", but not the one in "mittag halb eins".
-      if ((time.twelve && (value < 0 || next?.type === 'number')) || time.minute !== 0 || time.second !== 0) return [];
+      if ((time.twelve && value < 0) || time.minute !== 0 || time.second !== 0) return [];
       // "a las 3 y media p. m."
       const isMarked = next?.type === 'meridiem' && time.style !== undefined;
       const from = isMarked ? to24Hours(time.hour, next.pm) : time.hour;
@@ -445,11 +449,19 @@ export class Parser {
     return this.meaning(i)?.type === 'number' && unit?.type === 'unit' && (isContainer(unit.unit) || unit.unit === 'day' || unit.unit === 'workday');
   }
 
-  private relative(i: number, e: Expression, { value, coming, rolling }: Extract<Meaning, { type: 'relative' }>): Step[] {
+  private relative(i: number, e: Expression, { value, coming, rolling, nearby }: Extract<Meaning, { type: 'relative' }>): Step[] {
     const j = this.skip(i + 1);
     const next = this.meaning(j);
     const steps: Step[] = [];
     if (value === -1 && !rolling && next?.type === 'half') return half(j + 1, e, false, next.unit);
+    if (nearby && isEnding(this.meaning(i - 1)) && !isBlank(e) && !e.time && e.deferred.length === 0) {
+      // The Turkish "1 hazirandan önceki cuma" is the Friday before June 1.
+      if (next?.type === 'weekday') return [[j + 1, { ...e, deferred: [{ type: 'weekday', weekday: next.weekday, direction: value === 1 ? 1 : -1 }] }]];
+      if (next?.type === 'unit' && next.unit === 'weekend') return [[j + 1, { ...e, deferred: [{ type: 'weekend', direction: value === 1 ? 1 : -1 }] }]];
+      if (next?.type === 'unit' && next.unit !== 'hour' && next.unit !== 'minute') {
+        return [[j + 1, { ...e, ...(isContainer(next.unit) && { isPeriod: true as const }), deferred: [{ type: 'shift', unit: next.unit, amount: value }] }]];
+      }
+    }
     // "this and next week" is about two of them.
     if (this.tokens.slice(i + 1, j).some(({ meaning }) => meaning.type === 'filler' && meaning.and)) return [];
     // "the last of June" is not the last June, but its last day.
@@ -606,6 +618,10 @@ export class Parser {
         steps.push([relative.next, { ...operate(e, { type: 'shift', unit, amount: value }), count: 'forbidden' }]);
       }
     }
+    // "July 4 weekend" and "4th of July weekend".
+    if (unit === 'weekend' && e.day !== undefined && this.hasNamedMonth(i, e) && !e.time && e.operations.length + e.deferred.length === 0) {
+      steps.push([i + 1, { ...e, deferred: [{ type: 'weekend', direction: 0 }] }]);
+    }
     // "20 mayıs haftası" is the week of May 20.
     if (unit === 'week' && e.day !== undefined && this.hasNamedMonth(i, e) && !e.time && !e.weekOf) steps.push([i + 1, { ...e, weekOf: true }]);
     // The 5 in "Friday next week at 5" is no week.
@@ -696,6 +712,8 @@ export class Parser {
       if (next.unit === 'workday' || next.unit === 'day' || next.unit === 'weekend') {
         // "first weekend after June 5" is just the weekend after it.
         if (n === 1 && next.unit === 'weekend' && ['before', 'after'].includes(this.meaning(this.skip(j + 1))?.type ?? '')) steps.push([j, e]);
+        // "July 4th weekend" is that of July 4, but "June 1st weekend" the first one.
+        if (next.unit === 'weekend' && n > 3 && this.hasNamedMonth(i, e) && canTakeDay(e, true)) return [[i + 1, { ...e, day: n, isOrdinal: true }]];
         const counted = operate(e, { type: 'nth', n, of: next.unit });
         steps.push([j + 1, next.unit === 'weekend' ? { ...counted, count: 'required' } : counted]);
       } else if (next.unit === 'quarter' && free(e, 'year', 'period')) {
@@ -907,7 +925,21 @@ export class Parser {
       steps.push([i + 2, operate(e, { type: 'nth', n: value, of: 'workday' })]);
       return steps;
     }
-    if ((next?.type === 'quarterMark' || (next?.type === 'unit' && next.unit === 'quarter' && next.short)) && digits.length === 1 && free(e)) {
+    const isQuarter = next?.type === 'quarterMark' || (next?.type === 'unit' && next.unit === 'quarter' && next.short);
+    const count = this.meaning(i + 2);
+    if (isQuarter && digits.length === 2 && count?.type === 'number' && count.digits.length === 1 && !this.tokens[i + 1]!.spaced && !this.tokens[i + 2]!.spaced && free(e)) {
+      // "24Q1".
+      return [[i + 3, { ...e, quarter: count.value, year: value, twoDigitYear: true }]];
+    }
+    const isShort = !this.tokens[i + 1]?.spaced && count?.type === 'number' && (count.digits.length === 4 || (count.digits.length === 2 && !this.tokens[i + 2]!.spaced));
+    if (digits.length === 1 && value <= 2 && isShort && free(e) && this.meaning(i + 3)?.type !== 'unit') {
+      // The Portuguese "1S24" is the first half of 2024, and no week with a number behind it.
+      if (next?.type === 'unit' && next.unit === 'week' && next.short) return [];
+      if (next?.type === 'half' && next.unit === 'year') {
+        return [[i + 3, { ...e, half: { isFirst: value === 1, unit: 'year' }, year: count.value, ...(count.digits.length === 2 && { twoDigitYear: true }) }]];
+      }
+    }
+    if (isQuarter && digits.length === 1 && free(e)) {
       // "4Q2024", "4Q24" and the Spanish "4T 2024".
       const year = this.meaning(i + 2);
       const isLong = year?.type === 'number' && year.digits.length === 4 && isPlausibleYear(year.value);
@@ -964,7 +996,10 @@ export class Parser {
       ) {
         steps.push(...this.time(amounts.next, e, value, last.value));
       }
-      steps.push(...this.connected(amounts.next, e, amounts.operations));
+      // "the 2 weeks before June 5" are all of them, unlike "2 weeks before June 5".
+      const article = this.meaning(i - 1);
+      const isPeriod = article?.type === 'filler' && !article.on && !article.and && !article.by && !article.mark && isBlank(e) && !amounts.operations.some(isElapsed);
+      steps.push(...this.connected(amounts.next, isPeriod ? { ...e, isPeriod: true } : e, amounts.operations));
       // "3 days in June" does not say which ones.
       if (suffix?.type === 'ago' || (suffix?.type === 'in' && (suffix.suffix || !this.namesPeriod(this.skip(afterwards + 1))))) {
         const operations = suffix.type === 'ago' ? negate(amounts.operations) : amounts.operations;
@@ -1053,7 +1088,11 @@ export class Parser {
     const next = this.meaning(this.skip(i + 1));
     // In "Friday 17 from 9 to 11", only the 9 is an hour.
     const preferHour = this.options.preferHour && !this.tokens.slice(i + 1).some(({ meaning }) => isSmall(meaning));
-    const day = (isFull = false): Step[] => (canTakeDay(e, isFull) ? [[i + 1, { ...e, day: value }]] : []);
+    // The Turkish "öğlen 1" is an hour after noon.
+    const isAfterNoon = e.time?.twelve === true && e.time.hour === 12 && this.meaning(i - 1)?.type === 'time' && next?.type !== 'month';
+    // The French "midi 30".
+    if (isAfterNoon && value >= 25 && value < 60 && value % 5 === 0) return [[i + 1, { ...e, time: { ...e.time!, minute: value, isExact: true } }]];
+    const day = (isFull = false): Step[] => (canTakeDay(e, isFull) && !(isAfterNoon && value <= 3) ? [[i + 1, { ...e, day: value }]] : []);
     const hour = (bare: Time['bare'] = 'alone') =>
       this.unmarkedTime(i + 1, e, value, 0, 0, digits[0] === '0', this.options.preferHour ? undefined : bare);
 
@@ -1277,6 +1316,11 @@ function combine(a: Time, b: Time): Time | null {
   if (!a.part && !b.part) {
     const [twelve, number] = a.twelve ? [a, b] : [b, a];
     const isTwelve = [0, 12, 24].includes(number.hour) && number.minute === 0 && !number.twelve && !number.isExact;
+    if (twelve.twelve && twelve.hour === 12 && twelve.minute === 0 && !isTwelve && !number.twelve && !number.isExact) {
+      // "morgen Mittag um 12:30", "Mittag 13 Uhr" and the Turkish "öğlen 1".
+      const hour = number.hour <= 3 && number.hour > 0 && number.style ? number.hour + 12 : number.hour;
+      return hour >= 11 && hour <= 15 ? { hour, minute: number.minute, second: number.second, isExact: true, ...first } : null;
+    }
     if (!twelve.twelve || !isTwelve) return null;
     const { hour, minute, second } = twelve;
     return { hour, minute, second, twelve: true, isExact: true, ...first };
@@ -1312,6 +1356,11 @@ function edgeOf(e: Expression, edge: Edge, unit: Unit): Expression | null {
 
 function span(next: number, e: Expression, unit: Unit, amount: number): Step[] {
   return free(e) && Number.isInteger(amount) && unit !== 'weekend' ? [[next, { ...e, span: { unit, amount } }]] : [];
+}
+
+/** True for the Turkish "-dan", which means "from". */
+function isEnding(meaning: Meaning | undefined): boolean {
+  return meaning?.type === 'filler' && meaning.ending === true;
 }
 
 /** Weekends are no part to count with, and neither are hours. */

@@ -114,14 +114,14 @@ export const tr = defineLocale({
   ],
   ordinals: [['ilk', 'birinci'], ['ikinci'], ['üçüncü'], ['dördüncü'], ['beşinci']],
   ordinalSuffixes: ["'inci", "'ıncı", "'üncü", "'uncu", "'nci", "'ncı", "'si", "'sı", "'i", "'ı", "'ü", "'u", "'inde", "'ında", "'ünde", "'unda", "'sinde",
-    "'sında"],
+    "'sında", "'inden", "'ından", "'ünden", "'undan", "'sinden", "'sından", "'ine", "'ına", "'üne", "'una", "'sine", "'sına"],
   ordinalDot: true,
   shortcuts: {
     'haftanın geri kalanı': 'bugün - eow', 'ayın geri kalanı': 'bugün - eom',
     'yılın geri kalanı': 'bugün - eoy', 'günün geri kalanı': 'şimdi - eod',
     ...ablatives(), ...hourForms(), haftaya: 'gelecek hafta', 'gelecek haftaya': 'gelecek hafta', 'bu gece': 'bugün gece', 'bu sabah': 'bugün sabah', 'yarım saat': '30 dakika',
     'çeyrek saat': '15 dakika', başından: 'başı dan', sonundan: 'sonu dan', ortasından: 'ortası dan', 'haftaya bugün': '7 gün sonra',
-    seneye: 'gelecek yıl',
+    seneye: 'gelecek yıl', 'öbür hafta': '2 hafta sonra',
   },
   phrases: [
     'bugün', 'yarın', '{weekday}', 'gelecek {weekday}', 'gelecek hafta', 'gelecek ay', 'ay sonu',
@@ -138,7 +138,7 @@ export const tr = defineLocale({
     'gelecek ayın ilk iş günü', 'önceki iş günü', 'geçen hafta sonu', 'geçen çeyrek',
     'ayın son günü', 'gelecek ayın ilk günü', 'önümüzdeki {weekday}', 'önümüzdeki hafta', 'bir gün sonra',
     'bir hafta sonra', 'bir ay sonra', 'bir yıl sonra', 'bir saat sonra', 'yarım saat sonra', 'bir gün', 'bir hafta',
-    'bir ay', 'bir yıl', 'bir gün önce', 'bir hafta önce', 'bir ay önce', 'bir yıl önce', 'bir saat önce',
+    'bir ay', 'bir yıl', 'bir gün önce', 'bir hafta önce', 'bir ay önce', 'bir yıl önce', 'bir saat önce', 'haftaya {weekday}', 'haftaya bugün',
   ],
   rangePhrases: [
     'bu hafta', 'son 7 gün', 'bu ay', 'son {n} gün', 'geçen hafta', 'geçen ay', 'son 30 gün', 'gelecek hafta',
@@ -149,7 +149,7 @@ export const tr = defineLocale({
     'pazartesiden cumaya', 'salıdan cumaya', 'çarşambadan cumaya', 'perşembeden cumaya', 'cumadan pazara',
     'cumartesiden pazara', 'cumaya kadar', 'pazartesiye kadar', 'ay sonuna kadar', 'yıl sonuna kadar',
     'pazartesiden beri', 'dünden beri', 'önümüzdeki hafta sonu', 'önümüzdeki {n} gün',
-    'önümüzdeki {n} hafta', 'önümüzdeki {n} ay', "9'dan 17'ye", 'gelecek haftaya kadar', 'yılın ilk yarısı', 'yılın ikinci yarısı',
+    'önümüzdeki {n} hafta', 'önümüzdeki {n} ay', "9'dan 17'ye", 'gelecek haftaya kadar', 'yılın ilk yarısı', 'yılın ikinci yarısı', 'haftanın geri kalanı', 'ayın geri kalanı', 'yılın geri kalanı', 'günün geri kalanı',
   ],
   messages: {
     invalid: 'Bu bir tarih değil.',

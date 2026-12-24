@@ -95,11 +95,25 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
   const isFuture = context.prefer === 'future';
   try {
     const other = evaluateFrom(e, { ...context, prefer: isFuture ? 'past' : 'future' });
-    if (other && (isFuture ? result.start.day > reference && other.end.day >= reference : other.start.day <= reference)) return other;
+    if (other && (isFuture ? result.start.day > reference && other.end.day >= reference && (e.weekOf || hasJustBeen(e, context)) : other.start.day <= reference)) return other;
   } catch (error) {
     if (!(error instanceof EvaluationError)) throw error;
   }
   return result;
+}
+
+/**
+ * True on May 15 for the May 1 in "30 days starting May 1" and the January 1 in "6 months from January 1", but not for the
+ * July 1 in "a year from July 1", although the year after last July 1 is not over yet.
+ */
+function hasJustBeen(e: Expression, context: Context): boolean {
+  const { time, lasting, ...date } = e;
+  const reference = context.anchor?.day ?? context.today;
+  const [last, next] = (['past', 'future'] as const).map((prefer) => evaluateFrom({ ...date, operations: [], deferred: [] }, { ...context, prefer }));
+  if (!last || !next) return false;
+  const days = reference - last.start.day;
+  const isSameYear = fromEpochDay(last.start.day).year === fromEpochDay(reference).year;
+  return days <= next.start.day - reference && (isSameYear || days <= 90);
 }
 
 /** True for a date that comes every year or month, with something that reaches into the time after it. */
@@ -244,7 +258,8 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
       checkRange(day);
     }
     if (operation.type === 'snap') snapped = true;
-    unit = null;
+    // "weekend in 2 weeks" is still a weekend.
+    if (!(unit === 'weekend' && operation.type === 'shift' && operation.unit === 'week')) unit = null;
   }
   if (e.time?.isNextDay) checkRange(++day);
   // "2 hours before midnight" is this evening.
@@ -280,7 +295,7 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
   if (e.isPeriod && explicitTime === null && base.unit !== null && operations.length === 1 && only!.type === 'shift' && isUnitOf(only!.unit)) {
     // "the month before June" is May, and "the week after June" the first one of July.
     const next = endOf(base.unit, base.day, context.weekStart, context.calendar.weekend) + 1;
-    const [first, last] = only!.amount < 0 ? [day, base.day - 1] : [next, (shift(only!.unit, 1, next, context) as EpochDay) - 1];
+    const [first, last] = only!.amount < 0 ? [day, base.day - 1] : [next, (shift(only!.unit, only!.amount, next, context) as EpochDay) - 1];
     checkRange(first);
     checkRange(last);
     return { start: pointOn(first, seconds, context), end: pointOn(last, seconds, context), precision: only!.unit, isSpan: false };
@@ -472,14 +487,17 @@ function operate(
   }
 }
 
-/** The first day of the weekend before or after a date or a period, or of the one that a date belongs to. */
+/** The first day of the weekend before or after a date or a period, or of the one that is closest to a date. */
 function nextWeekend(direction: -1 | 0 | 1, day: EpochDay, unit: Container | null, context: Context): EpochDay {
   const { weekStart, calendar } = context;
   const { weekend } = calendar;
   const [first, last] = unit === null ? [day, day] : [startOf(unit, day, weekStart, weekend), endOf(unit, day, weekStart, weekend)];
   // Weeks end with their weekend, whatever day they start on.
   if (unit === 'week') return startOf('weekend', first + 3, weekStart, weekend) + 7 * Math.min(direction, 0);
-  if (direction <= 0) return startOf('weekend', first, weekStart, weekend) + 7 * direction;
+  const closest = startOf('weekend', first, weekStart, weekend);
+  // "weekend of December 25" is the one before it if that is a Monday.
+  if (direction === 0 && unit === null && first - endOf('weekend', closest - 7, weekStart, weekend) < closest - first) return closest - 7;
+  if (direction <= 0) return closest + 7 * direction;
   const next = startOf('weekend', last, weekStart, weekend);
   return next > last ? next : next + 7;
 }

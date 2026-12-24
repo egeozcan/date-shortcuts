@@ -214,6 +214,38 @@ describe('editing a date in place', () => {
     expect(await value()).toBe('2024-05-20/2024-05-25');
   });
 
+  it('does not look for a year in which the old weekday is right', async () => {
+    await open('<date-shortcut-input mode="range" value="2026-12-24/2026-12-28"></date-shortcut-input>');
+    await page.clock.setFixedTime(new Date('2026-12-20T10:00:00Z'));
+    await change('24', '25');
+    expect(await options().first().textContent()).toContain('Fri, Dec 25 – Mon, Dec 28, 2026');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2026-12-25/2026-12-28');
+    await change('28', '29');
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('2026-12-25/2026-12-29');
+    await host().evaluate((element) => element.setAttribute('min', 'today'));
+    await set({ value: '2027-01-06/2027-01-20' });
+    await change('6', '7');
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('2027-01-07/2027-01-20');
+  });
+
+  it('does not move the start back a year for an end that is before it', async () => {
+    await open('<date-shortcut-input mode="range" value="2024-05-20/2024-05-24"></date-shortcut-input>');
+    await change('24,', '17,');
+    expect(await options().count()).toBe(0);
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('');
+    expect(await message()).toBe('The end is before the start.');
+    await change('17,', '28,');
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('2024-05-20/2024-05-28');
+    await change('2024', '2023');
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('2023-05-20/2023-05-28');
+  });
+
   it('only offers the date if someone wrote the wrong weekday', async () => {
     await open('<date-shortcut-input value="2024-05-24"></date-shortcut-input>');
     await change('Fri', 'Mon');
@@ -655,7 +687,7 @@ describe('attributes and properties', () => {
   it('read a value again when it makes sense later', async () => {
     await open('<date-shortcut-input></date-shortcut-input>');
     await set({ value: '2024-05-13/2024-05-17' });
-    expect(await value()).toBe('');
+    expect(await value()).toBe('2024-05-13');
     await set({ mode: 'range' });
     expect(await value()).toBe('2024-05-13/2024-05-17');
   });
@@ -672,6 +704,39 @@ describe('attributes and properties', () => {
     await host().evaluate((element) => element.setAttribute('max', '2024-12-31'));
     expect(await value()).toBe('2024-07-04');
     expect(await host().locator('[part=message]').isVisible()).toBe(false);
+  });
+
+  it('keep the day of a range that is set again and again', async () => {
+    await open('<date-shortcut-input mode="range"></date-shortcut-input>');
+    await set({ value: '2024-05-20/2024-05-24' });
+    await set({ mode: 'date' });
+    await set({ value: '2024-05-20/2024-05-24' });
+    expect(await value()).toBe('2024-05-20');
+    await set({ mode: 'range' });
+    expect(await value()).toBe('2024-05-20/2024-05-24');
+  });
+
+  it('take the default value as JSX writes it on a server', async () => {
+    await open('<form><date-shortcut-input name="a" defaultvalue="2024-06-01"></date-shortcut-input></form>');
+    expect(await value()).toBe('2024-06-01');
+    await field().fill('may 20');
+    await page.keyboard.press('Tab');
+    await page.evaluate(() => document.querySelector('form')!.reset());
+    expect(await value()).toBe('2024-06-01');
+  });
+
+  it('show no message while someone is typing, even if the page checks its form with every key', async () => {
+    await open('<form><date-shortcut-input></date-shortcut-input></form>');
+    await field().fill('friday');
+    await page.keyboard.press('Tab');
+    await page.evaluate(() => document.addEventListener('keyup', () => document.querySelector('form')!.checkValidity()));
+    await field().fill('');
+    await field().click();
+    await page.keyboard.type('next f');
+    expect(await host().locator('[part=message]').isVisible()).toBe(false);
+    await page.keyboard.type('oo');
+    await page.keyboard.press('Tab');
+    expect(await message()).toBe('This is not a date.');
   });
 
   it('resolve a shortcut once, whatever changes later', async () => {
