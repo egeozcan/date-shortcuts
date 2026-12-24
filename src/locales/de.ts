@@ -54,7 +54,8 @@ export const de = defineLocale({
     until: ['bis', 'bis zum'],
     hourMark: ['uhr', 'h'],
     nthWorkday: ['wt'],
-    filler: ['am', 'zum', 'zur', 'um', 'im', 'der', 'die', 'das', 'den', 'dem', 'des', 'von', 'vom', 'gegen', 'und', 'in der'],
+    at: ['um'],
+    filler: ['am', 'zum', 'zur', 'im', 'der', 'die', 'das', 'den', 'dem', 'des', 'von', 'vom', 'gegen', 'und', 'in der'],
   },
   dayParts: {
     morning: ['früh', 'frueh', 'morgens', 'morgen', 'vormittag', 'vormittags'],

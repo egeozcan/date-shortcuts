@@ -133,6 +133,12 @@ export class Parser {
     return index;
   }
 
+  /** True for the "5" in "at 5". */
+  private followsAt(i: number): boolean {
+    const previous = this.meaning(i - 1);
+    return previous?.type === 'filler' && previous.at === true;
+  }
+
   private namesPeriod(i: number): boolean {
     const token = this.meaning(i);
     switch (token?.type) {
@@ -493,6 +499,7 @@ export class Parser {
 
   /** One or two digits: a day of the month or an hour. */
   private smallNumber(i: number, e: Expression, value: number, padded: boolean): Step[] {
+    if (this.followsAt(i)) return this.unmarkedTime(i + 1, e, value, 0, 0, padded);
     const day: Step[] = canTakeDay(e) ? [[i + 1, { ...e, day: value }]] : [];
     // "15 mar" is a date in Spanish, even though "mar" is short for Tuesday too.
     const isBeforeWeekday = free(e) && this.meaning(this.skip(i + 1))?.type === 'weekday';
@@ -508,6 +515,10 @@ export class Parser {
 
   /** Three or more digits: a year, a date without separators, or a time without a colon. */
   private longNumber(i: number, e: Expression, digits: string): Step[] {
+    if (digits.length <= 4 && this.followsAt(i)) {
+      const { hour, minute, padded } = compactClock(digits) as Extract<Meaning, { type: 'clock' }>;
+      return this.unmarkedTime(i + 1, e, hour, minute, 0, padded);
+    }
     const steps: Step[] = [];
     const isYear = digits.length === 4 && isPlausibleYear(Number(digits));
     const year = (): Step[] =>

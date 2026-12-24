@@ -51,7 +51,8 @@ export const es = defineLocale({
     until: ['hasta', 'hasta el'],
     hourMark: ['h', 'hs'],
     quarterMark: ['t'],
-    filler: ['el', 'la', 'los', 'las', 'de', 'del', 'a', 'al', 'a la', 'a las', 'por la', 'y'],
+    at: ['a la', 'a las'],
+    filler: ['el', 'la', 'los', 'las', 'de', 'del', 'a', 'al', 'por la', 'y'],
   },
   dayParts: {
     morning: ['mañana'],

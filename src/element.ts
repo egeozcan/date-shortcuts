@@ -1,6 +1,9 @@
 /**
  * `<date-shortcut-input>`: a text field that completes dates while they are typed. It is a form control like
  * the built-in ones, and an ARIA combobox for assistive technology.
+ *
+ * It sends `input` and `change` when its value changes, which is when a date is chosen and not while one is
+ * being typed, and `preview` whenever another suggestion is highlighted.
  */
 
 import { createDateShortcuts } from './index';
@@ -58,6 +61,7 @@ export class DateShortcutInputElement extends BaseElement {
   #rejected: DateShortcutError | null = null;
   #suggestions: Suggestion[] = [];
   #active = -1;
+  #preview: Suggestion | null = null;
   #isOpen = false;
   /** True while the text differs from the last committed value. */
   #isEditing = false;
@@ -203,6 +207,11 @@ export class DateShortcutInputElement extends BaseElement {
   /** The complete result, or null if the field is empty or its text is not a date. */
   get result(): Result | null {
     return this.#result;
+  }
+
+  /** The suggestion that is highlighted at the moment. The event `preview` tells when it changes. */
+  get suggestion(): Suggestion | null {
+    return this.#preview;
   }
 
   /** The date (or start of the range) as an exact moment. */
@@ -501,6 +510,11 @@ export class DateShortcutInputElement extends BaseElement {
     this.#ghostRest.textContent = active && fits && this.#continues(active) ? active.completion : '';
     const result = active?.result ?? (this.#isEditing ? null : this.#result);
     this.#hint.textContent = result ? (active?.hint ?? this.dates.hint(result)) : '';
+
+    const preview = (this.#isOpen && this.#suggestions[this.#active]) || null;
+    if (preview === this.#preview) return;
+    this.#preview = preview;
+    this.dispatchEvent(new Event('preview'));
   }
 
   /** True if the completion can be shown right behind the text. */

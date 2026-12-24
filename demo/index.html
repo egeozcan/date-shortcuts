@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Date shortcuts</title>
+<meta name="claude:search" content="Interactive demo of date-shortcut-parser, a date input with completion. Type phrases such as next fri 5pm or last 7 days, watch suggestions complete them, and see the day or range light up on a three-month wall calendar. Red and white, with a language and a mode switch. Also known as a natural language date picker or date autocomplete.">
+<style>
+:root {
+  color-scheme: light dark;
+  --band: light-dark(#d2281c, #8f1a12); --paper: light-dark(#fff, #161312); --ink: light-dark(#1a1514, #f3eeec);
+  --soft: light-dark(#6b625f, #a89f9b); --line: light-dark(#e3dcd9, #38302d); --mark: light-dark(#d2281c, #ff6a5a);
+  --on-mark: light-dark(#fff, #1b0a08); --tint: light-dark(#fbe3e0, #45201b);
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 Archivo, "Helvetica Neue", Helvetica, Arial, sans-serif; overflow-x: clip }
+header, main, footer { padding: clamp(24px, 4vw, 48px) max(5vw, 16px) }
+header > *, main > *, footer > * { max-width: 1120px; margin-inline: auto }
+header { background: var(--band); color: #fff; padding-bottom: clamp(32px, 5vw, 56px) }
+h1 { margin-block: 0 20px; font-size: clamp(32px, 5vw, 50px); line-height: 1.05; font-weight: 800; letter-spacing: -.02em; text-wrap: balance }
+h2 { margin-block: 0 14px; font-size: 24px; line-height: 1.15; font-weight: 800 }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; margin-bottom: 14px }
+fieldset { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; border: 0 }
+.controls label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer }
+input[type=radio] { width: 20px; height: 20px; margin: 0; accent-color: #1a1514 }
+select { min-height: 44px; padding: 0 10px; font: inherit; color: #1a1514; background: #fff; border: 0; border-radius: 4px }
+date-shortcut-input {
+  display: flex; inline-size: 100%; font-size: clamp(20px, 3vw, 28px);
+  --date-shortcut-accent: var(--mark); --date-shortcut-accent-text: var(--on-mark); --date-shortcut-background: var(--paper);
+  --date-shortcut-text: var(--ink); --date-shortcut-border: transparent; --date-shortcut-radius: 4px;
+}
+date-shortcut-input::part(field) { min-height: 68px }
+date-shortcut-input::part(field):focus-within { outline: 3px solid #fff; outline-offset: 2px }
+date-shortcut-input::part(list) { font-size: 17px }
+date-shortcut-input::part(message) { color: #fff; font-size: 17px }
+#months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px clamp(20px, 4vw, 48px); margin-bottom: 28px }
+#months h2 { display: flex; justify-content: space-between; padding-bottom: 8px; border-bottom: 3px solid var(--mark) }
+#months h2 span { font-weight: 400; color: var(--soft) }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; text-align: center; font-variant-numeric: tabular-nums }
+.days > * { aspect-ratio: 1; max-height: 44px; width: 100%; display: grid; place-items: center }
+.days i { font-style: normal; font-size: 13px; color: var(--soft) }
+.days .off { color: var(--mark) }
+.days .today { box-shadow: inset 0 0 0 2px var(--ink); border-radius: 50% }
+.days .in { background: var(--tint); color: var(--ink) }
+.days .end { background: var(--mark); color: var(--on-mark); font-weight: 700 }
+.days .first { border-start-start-radius: 99px; border-end-start-radius: 99px }
+.days .last { border-start-end-radius: 99px; border-end-end-radius: 99px }
+dl { display: flex; flex-wrap: wrap; gap: 14px 48px; margin-block: 0 44px; padding-block: 18px; border-block: 1px solid var(--line) }
+dt { color: var(--soft); font-size: 14px }
+dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+#phrases { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); column-gap: clamp(20px, 4vw, 48px); margin-bottom: 44px }
+#phrases button {
+  display: flex; justify-content: space-between; gap: 16px; align-items: baseline; min-height: 46px; padding: 10px 4px;
+  font: inherit; color: inherit; text-align: start; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer;
+}
+#phrases button:hover { background: var(--tint) }
+#phrases b { font-weight: 700 }
+#phrases span { color: var(--soft); text-align: end; font-variant-numeric: tabular-nums; font-size: 15px }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px }
+footer { background: #1a1514; color: #f3eeec }
+footer a { color: inherit }
+pre { overflow-x: auto; margin-block: 0 18px; font: 15px/1.6 ui-monospace, Menlo, Consolas, monospace }
+@media (max-width: 760px) {
+  #months { grid-template-columns: minmax(0, 1fr) }
+  #months section:not(.main) { display: none }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Type a date the way you say it</h1>
+  <div class="controls">
+    <fieldset aria-label="Kind of value">
+      <label><input type="radio" name="mode" id="mode-date" value="date">Date</label>
+      <label><input type="radio" name="mode" id="mode-datetime" value="datetime">Date and time</label>
+      <label><input type="radio" name="mode" id="mode-range" value="range" checked>Range</label>
+    </fieldset>
+    <label>Language <select id="language"></select></label>
+  </div>
+  <date-shortcut-input id="field" mode="range" locale="en" aria-label="Date"></date-shortcut-input>
+</header>
+<main>
+  <div id="months" aria-live="off"></div>
+  <dl id="facts"></dl>
+  <h2>Some of what it understands</h2>
+  <div id="phrases"></div>
+</main>
+<footer>
+  <h2>In your own form</h2>
+<pre><code>&lt;script type="module"&gt;import 'date-shortcut-parser/element'&lt;/script&gt;
+
+&lt;date-shortcut-input name="due" min="today" required&gt;&lt;/date-shortcut-input&gt;</code></pre>
+  <p>Or without the input: <code>createDateShortcuts().parse('next fri 5pm')</code>. Both are described in the
+  <a href="https://github.com/egeozcan/date-shortcuts#readme">readme</a>.</p>
+</footer>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

@@ -40,7 +40,8 @@ export type Meaning =
   | { type: 'and' }
   | { type: 'since' }
   | { type: 'until' }
-  | { type: 'filler' };
+  /** `at` marks words that a time follows. */
+  | { type: 'filler'; at?: true };
 
 /** A shortcut of the user: text in the same language, or a function that returns such text. */
 export type Shortcut = string | ((context: { today: string }) => string);
@@ -72,7 +73,7 @@ const UNIVERSAL: Record<string, Meaning> = {
   mtd: { type: 'toDate', unit: 'month' },
   qtd: { type: 'toDate', unit: 'quarter' },
   ytd: { type: 'toDate', unit: 'year' },
-  '@': { type: 'filler' },
+  '@': { type: 'filler', at: true },
 };
 
 export type Times = Record<DayPart, number>;
@@ -131,6 +132,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.from, { type: 'from' });
   add(words.and, { type: 'and' });
   add(words.to, { type: 'to' });
+  add(words.at, { type: 'filler', at: true });
   add(words.filler, { type: 'filler' });
   for (const [word, meaning] of Object.entries(UNIVERSAL)) add([word], meaning);
 

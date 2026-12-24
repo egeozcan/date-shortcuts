@@ -49,7 +49,8 @@ export const nl = defineLocale({
     until: ['tot', 't/m', 'tot en met'],
     hourMark: ['uur', 'u', 'h'],
     quarterMark: ['k', 'kw'],
-    filler: ['de', 'het', 'van', 'van de', 'van het', 'om', 'op', 'den', 'in de', 'rond', 'en', 'aanstaande'],
+    at: ['om'],
+    filler: ['de', 'het', 'van', 'van de', 'van het', 'op', 'den', 'in de', 'rond', 'en', 'aanstaande'],
   },
   dayParts: {
     morning: ['ochtend', "'s ochtends", "'s morgens"],

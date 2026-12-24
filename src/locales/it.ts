@@ -51,9 +51,10 @@ export const it = defineLocale({
     until: ['fino a', 'fino al', 'fino alla'],
     hourMark: ['h'],
     quarterMark: ['t'],
+    at: ['alle', "all'", 'ore', 'alle ore'],
     filler: [
       'il', 'lo', 'la', 'le', 'i', 'gli', "l'", 'di', "d'", 'del', 'dello', 'della', "dell'", 'a', 'ad', 'al',
-      'alle', "all'", 'ore', 'alle ore', 'e',
+      'e',
     ],
   },
   dayParts: {

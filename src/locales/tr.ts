@@ -42,7 +42,8 @@ export const tr = defineLocale({
     hourMark: [],
     nthWorkday: ['ig'],
     quarterMark: ['ç'],
-    filler: ['günü', 'saat', 'ayı', 'yılı', 'tarihi', 'tarihinde', 'de', 'da', 've'],
+    at: ['saat'],
+    filler: ['günü', 'ayı', 'yılı', 'tarihi', 'tarihinde', 'de', 'da', 've'],
   },
   dayParts: {
     morning: ['sabah', 'sabahı'],

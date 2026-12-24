@@ -60,7 +60,9 @@ export interface LocaleWords {
   /** Letters in front of a quarter number, in addition to "q": "T3". */
   quarterMark?: string[];
 
-  /** Words that carry no meaning of their own: "the", "of", "at". */
+  /** Words between a day and a time: "at". A number after them is an hour. */
+  at?: string[];
+  /** Words that carry no meaning of their own: "the", "of". */
   filler?: string[];
 }
 

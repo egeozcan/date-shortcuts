@@ -143,6 +143,23 @@ describe.each(LOCALES)('the vocabulary of $tag', (locale) => {
   });
 });
 
+describe('"at"', () => {
+  it.each([
+    ['en', 'at 5', '17:00'], ['en', 'at 11', '11:00'], ['en', 'at five', '17:00'], ['de', 'um 5', '05:00'],
+    ['de', 'um fünf', '05:00'], ['es', 'a las 5', '05:00'], ['fr', 'à 5', '05:00'], ['it', 'alle 5', '05:00'],
+    ['nl', 'om 5', '05:00'], ['pt', 'às 5', '05:00'], ['tr', 'saat 5', '05:00'],
+  ])('is followed by an hour, not by a day: %s, %s', (locale, input, time) => {
+    expect(read(engine({ locale }), input)).toBe(`2024-05-15T${time}`);
+  });
+
+  it('is followed by a time and not by a year', () => {
+    const dates = engine({ locale: 'en-GB' });
+    expect(read(dates, 'at 2000')).toBe('2024-05-15T20:00');
+    expect(read(dates, '17 May at 2000')).toBe('2024-05-17T20:00');
+    expect(read(dates, '17 May 2000')).toBe('2000-05-17');
+  });
+});
+
 describe('regions', () => {
   it('decide about the order of numeric dates, the clock and the first day of the week', () => {
     expect(read(engine({ locale: 'en-US' }), '3/5/2024')).toBe('2024-03-05');

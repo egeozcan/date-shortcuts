@@ -52,8 +52,9 @@ export const pt = defineLocale({
     until: ['até'],
     hourMark: ['h', 'hs'],
     quarterMark: ['t'],
+    at: ['às', 'à'],
     filler: [
-      'o', 'a', 'os', 'as', 'de', 'do', 'da', 'dos', 'das', 'às', 'à', 'ao', 'no', 'na', 'pela', 'e',
+      'o', 'a', 'os', 'as', 'de', 'do', 'da', 'dos', 'das', 'ao', 'no', 'na', 'pela', 'e',
     ],
   },
   dayParts: {

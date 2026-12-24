@@ -49,8 +49,9 @@ export const fr = defineLocale({
     until: ["jusqu'au", "jusqu'à"],
     hourMark: ['h', 'heure', 'heures'],
     quarterMark: ['t'],
+    at: ['à', 'vers'],
     filler: [
-      'le', 'la', 'les', "l'", 'de', 'du', 'des', "d'", "de l'", 'de la', 'à', 'au', 'en', 'vers', 'et', 'soit',
+      'le', 'la', 'les', "l'", 'de', 'du', 'des', "d'", "de l'", 'de la', 'au', 'en', 'et', 'soit',
     ],
   },
   dayParts: {

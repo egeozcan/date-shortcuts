@@ -41,6 +41,12 @@ describe('suggest', () => {
     expect(en.suggest(input)[0]).toMatchObject({ text, completion });
   });
 
+  it('does not offer what still waits for a time', () => {
+    const texts = (input: string) => engine().suggest(input).map(({ text }) => text);
+    expect(texts('tomorrow at')).toEqual(['tomorrow at 9am', 'tomorrow at 12pm', 'tomorrow at 5pm']);
+    expect(texts('tomorrow at 5')[0]).toBe('tomorrow at 5pm');
+  });
+
   it('offers years behind a day and a month', () => {
     expect(texts(en.suggest('june 5 2'))).toEqual(expect.arrayContaining(['june 5 2pm', 'june 5 2024', 'june 5 2025']));
   });

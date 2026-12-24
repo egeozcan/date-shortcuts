@@ -1,223 +1,327 @@
-# Date Shortcut Parser
+# Date Shortcuts
 
-A lightweight and powerful TypeScript library for parsing human-readable date shortcuts into `Date` objects. This library is perfect for applications that need to handle user input for dates in a flexible and intuitive way.
+Turns `next fri 5pm`, `last 7 days` or `in 3 Tagen` into dates, and completes them while they are typed.
 
-## Features
-
--   **Relative Dates:** Easily add or subtract years, months, weeks, and days.
--   **Specific Dates:** Parse specific dates in various formats (e.g., `mm/dd/yyyy`, `dd.mm.yyyy`).
--   **Time Parsing:** Parse time with 12-hour (am/pm) or 24-hour format (e.g., `5pm`, `17:30`).
--   **Default Time:** Set a default time to be applied if none is specified in the shortcut.
--   **Localization:** Built-in support for English, German, French, and Turkish, with easy customization.
--   **Weekday Parsing:** Find the nth weekday of a month (e.g., `2wd` for the 2nd weekday).
--   **Closest Workday:** Adjust a date to the closest workday.
--   **Timezone-Agnostic:** All calculations are performed in UTC to ensure consistent results.
--   **Zero Dependencies:** A lightweight library with no external dependencies.
-
-## Installation
+- **Completion that can be trusted.** Every suggestion is run through the parser before it is offered, so none of them can be invalid. Typing mistakes are forgiven.
+- **Dates and ranges**, with or without a time: `mon - fri`, `last 7 days`, `since March`, `tomorrow 9 - 5pm`.
+- **Eight languages** (English, German, Spanish, French, Italian, Dutch, Portuguese, Turkish), the conventions of their regions, and [a short way to add yours](#your-own-language).
+- **Correct.** Time zones, daylight saving, holidays, limits, impossible dates. What cannot be a date is an error that says where the problem is, never a guess.
+- **An input element**, accessible and ready for forms: `<date-shortcut-input>`.
+- No dependencies. Runs in browsers and in Node.js 18 and newer, as ES modules and as CommonJS.
 
 ```bash
 npm install date-shortcut-parser
 ```
 
-The package ships both ES module and CommonJS builds and runs on Node.js 18 or newer:
+## Quick start
 
-```javascript
-const { DateShortcutParser } = require('date-shortcut-parser');
+In a page:
+
+```html
+<script type="module">import 'date-shortcut-parser/element'</script>
+
+<label for="due">Due</label>
+<date-shortcut-input id="due" name="due" min="today" required></date-shortcut-input>
 ```
 
-## Usage
+In code:
 
-Here's a simple example of how to use the `DateShortcutParser`:
+```ts
+import { createDateShortcuts } from 'date-shortcut-parser';
 
-```typescript
-import { DateShortcutParser } from 'date-shortcut-parser';
+const dates = createDateShortcuts({ locale: 'en-GB', timeZone: 'Europe/London' });
 
-// By default, calculations are relative to the current date.
-const parser = new DateShortcutParser();
+dates.parse('next fri 5pm').date;      // a Date
+dates.parse('next fri 5pm').iso;       // '2024-05-24T17:00'
 
-// "Tomorrow at 5:30 PM"
-const futureDate = parser.parse('+1d 5:30pm');
+const { start, until } = dates.parseRange('last 7 days');
+// start.date <= x && x < until
 
-console.log(futureDate);
+dates.suggest('next f')[0];
+// { text: 'next friday', completion: 'riday', label: 'Fri, 24 May 2024', hint: 'in 9 days', result: { … } }
+```
 
-// Create a parser with a specific 'from' date and a default time.
-const customParser = new DateShortcutParser({
-  fromDate: new Date('2024-01-01T00:00:00Z'),
-  defaultTime: '09:00',
+`npm run demo` in this repository opens a page to try it all out.
+
+## What you can type
+
+The examples assume that today is Wednesday, May 15, 2024, 10:00, and use the default locale, American English. Upper case, accents and extra spaces never matter. All tables in this section are checked by the tests.
+
+### Relative dates
+
+| Input | Result |
+| :--- | :--- |
+| `today`, `t` | 2024-05-15 |
+| `tomorrow`, `tom`, `tmr` | 2024-05-16 |
+| `day after tomorrow` | 2024-05-17 |
+| `+3d`, `3 days`, `in three days` | 2024-05-18 |
+| `2 weeks ago`, `-2w` | 2024-05-01 |
+| `+1y -2m`, `+1y - 2 months` | 2025-03-15 |
+| `a week from friday` | 2024-05-24 |
+| `3 days before end of month` | 2024-05-28 |
+| `+2h`, `in 2 hours` | 2024-05-15T12:00 |
+
+A sign counts until the next one, so `-1y 2m` goes back a year and two months. After hours, `m` means minutes: `+1h30m`. Amounts are applied from left to right.
+
+| Unit | Short forms |
+| :--- | :--- |
+| year, quarter, month | `y`, `q`, `m` |
+| week, day | `w`, `d` |
+| workday | `bd` |
+| hour, minute | `h`, `min` |
+
+### Weekdays, weeks and months
+
+| Input | Result |
+| :--- | :--- |
+| `fri`, `friday` | 2024-05-17 |
+| `next fri` | 2024-05-24 |
+| `last fri` | 2024-05-10 |
+| `fri 13` | 2024-09-13 |
+| `next week`, `next week sunday` | 2024-05-19 |
+| `march` | 2025-03-01 |
+| `next month`, `start of next month` | 2024-06-01 |
+| `eom`, `end of month` | 2024-05-31 |
+| `15th of next month` | 2024-06-15 |
+| `first monday of june` | 2024-06-03 |
+| `last friday of the month` | 2024-05-31 |
+| `q3` | 2024-07-01 |
+| `w30`, `2024-W30` | 2024-07-22 |
+
+`sow`, `som`, `soq` and `soy` are the start of the week, month, quarter and year, and `eow`, `eom`, `eoq`, `eoy` the end. They work in every language. Numbered weeks are ISO weeks.
+
+### Workdays
+
+| Input | Result |
+| :--- | :--- |
+| `+3bd`, `3 workdays` | 2024-05-20 |
+| `next workday` | 2024-05-16 |
+| `2wd` | 2024-05-02 |
+| `-1wd`, `last workday of the month` | 2024-05-31 |
+| `6/1.`, `eom +1d.` | 2024-05-31 |
+
+`2wd` is the second workday of the month and `-1wd` the last. A dot at the end moves a weekend or [holiday](#options) to the closest workday. Where a dot belongs to the date or to an abbreviation, as in the German `1.6.` and `Sa.`, it takes a second one.
+
+### Dates and times
+
+| Input | Result |
+| :--- | :--- |
+| `5/17`, `5/17/2024`, `5/17/24` | 2024-05-17 |
+| `may 17`, `17 may 2024`, `17th of may` | 2024-05-17 |
+| `17` | 2024-05-17 |
+| `2024-05-17`, `20240517` | 2024-05-17 |
+| `5pm`, `17:00`, `1700`, `at 5` | 2024-05-15T17:00 |
+| `tomorrow 9:30am`, `9:30 tomorrow` | 2024-05-16T09:30 |
+| `fri noon` | 2024-05-17T12:00 |
+| `tonight` | 2024-05-15T20:00 |
+| `eod` | 2024-05-15T23:59 |
+
+`3/5` is March 5 in the United States and May 3 in most other places. The region decides, and nothing is swapped behind your back: `17/5` is an error in the locale `en`.
+
+### Ranges
+
+| Input | Result |
+| :--- | :--- |
+| `mon - fri`, `monday to friday`, `mon..fri` | 2024-05-20/2024-05-24 |
+| `last 7 days` | 2024-05-09/2024-05-15 |
+| `next 7 days` | 2024-05-15/2024-05-21 |
+| `this month` | 2024-05-01/2024-05-31 |
+| `last quarter` | 2024-01-01/2024-03-31 |
+| `ytd` | 2024-01-01/2024-05-15 |
+| `since monday` | 2024-05-13/2024-05-15 |
+| `until eom` | 2024-05-15/2024-05-31 |
+| `may 13 - 17` | 2024-05-13/2024-05-17 |
+| `12/28 - 1/3` | 2024-12-28/2025-01-03 |
+| `jun 1 .. +2w` | 2024-06-01/2024-06-15 |
+| `9am - 5pm`, `9 - 5pm` | 2024-05-15T09:00/2024-05-15T17:00 |
+| `10pm - 2am` | 2024-05-15T22:00/2024-05-16T02:00 |
+
+`wtd`, `mtd`, `qtd` and `ytd` are the week, month, quarter and year to date. Single dates and periods are ranges too: `tomorrow` is one day long.
+
+### Where people disagree
+
+Some phrases have no single right meaning. These are the choices made here:
+
+- **`next friday` is the Friday of next week**, not the one in two days. `friday` alone is the closest one ahead, `this friday` the one of this week, and `last friday` the latest one before today.
+- **Open dates are ahead.** `march`, `5/3` or `friday` mean the next one, today included. Use the option [`prefer`](#options) for forms that ask about the past, such as a date of birth. A range that has already begun but is not over counts as ahead.
+- **`last 7 days` includes today**, and so does `next 7 days`.
+- **Hours without am or pm** are in the afternoon from 1 to 6 where people use am and pm: `tomorrow at 5` is 17:00. `05:00` and `5am` are in the morning, and other locales always count to 24.
+- **Counting months stays within the month**: `1/31 +1m` is the last day of February.
+
+## Completion
+
+`suggest(input, { limit })` returns up to 8 suggestions for a single date, the best first, and `suggestRange` does the same for ranges. An empty input gives a useful start. Each suggestion has:
+
+| Property | |
+| :--- | :--- |
+| `text` | The completed input. |
+| `completion` | The part of `text` that is not typed yet, to show behind the cursor. Empty if `text` does not continue the input, as when a typing mistake was corrected. |
+| `label` | The date, written out: `Fri, May 24, 2024`. |
+| `hint` | How far away it is, `in 9 days`, or how long a range is, `7 days`. |
+| `result` | What `parse(text)` or `parseRange(text)` returns. |
+
+It takes about a millisecond on a desktop computer, so there is no need to delay it.
+
+## The input element
+
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`.
+
+| Attribute | |
+| :--- | :--- |
+| `mode` | `date` (default), `datetime` or `range`. |
+| `value` | The initial value: an ISO date or any shortcut, such as `today`. |
+| `locale` | Default: the closest `lang` attribute, or English if that language is not available. |
+| `time-zone`, `prefer`, `min`, `max`, `default-time` | See [options](#options). |
+| `name`, `required`, `disabled`, `readonly`, `placeholder`, `aria-label` | As usual. |
+
+| Property | |
+| :--- | :--- |
+| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut. |
+| `result` | The complete [result](#results) or `null`. |
+| `valueAsDate` | The date, or the start of the range, as a `Date`. |
+| `options` | Options without an attribute: `{ shortcuts, holidays, weekend, … }`. |
+| `suggestion` | The highlighted suggestion or `null`. |
+| `dates` | The engine behind the field. |
+
+`input` and `change` fire when a date is chosen, not on every key. `preview` fires when another suggestion is highlighted; use it to show the date in a calendar next to the field.
+
+| Key | |
+| :--- | :--- |
+| ↓ ↑ | Open the list and move in it. |
+| → or End, at the end of the text | Accept the completion and go on typing. |
+| Enter, Tab | Choose what is highlighted. Tab also moves on. |
+| Escape | Close the list, then go back to the last value. |
+
+Text that is not a date stays in the field when it loses the focus, with a message in the language of the locale.
+
+Style it with the custom properties `--date-shortcut-accent`, `-accent-text`, `-background`, `-text`, `-muted`, `-border`, `-error` and `-radius`, and with `::part()`: `field`, `input`, `ghost`, `hint`, `list`, `option`, `option-text`, `option-typed`, `option-label`, `option-hint`, `message`. By default it follows the font and the color scheme of the page.
+
+The element needs a browser from 2023 or later. Importing it on a server is safe and does nothing.
+
+## Reference
+
+### Options
+
+`createDateShortcuts(options)` takes:
+
+| Option | |
+| :--- | :--- |
+| `locale` | A tag such as `de` or `en-GB`, or a locale object. Default: `en`. |
+| `timeZone` | Where "today" and all times are, as an IANA name. Default: that of the system. |
+| `now` | A date, a number, or a function that returns one. Default: the clock. |
+| `prefer` | Which date an open input means: `future` (default), `past`, `nearest`, or `current` for the one in the current week, month or year. |
+| `min`, `max` | Limits, as ISO dates or shortcuts: `today`, `+1y`. Relative ones move with the time. |
+| `defaultTime` | Time for dates without one: `09:00`. Without it they have none. Ranges ignore it. |
+| `allowTime` | `false` accepts dates only. |
+| `shortcuts` | Your own words: `{ payday: '25th.', xmas: 'dec 25' }`. They can refer to each other and are suggested first. A function gets `{ today }` and returns the text. |
+| `holidays` | Days off, as ISO dates or as a function of one. |
+| `weekend` | Days of the week without work, 0 = Sunday. Default: `[6, 0]`. |
+| `weekStart` | First day of the week. Default: that of the region. |
+| `snap` | Where a dot at the end moves a day off: `nearest` (default), `next`, `previous`. |
+| `dayParts` | Times for `morning` (09:00), `noon`, `afternoon` (15:00), `evening` (18:00), `night` (20:00), `midnight` and `endOfDay` (23:59). |
+
+Mistakes in the options throw a `RangeError` or `TypeError` right away.
+
+### Methods
+
+| Method | |
+| :--- | :--- |
+| `parse(input)`, `parseRange(input)` | Return a [result](#results) or throw a [`DateShortcutError`](#errors). |
+| `safeParse(input)`, `safeParseRange(input)` | Return `{ ok: true, value }` or `{ ok: false, error }`. |
+| `suggest(input, { limit })`, `suggestRange(…)` | See [completion](#completion). |
+| `format(result, { style })` | Writes a result in the language of the locale, `short` or `long`, so that it can be read back. |
+| `hint(result)` | `in 9 days`, `7 days`. |
+| `with(options)` | A copy with some options changed. |
+
+### Results
+
+A date is `{ kind: 'date', date, iso, year, month, day, time, precision, timeZone }`. `date` is a `Date`: the exact moment, or the start of the day in `timeZone` if no time was given. In that case `time` is `null` and `iso` has no time either. `precision` tells `next week` (`week`) from `monday` (`day`).
+
+A range is `{ kind: 'range', start, end, until, iso, timeZone }`. `start` and `end` are dates, and `end` is the last day that belongs to the range. `until` is the moment at which it is over, which is what queries need: `start.date <= x && x < until`.
+
+The `iso` of every result is valid input for the same result, so it is the right thing to store.
+
+### Errors
+
+`DateShortcutError` has a `code`, the `input`, and the `index` and `length` of the part that is wrong.
+
+| Code | Example |
+| :--- | :--- |
+| `empty` | |
+| `unknown_word` | `next fryday` |
+| `syntax` | `today tomorrow`, `next` |
+| `invalid_date`, `invalid_time` | `2/30`, `25:00` |
+| `weekday_mismatch` | `Mon, May 17, 2024`, which is a Friday |
+| `out_of_range` | `+9999y`: only the years 1 to 9999 are supported |
+| `reversed_range` | `today - yesterday` |
+| `unexpected_range` | `last 7 days` where a single date is expected |
+| `time_not_allowed`, `too_early`, `too_late` | Depends on the options. The last two have a `limit`. |
+
+Messages of errors are in English and meant for developers; `dates.locale.messages` has a few in the language of the locale.
+
+## Languages
+
+Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
+
+`createDateShortcuts` contains all languages, about 28 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 21 kB for one:
+
+```ts
+import { createFactory } from 'date-shortcut-parser/core';
+import { de } from 'date-shortcut-parser/locales/de';
+
+const createDateShortcuts = createFactory(de);
+```
+
+### Your own language
+
+A locale is a list of words. The names of months and weekdays, the order of dates, the clock and the first day of the week come from `Intl` unless you give them:
+
+```ts
+import { defineLocale } from 'date-shortcut-parser/core';
+
+const sv = defineLocale({
+  tag: 'sv',
+  units: { day: ['d', 'dag', 'dagar'], week: ['v', 'vecka', 'veckor'] },
+  words: { today: ['idag'], tomorrow: ['imorgon'], next: ['nästa'], in: ['om'], to: ['till'], filler: ['på', 'den'] },
+  phrases: ['idag', 'imorgon', '{weekday}', 'nästa {weekday}', 'om {n} {dag|dagar}'],
 });
 
-// "January 2nd, 2024 at 9:00 AM" (default time is applied)
-const morningMeeting = customParser.parse('+1d');
-
-console.log(morningMeeting); // 2024-01-02T09:00:00.000Z
+createDateShortcuts({ locale: sv }).parse('om 3 dagar');
 ```
 
-## API Reference
+There is no grammar to write: word order is left open. `phrases` is what completion offers, best first. The type `Locale` documents every field, and `src/locales` has complete examples. To add words to a built-in language, spread it: `{ ...en, words: { ...en.words, tomorrow: ['tomoz'] } }`.
 
-### `DateShortcutParser`
+## Coming from version 1
 
-The main class for parsing date shortcuts.
+`DateShortcutParser` is gone, and so are its `Localization` objects.
 
-#### `new DateShortcutParser(options?: DateShortcutParserOptions)`
-
-Creates a new instance of the `DateShortcutParser`.
-
--   `options` (optional): An object with the following properties:
-  -   `fromDate` (optional, `Date`): The starting date for calculations. Defaults to the current date and time (`new Date()`).
-  -   `locale` (optional, `'en' | 'de' | 'fr' | 'tr' | Localization`): The locale to use for parsing. Can be a predefined string or a custom `Localization` object. Defaults to `'en'`.
-  -   `defaultTime` (optional, `string`): A default time in `HH:mm` or `HH:mm:ss` format to apply if the shortcut doesn't specify one. Example: `'09:30'`.
-
-#### `parse(shortcut: string): Date`
-
-Parses a date shortcut string and returns a `Date` object.
-
--   `shortcut`: The date shortcut string to parse.
-
-## Shortcut Syntax
-
-Components are combined with spaces. The order of date components is generally flexible, but the time component must always come at the end.
-
-### Date Components
-
-| Unit    | Description                 | Aliases (English)          | Examples                    |
-| :------ | :-------------------------- | :------------------------- | :-------------------------- |
-| Year    | Add/subtract years          | `y`, `yr`, `year`, `years` | `+1y`, `-2yr`, `1year`        |
-| Month   | Add/subtract months         | `m`, `mo`, `month`, `months` | `+3m`, `-1mo`, `6month`       |
-| Week    | Add/subtract weeks          | `w`, `wk`, `week`, `weeks` | `+2w`, `-4wk`, `1week`        |
-| Day     | Add/subtract days           | `d`, `day`, `days`         | `+5d`, `-10day`, `15d`        |
-| Weekday | Nth weekday of the month    | `wd`, `weekday`            | `2wd` (2nd), `-1wd` (last)    |
-| Workday | Adjust to closest workday   | `.` (at the very end)      | `+3d.` (Wed -> Sat -> Fri) |
-
-### Specific Dates
-
-The supported formats depend on the locale. If the year is omitted, the `fromDate`'s year is used.
-
--   **English (`en`):** `mm/dd` or `mm/dd/yyyy` (e.g., `10/26`, `10/26/2025`)
--   **German (`de`):** `dd.mm` or `dd.mm.yyyy` (e.g., `26.10`, `26.10.2025`)
--   **French (`fr`):** `dd/mm` or `dd/mm/yyyy` (e.g., `26/10`, `26/10/2025`)
--   **Turkish (`tr`):** `dd.mm` or `dd.mm.yyyy` (e.g., `26.10`, `26.10.2025`)
-
-Two-digit years are mapped to 20xx (`10/26/25` is 2025). Impossible dates such as `2/30` throw an error.
-
-For custom `datePatterns`, the `format` string decides the capture-group order: the capture groups are assigned in the order that `d`, `m` and `y` first appear in it. So `d/m/yyyy` and `dd.mm.yyyy` mean day, month, year; `mm/dd` means month, day; `yyyy-mm-dd` means year, month, day. The format must contain a day and a month. If it has no year, an optional capture group after the day and month is still read as the year; when there is none, the `fromDate`'s year is used.
-
-Patterns must match at the start of the shortcut (after an optional today keyword). A date pattern that ends in a number, such as `/^(\d{4}) (\d{2}) (\d{2})/` for `2025 03 15`, keeps that number: it is not read as a time. A time can still follow it (`2025 03 15 10:30`). If a pattern has an optional year that a bare trailing number could fill, the number is read as the year; write the time with minutes or am/pm (`10:00`, `10pm`) to keep it a time. Patterns are matched case-sensitively, so add the `i` flag to a pattern with letters if needed.
-
-If a custom locale lists the same keyword under several units, the first of `year`, `month`, `week`, `day`, `weekday`, `today` wins.
-
-### Time Components
-
-Time is always specified at the end of the shortcut. If no time is provided, it defaults to midnight (`00:00:00`) or the `defaultTime` if set.
-
-| Format      | Description                                          | Examples                      |
-| :---------- | :--------------------------------------------------- | :---------------------------- |
-| `HH:mm:ss`  | 24-hour format. Seconds and minutes are optional.    | `17:30`, `09:00:15`, `14`       |
-| `h:mm` am/pm | 12-hour format (English locale). Minutes are optional. | `5:30pm`, `9am`, `11pm`         |
-
-## Localization
-
-The library comes with built-in support for English, German, French, and Turkish. You can specify the locale in the `DateShortcutParser` constructor:
-
-```typescript
-const parser = new DateShortcutParser({ locale: 'de' });
+```ts
+// Before
+new DateShortcutParser({ fromDate, defaultTime: '09:00', locale: 'de' }).parse('+1d');
+// After
+createDateShortcuts({ now: fromDate, defaultTime: '09:00', locale: 'de', timeZone: 'UTC', prefer: 'current' }).parse('+1d').date;
 ```
 
-You can also provide a custom localization object to support different languages or date formats. Note that locales like German, French, and Turkish have empty `am` and `pm` arrays by default, meaning they only support 24-hour time formats unless customized.
-
-```typescript
-import { DateShortcutParser, type Localization } from 'date-shortcut-parser';
-
-const customLocale: Localization = {
-  year: ['y'],
-  month: ['m'],
-  week: ['w'],
-  day: ['d'],
-  today: [],
-  weekday: ['wd'],
-  datePatterns: [
-    { regex: /^(\d{4})-(\d{2})-(\d{2})/, format: 'yyyy-mm-dd' },
-  ],
-  am: ['am', 'a.m.'], // Custom AM markers
-  pm: ['pm', 'p.m.'], // Custom PM markers
-};
-
-const parser = new DateShortcutParser({ locale: customLocale });
-
-// With a custom locale, you can support formats like 'YYYY-MM-DD'
-parser.parse('2025-12-25');
-```
-
-## Examples
-
-```typescript
-import { DateShortcutParser } from 'date-shortcut-parser';
-
-// Use a fixed date for predictable examples (Wednesday, May 15, 2024)
-const fromDate = new Date('2024-05-15T10:00:00Z');
-const parser = new DateShortcutParser({ fromDate });
-
-// --- Basic Date Math ---
-// Add 1 year, 2 months, and subtract 3 days from the fromDate
-parser.parse('1y 2m -3d'); // -> 2025-07-12T00:00:00.000Z
-
-// Add one day (tomorrow)
-parser.parse('+1d'); // -> 2024-05-16T00:00:00.000Z
-
-// --- Time Parsing ---
-// Tomorrow at 5 PM
-parser.parse('+1d 5pm'); // -> 2024-05-16T17:00:00.000Z
-
-// Just a time - keeps the date part of fromDate
-parser.parse('8:00'); // -> 2024-05-15T08:00:00.000Z
-
-// --- Specific Dates & Times ---
-// An absolute date with time
-parser.parse('12/25/2025 7:30am'); // -> 2025-12-25T07:30:00.000Z
-
-// --- Workday Adjustment ---
-// Add 3 days (Wednesday -> Saturday), then adjust to closest workday (Friday)
-parser.parse('+3d.'); // -> 2024-05-17T00:00:00.000Z
-
-// --- Using defaultTime ---
-const morningParser = new DateShortcutParser({ fromDate, defaultTime: '09:00' });
-
-// Tomorrow, with default time applied
-morningParser.parse('+1d'); // -> 2024-05-16T09:00:00.000Z
-
-// Tomorrow, with explicit time overriding the default
-morningParser.parse('+1d 1pm'); // -> 2024-05-16T13:00:00.000Z
-
-// --- Weekday Parsing ---
-// The second weekday of the fromDate's month (May 2024)
-parser.parse('2wd'); // -> 2024-05-02T00:00:00.000Z (Thursday)
-
-// The last weekday of the fromDate's month
-parser.parse('-1wd'); // -> 2024-05-31T00:00:00.000Z (Friday)
-
-// --- Localization ---
-const deParser = new DateShortcutParser({ fromDate, locale: 'de' });
-
-// Parse a German date format and add 2 weeks
-deParser.parse('23.03 + 2woche'); // -> 2024-04-06T00:00:00.000Z
-```
+- Version 1 calculated in UTC. Now the time zone of the system is the default, so pass `timeZone: 'UTC'` if you relied on that.
+- Dates without a year were in the current year. Now they are the next ones, unless you pass `prefer: 'current'`.
+- `5` after a date is 17:00 in English, not 5:00.
+- The word `weekday` for `wd` is gone; `2wd` and `-1wd` still work.
 
 ## Development
 
--   Install dependencies:
-
 ```bash
 npm install
+npm test               # the engine
+npm run test:browser   # the element, in Chrome or Chromium
+npm run typecheck
+npm run build && npm run test:dist
+npm run demo
 ```
 
--   Run the unit tests:
+The browser tests use an installed Chrome, or the Chromium that `CHROMIUM_PATH` points to.
 
-```bash
-npm test
-```
+An input goes through `lexer.ts` (words, with all their meanings), `grammar.ts` (all expressions they can form), `evaluate.ts` (the first one that makes sense) and `read.ts` (single dates and ranges). `suggest.ts` generates candidates and keeps those that survive this.
 
--   Build the library:
+## License
 
-```bash
-npm run build
-```
+MIT

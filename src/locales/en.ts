@@ -50,7 +50,8 @@ export const en = defineLocale({
     am: ['am', 'a.m.', 'a'],
     pm: ['pm', 'p.m.', 'p'],
     nthWorkday: ['wd'],
-    filler: ['the', 'of', 'at', 'on', 'in the', 'by', 'and', 'coming', 'upcoming', "o'clock"],
+    at: ['at'],
+    filler: ['the', 'of', 'on', 'in the', 'by', 'and', 'coming', 'upcoming', "o'clock"],
   },
   dayParts: {
     morning: ['morning'],

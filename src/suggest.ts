@@ -115,7 +115,7 @@ export class Suggester {
       return true;
     };
 
-    if (complete) {
+    if (complete && !this.awaitsTime(complete)) {
       const result = session.read(complete, mode);
       if (result) add(complete, result);
     }
@@ -288,6 +288,12 @@ export class Suggester {
       if (!matched) return null;
     }
     return cost;
+  }
+
+  /** True for "tomorrow at", which can be read but is not finished. */
+  private awaitsTime(text: string): boolean {
+    const meanings = this.vocabulary.phrases.get(words(text).at(-1) ?? '');
+    return meanings?.every((meaning) => meaning.type === 'filler' && meaning.at) ?? false;
   }
 
   private isFiller(word: string): boolean {
