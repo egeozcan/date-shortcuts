@@ -69,7 +69,7 @@ const DATES: Record<string, Record<string, string>> = {
     // This Sunday.
     'this sunday': '2024-05-19', 'this friday': '2024-05-17', 'this monday': '2024-05-20', 'this wednesday': '2024-05-15',
     // Small things.
-    '31 next month': 'invalid_date', 'later this week': 'syntax', 'Sat.': '2024-05-18', 'saturday at 3pm.': '2024-05-18T15:00', 'sat..': '2024-05-17',
+    '31 next month': 'invalid_date', 'later this week': 'unexpected_range', 'Sat.': '2024-05-18', 'saturday at 3pm.': '2024-05-18T15:00', 'sat..': '2024-05-17',
     'fri 5.30': '2024-05-17T17:30', 'the 20th at 4pm': '2024-05-20T16:00', '20th 9': '2024-05-20T09:00', 'this coming friday': '2024-05-17',
     'in fifteen minutes': '2024-05-15T10:15', 'in 2 days time': '2024-05-17', '3 days later': '2024-05-18', '2024-05-17 17:00:00Z': '2024-05-17T17:00',
     'in 3 days 9-5': 'unexpected_range', 'fri 9-5': 'unexpected_range', '9-5': '2024-09-05',

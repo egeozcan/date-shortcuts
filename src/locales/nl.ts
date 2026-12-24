@@ -69,6 +69,7 @@ export const nl = defineLocale({
     untilDay: ['t/m', 'tot en met', 't.e.m.', 'tem'],
     from: ['van', 'vanaf', 'tussen'],
     and: ['en'],
+    eve: ['op'],
     since: ['sinds'],
     until: ['tot', 't/m', 'tot en met', 't.e.m.', 'tem'],
     latest: ['uiterlijk', 'uiterlijk op', 'uiterlijk om', 'ten laatste', 'op zijn laatst', 'op z\'n laatst'],

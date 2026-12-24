@@ -313,7 +313,14 @@ class Engine implements DateShortcuts {
       const startOf = (value: DateResult | RangeResult) => epochDayOf(value.kind === 'range' ? value.start : value);
       if (isShort && near.ok && far.ok && Math.abs(startOf(far.value) - startOf(near.value)) <= 31) return far.value;
       const days = (value: DateResult | RangeResult) => value.iso.replace(/\d{4}-/g, '').replace(isPart ? /-\d\d/g : /$^/, '');
-      if (!near.ok || !far.ok || (days(near.value) !== days(far.value) && !isToday)) throw error;
+      // Week 10 and the weekend of June 1 begin a few days earlier or later in another year.
+      const isMoving = this.lex(input, context).some(({ readings }) => readings.some(([first]) => first?.type === 'isoWeek' || (first?.type === 'unit' && (first.unit === 'week' || first.unit === 'weekend'))));
+      const isClose = (one: DateResult | RangeResult, other: DateResult | RangeResult) => {
+        const distance = Math.abs(startOf(one) - startOf(other));
+        return Math.min(distance % 365.25, 365.25 - (distance % 365.25)) < 7;
+      };
+      if (!near.ok || !far.ok) throw error;
+      if (days(near.value) !== days(far.value) && !isToday && !(isMoving && isClose(near.value, far.value))) throw error;
       return far.value;
     }
   }

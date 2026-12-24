@@ -43,6 +43,8 @@ const LEADING = new Set<Meaning['type']>([
 export type ReadResult<T> = T | DateShortcutError;
 
 export function readDate(lexemes: readonly Lexeme[], attempt: Attempt, options: ReadOptions): ReadResult<Reading> {
+  const night = readNight(lexemes, attempt, options);
+  if (night) return night;
   if (lexemes.length > 1 && can(lexemes[0]!, 'lasting') && !can(lexemes[0]!, 'before') && !can(lexemes[0]!, 'filler')) {
     // "for tomorrow" and "for June", but not "for 3" and "for 2 weeks from Monday".
     const isNamed = lexemes[2] && !can(lexemes[2], 'unit') && (['month', 'meridiem', 'hourMark', 'time'] as const).some((type) => can(lexemes[2]!, type));
@@ -96,6 +98,39 @@ export function readDate(lexemes: readonly Lexeme[], attempt: Attempt, options: 
   return new DateShortcutError('syntax', 'This is not a complete date.', input, input.length, 0);
 }
 
+/** "in der Nacht zum Samstag" and "la nuit du 3 au 4 juin": a night has the name of the day it begins on. */
+function readNight(lexemes: readonly Lexeme[], attempt: Attempt, options: ReadOptions): ReadResult<Reading> | null {
+  const isNight = (lexeme: Lexeme) => lexeme.readings.some((reading) => reading.length === 1 && reading[0]!.type === 'time' && reading[0]!.isNight);
+  const at = lexemes.findIndex((lexeme) => isNight(lexeme) || !can(lexeme, 'filler'));
+  const night = lexemes[at];
+  if (!night || !isNight(night)) return null;
+  const isPair = lexemes[at + 1] !== undefined && can(lexemes[at + 1]!, 'from');
+  for (const [left, right] of cuts(lexemes.slice(at + 1), isPair ? ['eve', 'to', 'and'] : ['eve'], 0, true)) {
+    const first = left.slice(1);
+    if (left.length > 0 !== isPair || (isPair && first.length === 0)) continue;
+    const isNamed = right.some((lexeme) => (['month', 'weekday', 'relativeDay', 'date'] as const).some((type) => can(lexeme, type)));
+    const last = readDate(right, attempt, options);
+    if (last instanceof DateShortcutError || !isNamed || last.start.seconds !== null || last.start.day !== last.end.day) continue;
+    const { year, month, day } = fromEpochDay(last.start.day - 1);
+    const evening: Lexeme = { ...night, readings: [[{ type: 'date', year, month, day }, night.readings.flat().find((meaning) => meaning.type === 'time')!]] };
+    const reading = readDate([evening], attempt, options);
+    if (reading instanceof DateShortcutError) return reading;
+    if (!isPair) return reading;
+    // "la nuit de vendredi à samedi" says twice when it is, "du 3 au 4 juin" with a number alone.
+    const names = first.filter((lexeme) => !can(lexeme, 'filler') || can(lexeme, 'number'));
+    const [name] = names;
+    if (names.length === 1 && isNumber(name!) && hourIn(name!) !== null ? hourIn(name!) !== day : !isSameDay(first, last.start.day - 1, attempt, options)) continue;
+    return reading;
+  }
+  return null;
+}
+
+function isSameDay(lexemes: readonly Lexeme[], day: number, { context }: Attempt, options: ReadOptions): boolean {
+  // From the week before, "Friday" is this one.
+  const reading = readDate(lexemes, { context: { ...context, today: day } }, options);
+  return !(reading instanceof DateShortcutError) && reading.start.day === day && reading.start.seconds === null;
+}
+
 /** The years that "Okt 25" can be about: this one and the next two, or those of the last five years for a date in the past. */
 function yearsNearby({ today, prefer }: Context): number[] {
   const { year } = fromEpochDay(today);
@@ -133,6 +168,7 @@ export const isWhole = ({ precision }: Reading): boolean => precision !== 'day' 
  * "to" and "at", these could pass for a single date.
  */
 export function isSplitRange(lexemes: readonly Lexeme[], context: Context, options: ReadOptions): boolean {
+  if (readNight(lexemes, { context }, options)) return false;
   const from = lexemes.findIndex((lexeme) => can(lexeme, 'from'));
   const isFramed = from >= 0 && lexemes.slice(from + 2).some((lexeme) => can(lexeme, 'to') || can(lexeme, 'and'));
   // The Spanish "hoy a mañana" and "sábado 10 a 12".
@@ -191,6 +227,8 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
     const range = ordered(reading.end.seconds === null ? wholeDay(context) : rightNow(context), reading.end, lexemes, options);
     return range instanceof DateShortcutError ? range : { ...reading, ...range, isSpan: true };
   };
+  const night = readNight(lexemes, { context }, options);
+  if (night) return night;
   const amounts = readAmounts(lexemes, context, options) ?? readLasting(lexemes, context, options) ?? readEnding(lexemes, context, options);
   if (amounts) return amounts;
   const named = readNamedDays(lexemes, context, options);
@@ -567,6 +605,7 @@ function* cuts(
   lexemes: readonly Lexeme[],
   types: readonly Meaning['type'][],
   from = 0,
+  isOpen = false,
 ): Generator<[left: Lexeme[], right: Lexeme[], word: Lexeme]> {
   const matches = (meaning: Meaning) => types.includes(meaning.type) && !(meaning.type === 'sign' && meaning.value === 1);
   for (let i = from; i < lexemes.length; i++) {
@@ -580,7 +619,7 @@ function* cuts(
       const part = (meanings: Meaning[]): Lexeme[] => (meanings.length > 0 ? [{ ...lexeme, readings: [meanings] }] : []);
       const left = [...lexemes.slice(0, i), ...part(reading.slice(0, at))];
       const right = [...part(reading.slice(at + 1)), ...lexemes.slice(i + 1)];
-      if (left.length > 0 && right.length > 0) yield [left, right, lexeme];
+      if ((left.length > 0 || isOpen) && right.length > 0) yield [left, right, lexeme];
       break;
     }
   }
@@ -995,6 +1034,12 @@ function readHalves(
   const years = asMonthYears(left, right, context, options);
   if (years) return readHalves(...years, context, options);
   let start = readDate(left, { context }, options);
+  const named = namedDay(left);
+  if (named && named.rest.length === 0 && right.length === 1 && can(right[0]!, 'now')) {
+    // "Mon 6 to now" begins on the 6th, if that was a Monday, and not at six.
+    const begun = readDate(left, { context: { ...context, prefer: 'past' } }, options);
+    if (!(begun instanceof DateShortcutError) && fromEpochDay(begun.start.day).day === named.day) return joinHalves(left, right, begun, false, context, options);
+  }
   const isAfterComma = left.length > 2 && isNumber(left.at(-1)!) && left.at(-2)!.readings.some(([first]) => first?.type === 'filler' && first.mark);
   if (start instanceof DateShortcutError && (isNumberWord(left.at(-1)!) || isAfterComma)) {
     // "nine to five", "Monday from nine to eleven" and "June 3, 2-4pm".
@@ -1117,7 +1162,21 @@ function joinHalves(
     // "jun 1 .. +2w" lasts two weeks, but "-7d .. +7d" is a week in both directions.
     const countsFromToday = isCount(from.expression);
     const anchored = { ...context, prefer: 'future' as const, anchor, countsFromToday, ...(isLater && { today: from.start.day }) };
-    return readDate(isLater ? right.map(asComing) : right, { context: anchored, preferHour, isBeforeDay: isTimeOnly(from.expression), preferClock }, options);
+    const half = isLater ? right.map(asComing) : right;
+    if (preferHour) {
+      // "now until Fri 24" ends on the 24th if that is a Friday soon, and "June 3 24 5pm - June 5 24" in 2024.
+      const day = readDate(half, { context: anchored }, options);
+      const named = namedDay(half);
+      const { weekday, weekdayRelative, day: date } = from.expression;
+      // "Monday 9:00 - Friday 14" is over in the same week.
+      const isPlain = weekday !== undefined && weekdayRelative === undefined && date === undefined;
+      if (!(day instanceof DateShortcutError)) {
+        const isNamed = named && fromEpochDay(day.start.day).day === named.day && day.start.day - from.start.day <= (isPlain ? 7 : NEAR_DAYS) && day.start.day >= from.start.day;
+        const isSameYear = day.expression.twoDigitYear && from.expression.twoDigitYear && day.expression.year === from.expression.year;
+        if (isNamed || isSameYear) return day;
+      }
+    }
+    return readDate(half, { context: anchored, preferHour, isBeforeDay: isTimeOnly(from.expression), preferClock }, options);
   };
   const readStart = (anchor: Point) =>
     readDate(left, { context: { ...context, prefer: 'past', anchor }, preferHour: isHour }, options);

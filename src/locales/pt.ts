@@ -74,6 +74,7 @@ export const pt = defineLocale({
     from: ['de', 'do', 'da', 'das', 'desde', 'desde as', 'entre', 'entre as', 'a partir de', 'a partir do', 'a partir da', 'a partir das'],
     and: ['e'],
     latest: ['no máximo até', 'no máximo até o', 'o mais tardar', 'o mais tardar até', 'no mais tardar', 'no mais tardar até'],
+    eve: ['para', 'para o'],
     since: ['desde', 'desde as', 'desde o'],
     until: ['até', 'até o', 'até as', 'até às'],
     hourMark: ['h', 'hs'],

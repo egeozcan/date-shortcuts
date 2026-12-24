@@ -674,7 +674,7 @@ export class Suggester {
       if (mode === 'range' && !fuzzy && this.fromSecondHour(head, tail, session, result)) continue;
       if (mode === 'range' && this.endsWithConnector(head)) {
         const first = this.withoutEnd(head);
-        const start = this.asHour(this.withoutFrom(first), session);
+        const start = this.asHour(first, session);
         const ends: Candidate[] = [];
         // "from " waits for both halves.
         if (start.trim()) {
@@ -728,6 +728,12 @@ export class Suggester {
           const times: Candidate[] = [];
           // "du 1 au " is about days.
           if (!isHour || isDay || !this.matches(CONTRACTED, words(first)[0] ?? '')) this.fromEndTimes(head, tail, isHour ? `${start.trim()}:00` : start, session, times);
+          // "vrijdag 14 tot " may be about two hours as well as about the 14th.
+          if (!this.locale.hour12 && !fuzzy && !isHour && /\s(?:1?\d|2[0-3])\s*$/.test(start) && this.has(words(start).at(-2) ?? '', 'weekday')) {
+            const hours: Candidate[] = [];
+            this.fromEndTimes(head, tail, `${start.trim()}:00`, session, hours);
+            times.push(...hours.sort((a, b) => a.cost - b.cost).slice(0, 3));
+          }
           // "du 3 au " to "du 3 au 7 juin".
           const [, day] = /^(?:\p{L}+ )?(\d{1,2})\.?$/u.exec(start.trim()) ?? [];
           if (day && !tail && !isForHours) ends.push(...this.daysAfter(Number(day), session).map((text, i) => ({ text: head + text, cost: i / 100 - (isDay && isHour && !this.matches(AFTER_ARTICLE, head) && Number(day) <= 12 ? -0.05 : isDay ? 0.06 : 0.02) })));
@@ -880,7 +886,7 @@ export class Suggester {
       if (glued && !(glued[2] === '' && glued[3] === '-' && /(?:^|\s)\d{4}(?:-\d{1,2})?$/.test(glued[1]!) && !/\D/.test(glued[4]!))) {
         const [, first, space, dash, tail] = glued as unknown as [string, string, string, string, string];
         const head = first + space + dash + (tail ? '' : space);
-        const start = this.asHour(this.withoutFrom(first), session);
+        const start = this.asHour(first, session);
         const others = result.splice(0);
         this.fromPhrases(head, tail, 'date', session, tail && !fuzzy ? 'prefix' : fuzzy, result, this.contextOfStart(start, session));
         this.dropUnusual(head, tail, start, result);
@@ -1572,11 +1578,14 @@ export class Suggester {
   }
 
   /** "Friday 9" to "Friday 9:00", if there is no Friday the 9th anywhere near. */
-  private asHour(start: string, session: Session): string {
+  private asHour(first: string, session: Session): string {
+    const start = this.withoutFrom(first);
     const list = start.trim().split(/\s+/u);
     const hour = /^\d{1,2}$/.test(list.at(-1)!) ? Number(list.at(-1)) : 24;
     if (hour > 23 || !this.has(fold(list.at(-2) ?? ''), 'weekday')) return start;
-    const day = session.read(start.trim(), 'date');
+    // "Freitag von 14 bis" and "venerdì dalle 14 alle" are about hours, unlike "Freitag 14".
+    const word = words(first).at(-2) ?? '';
+    const day = this.has(word, 'from') && !this.matches(CONTRACTED, word) ? null : session.read(start.trim(), 'date');
     const isNear = day?.kind === 'date' && !hasTime(day) && Math.abs(day.date.getTime() - session.now) < 40 * DAY_MS;
     return isNear ? start : `${start.trimEnd()}:00`;
   }

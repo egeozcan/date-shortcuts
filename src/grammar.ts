@@ -157,7 +157,7 @@ export const MAX_STEPS = 8000;
 const COUNTING = new Set<Meaning['type'] | undefined>(['in', 'ago', 'before', 'after', 'starting']);
 
 /** Meanings that only connect the halves of a range and never belong to a single date. */
-const CONNECTORS = new Set<Meaning['type']>(['to', 'from', 'and', 'since', 'until']);
+const CONNECTORS = new Set<Meaning['type']>(['to', 'from', 'and', 'eve', 'since', 'until']);
 
 export function isConnector(meaning: Meaning): boolean {
   return CONNECTORS.has(meaning.type);
@@ -970,7 +970,9 @@ export class Parser {
           break;
         }
         // "2 hours and a half", "un an et demi", but not "10 minutes ten past".
-        if (number?.type === 'minutes' && number.value > 0 && previous && (previous !== 'minute' || number.value === 30)) {
+        // And the "half" in "in 2 weeks half past 9" belongs to the time.
+        const isPast = number?.type === 'minutes' && half?.type === 'number' && half.digits !== '' && half.value <= 24;
+        if (number?.type === 'minutes' && number.value > 0 && previous && !isPast && (previous !== 'minute' || number.value === 30)) {
           const amount = sign * number.value;
           operations.push(previous === 'hour' ? { type: 'shift', unit: 'minute', amount } : shift(previous, amount / 60));
           i = start + 1;
@@ -1259,7 +1261,7 @@ export class Parser {
       }
       // "at five" and "eight in the evening", but not "tomorrow a": "a" is a number too.
       // In "from nine to eleven", nothing but the other half says that these are hours.
-      const isHour = Number.isInteger(value) && (this.follows('at', i) || this.isNextToPart(i, e) || this.options.preferHour);
+      const isHour = Number.isInteger(value) && (this.follows('at', i) || this.isNextToDay(i, e) || this.isNextToPart(i, e) || this.options.preferHour);
       // The Spanish "cinco y media" says it with the minutes.
       const isHalf = !isHour && next?.type === 'minutes' && next.value > 0 && value >= 1 && value <= 24 && this.meaning(i + 2)?.type !== 'unit';
       if (isHalf) return [...steps, ...this.unmarkedTime(i + 1, e, value, 0, 0, false, 'at')];
@@ -1276,6 +1278,16 @@ export class Parser {
     const mark = this.meaning(i + 1);
     const isMark = mark?.type === 'quarterMark' || (mark?.type === 'unit' && (mark.unit === 'quarter' || mark.unit === 'week'));
     return isMark && year?.type === 'number' && isPlausibleYear(year.value) && this.meaning(i + 2)?.type === 'number';
+  }
+
+  /** True for the number in "tomorrow nine", "nine tomorrow" and the German "morgen neun", where nothing else follows. */
+  private isNextToDay(i: number, e: Expression): boolean {
+    const number = this.meaning(i);
+    if (number?.type !== 'number' || number.value < 2 || number.value > 12 || !free(e, 'relativeDay')) return false;
+    const last = this.tokens.length - 1;
+    const comma = this.meaning(i - 1);
+    if (this.meaning(comma?.type === 'filler' && comma.mark ? i - 2 : i - 1)?.type === 'relativeDay') return i === last || (i === last - 1 && this.meaning(last)?.type === 'meridiem');
+    return i === 0 && last === 1 && this.meaning(last)?.type === 'relativeDay';
   }
 
   /** True for the "8" in "8 in the evening" and "this evening 8". */
@@ -1465,6 +1477,9 @@ export class Parser {
       }
     }
     // The halves of "0830-1030" are hours if both can be.
+    // "in 3 days 0930" and "eom 0930" have their day already.
+    const isTimed = digits.length === 4 && e.operations.length > 0 && Number(digits.slice(0, 2)) < 24 && Number(digits.slice(2)) < 60;
+    if (isTimed) dates.splice(0);
     if (!this.options.preferHour) steps.push(...dates);
     if (isYear && !wantsYear) steps.push(...year());
     // The "2024" in "May 17 2024" is never 20:24, not even if the weekday next to it is wrong.

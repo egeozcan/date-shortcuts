@@ -64,7 +64,7 @@ export type Meaning =
   | { type: 'periodEdge'; edge: Edge; unit: Unit }
   /** `part` is set for the parts of the day that an hour can go with: "9 in the evening". Noon and midnight are `twelve`. */
   /** `isDay` where the word means a day as well, like the Spanish "mañana". */
-  | { type: 'time'; seconds: number; part?: true; twelve?: true; isDay?: true }
+  | { type: 'time'; seconds: number; part?: true; twelve?: true; isDay?: true; isNight?: true }
   /** Minutes after or before a full hour: "half past", "y cuarto". */
   /** `isHalf` is set for the "half" in "a half hour", unlike the one in "2 and a half hours". */
   | { type: 'minutes'; value: number; isHalf?: true }
@@ -83,6 +83,8 @@ export type Meaning =
   | { type: 'to'; isEnding?: true; day?: true; onDay?: true }
   | { type: 'from'; onDay?: true }
   | { type: 'and' }
+  /** The "zum" in "in der Nacht zum Samstag", which begins on Friday. */
+  | { type: 'eve' }
   | { type: 'since'; orFrom?: true; onDay?: true }
   /** `at` is set if only a time can follow: "hasta las". */
   /** `dative` is set for endings that only hours have in front of "until": the Turkish "5'e kadar". Days are "5'ine kadar". */
@@ -237,6 +239,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.before, { type: 'before' });
   const froms = folded(words.from);
   add(words.after, (form) => ({ type: 'after', ...(froms.has(form) && { from: true }) }));
+  add(words.eve, { type: 'eve' });
   add(words.starting, { type: 'starting' });
   add(words.ending, { type: 'ending' });
   add(words.lasting, { type: 'lasting' });
@@ -269,7 +272,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.minutesTo, { type: 'minuteMark', value: -1 });
   for (const [part, names] of Object.entries(locale.dayParts) as [DayPart, string[]][]) {
     const days = folded(words.tomorrow);
-    add(names, (form) => ({ type: 'time', seconds: times[part], ...(PARTS.has(part) ? { part: true } : { twelve: true }), ...(days.has(form) && { isDay: true }) }));
+    add(names, (form) => ({ type: 'time', seconds: times[part], ...(PARTS.has(part) ? { part: true } : { twelve: true }), ...(days.has(form) && { isDay: true }), ...(part === 'night' && { isNight: true }) }));
   }
   for (const [phrase, value] of Object.entries(locale.minutes)) add([phrase], { type: 'minutes', value, ...(words.half?.includes(phrase) && { isHalf: true as const }) });
   const articles = folded(words.onDay);

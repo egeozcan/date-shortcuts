@@ -11,6 +11,10 @@ const rest = (word: string) => Object.fromEntries([
   [`${word} of the day`, 'now - eod'], [`${word} of today`, 'now - eod'],
 ]) as Record<string, string>;
 
+/** "two hundred" and "2 hundred". */
+const hundreds = Object.fromEntries(['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].flatMap((word, i) =>
+  [word, i + 2].map((number) => [`${number} hundred`, `${i + 2}00`]))) as Record<string, string>;
+
 /** English. "en" follows the conventions of the United States; use "en-GB" and the like for others. */
 export const en = defineLocale({
   tag: 'en',
@@ -128,12 +132,19 @@ export const en = defineLocale({
     'three quarters of an hour': '45 minutes', '3 quarters of an hour': '45 minutes', 'half a year': '6 months',
     'a half an hour': '30 minutes', 'half-hour': '30 minutes', 'a half-hour': '30 minutes', 'half a day': '12 hours', lunchtime: 'noon', 'lunch time': 'noon', 'first thing': 'morning', 'mid-morning': '10am', 'mid morning': '10am', 'mid-afternoon': '3pm', 'mid afternoon': '3pm', 'late afternoon': '5pm', 'early evening': '6pm', 'half a week': '0.5 weeks', 'half a month': '0.5 months', 'half a hour': '30 minutes', 'a day and a half': '36 hours',
     'quarter of a year': '3 months', 'a quarter of a year': '3 months', 'three quarters of a year': '9 months',
-    'this workweek': 'monday of this week to friday of this week', 'this work week': 'monday of this week to friday of this week', 'next workweek': 'monday of next week to friday of next week', 'next work week': 'monday of next week to friday of next week',
+    'this workweek': 'first workday of this week to last workday of this week', 'this work week': 'first workday of this week to last workday of this week', 'last workweek': 'first workday of last week to last workday of last week', 'last work week': 'first workday of last week to last workday of last week', 'next workweek': 'first workday of next week to last workday of next week', 'next work week': 'first workday of next week to last workday of next week',
     h1: 'first half-year', h2: 'second half-year', cob: '5pm', 'close of business': '5pm', 'end of business': '5pm', 'end of business day': '5pm', fortnight: '2 weeks', 'a fortnight': '2 weeks',
     'week to date': 'wtd', 'month to date': 'mtd', 'quarter to date': 'qtd', 'year to date': 'ytd',
     'this week to date': 'wtd', 'this month to date': 'mtd', 'this quarter to date': 'qtd', 'this year to date': 'ytd',
     'this week so far': 'wtd', 'this month so far': 'mtd', 'this quarter so far': 'qtd', 'this year so far': 'ytd', 'to date': 'to today',
-    'this time tomorrow': 'now + 1 day', 'same time tomorrow': 'now + 1 day', 'this time yesterday': 'now - 1 day', 'just now': 'now', 'right now': 'now',
+    'this time tomorrow': 'now + 1 day', 'same time tomorrow': 'now + 1 day', 'this time yesterday': 'now - 1 day',
+    ...Object.fromEntries(['this time', 'same time'].flatMap((time) => ['week', 'month', 'year'].flatMap((unit) =>
+      [[`${time} next ${unit}`, `now + 1 ${unit}`], [`${time} last ${unit}`, `now - 1 ${unit}`]]))),
+    'same day next week': '+1 week', 'same day last week': '1 week ago', ...hundreds,
+    'start of today': 'today 0:00', 'start of tomorrow': 'tomorrow 0:00', 'beginning of tomorrow': 'tomorrow 0:00', 'end of yesterday': 'yesterday eod',
+    'later today': 'now - eod', 'later this week': 'today - end of week', 'later this month': 'today - end of month', 'later this year': 'today - end of year',
+    present: 'today', 'the present': 'today', lunch: 'noon', minus: '-',
+    'just now': 'now', 'right now': 'now',
     'quarter after next': 'q after next', plus: '+',
     'end of today': 'eod', 'end of tomorrow': 'tomorrow eod',
     'week-to-date': 'wtd', 'month-to-date': 'mtd', 'quarter-to-date': 'qtd', 'year-to-date': 'ytd',
@@ -174,7 +185,7 @@ export const en = defineLocale({
     'last {n} {day|days} of {month}', 'week of {month} {d}', 'week beginning Monday', 'week beginning {weekday}', 'week starting Monday', 'week starting {weekday}', 'week commencing Monday', 'week ending {weekday}', 'first {n} {week|weeks} of {month}', 'first {n} {month|months} of the year', 'last {n} {month|months} of the year', '{n} {week|weeks} starting {weekday}', '{weekday} to {until}',
     'from {weekday} to {until}', 'between {weekday} and {until}', 'since {weekday}', 'until {weekday}', 'q1', 'q2', 'q3',
     'q4', '{month}', 'year to date', 'month to date', 'past week', 'past month', 'past year', 'past {n} {day|days}', 'past {n} {week|weeks}',
-    'past {n} {month|months}', 'past {n} {hour|hours}', 'rest of the week', 'rest of the month', 'rest of the year',
+    'past {n} {month|months}', 'past {n} {hour|hours}', 'rest of the week', 'rest of the month', 'rest of the year', 'later today', 'later this week', 'later this month',
     'rest of the day', 'quarter to date', 'last hour', 'past hour', 'next hour', 'next {n} {hour|hours}',
     'for {n} {day|days}', 'for {n} {week|weeks}', 'for {n} {hour|hours}', 'for a week', 'for a month', 'for an hour', 'for {n} {month|months}',
     'up to {weekday}', 'up to {month} {d}', 'all week', 'all month', 'all year', 'all next week', 'all next month', '{n} {day|days} ending {weekday}', '{n} {week|weeks} ending {weekday}',

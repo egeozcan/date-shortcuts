@@ -84,6 +84,7 @@ export const de = defineLocale({
     onDay: ['vom', 'zum', 'bis zum', 'ab dem', 'seit dem'],
     from: ['von', 'vom', 'zwischen', 'ab', 'ab dem', 'ab der'],
     and: ['und'],
+    eve: ['auf', 'auf den', 'zu', 'zum'],
     since: ['seit'],
     until: ['bis', 'bis zum', 'bis einschließlich', 'bis einschl.'],
     latest: ['spätestens', 'spaetestens', 'spätestens am', 'spaetestens am', 'spätestens bis', 'spätestens bis zum', 'spätestens zum', 'bis spätestens', 'bis spätestens am', 'bis spätestens zum', 'allerspätestens'],

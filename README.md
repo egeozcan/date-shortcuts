@@ -195,13 +195,13 @@ Some phrases have no single right meaning. These are the choices made here:
 - **`july 4th weekend`** is the weekend closest to July 4, and `weekend of dec 25` works the same way. `june 1st weekend` and `may 3rd weekend` are the first and the third one of the month.
 - **`monday 2 weeks ago`** is the Monday closest to that day, and so are `friday in 3 months` and `friday in 10 days`. `friday in 2 weeks` counts from the coming Friday, as `2 weeks from friday` does. `may 10 a year ago` is about last year.
 - **`m` means months**, except next to a time: `+3m`, but `+1h30m`, `5pm +30m`, `now-15m` and `9am for 45m`. `min` always means minutes.
-- **Four digits are a day** if they can be one: `0930` is September 30, `1730` is a time, and so is `mon 0930`. Completion offers `09:30` as well.
+- **Four digits are a day** if they can be one: `0930` is September 30, `1730` is a time, and so are `mon 0930` and `in 3 days 0930`. Completion offers `09:30` as well.
 - **Hours without am or pm** are in the afternoon from 1 to 6 where people use am and pm: `tomorrow at 5` is 17:00. `05:00` and `5am` are in the morning, and other locales always count to 24.
-- **A number after a weekday** is the day of the month if that weekday falls on it within five weeks: `fri 17`. If not, it is an hour where it can be one: `fri 5` is Friday at 17:00. `fri at 17` is always an hour. In other languages than English, it is always the day: `Freitag 13` and `vendredi 13` are the next one, however far away.
+- **A number after a weekday** is the day of the month if that weekday falls on it within five weeks: `fri 17`. If not, it is an hour where it can be one: `fri 5` is Friday at 17:00. `fri at 17` is always an hour. The same goes for the end of a range: `now until fri 24` ends on the 24th, and `mon 9am - fri 17` at 17:00. In other languages than English, it is always the day: `Freitag 13` and `vendredi 13` are the next one, however far away.
 - **Two numbers after a weekday** are hours if they can be: `mon 9-11`. In locales with am and pm, they go up to 12, so there `fri 17-19` are days.
 - **After a period is after its end**: `day after the weekend` is Monday, and `3 days after next week` counts from its last day. `3 days from next week` counts from its first.
 - **`until june` includes June**, and `until friday` includes Friday. `by june` ends on its first day, but `no later than june` on its last.
-- **A night belongs to the day it begins on**: `tonight at 1` and `friday night at 1am` are early the next morning, `10pm - 2am friday` ends on Saturday (but `5pm - 9am friday` on Friday), and `tonight at midnight` is the end of today. `tomorrow 2 at night` is early tomorrow.
+- **A night belongs to the day it begins on**: `night from friday to saturday` and the German `in der Nacht zum Samstag` are on Friday, `tonight at 1` and `friday night at 1am` are early the next morning, `10pm - 2am friday` ends on Saturday (but `5pm - 9am friday` on Friday), and `tonight at midnight` is the end of today. `tomorrow 2 at night` is early tomorrow.
 - **`9-5` is a range for `parseRange`** where dates have slashes or dots. Where they have dashes, as in Dutch, it is May 9.
 - **`9 to 5` is a working day**, from 9:00 to 17:00, also where people count to 24. `9 to 17` are days of the month unless there is an hour or a day next to them.
 - **`mon - fri 9 to 5`** is an error, because those are five ranges and not one. `3 to 7 june at noon` begins with the 3rd and ends at noon on the 7th.
@@ -242,7 +242,7 @@ It usually takes one to five milliseconds on a desktop computer, and rarely more
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 106 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 107 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -260,7 +260,7 @@ Attributes have a property of the same name, such as `timeZone` for `time-zone` 
 | Property | |
 | :--- | :--- |
 | `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut; one that cannot be read leaves the field empty, with a warning in the console. Without a time or a range in `mode`, only the day or the start of a value is used, until `mode` allows more. A value with a `Z` or an offset is converted to the time zone of the field. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
-| `defaultValue` | The attribute `value`, to which a reset of the form returns. A page that keeps the value in a state of its own, as with the bindings [below](#in-a-framework), gets that state back instead. |
+| `defaultValue` | The attribute `value`, to which a reset of the form returns. A page that keeps the value in a state of its own, as with the bindings for React and Lit [below](#in-a-framework), gets that state back instead. Vue's `v-model` does not, just as with an `<input>`: set the state when you reset the form. |
 | `clear()` | Empties the field, including a text that is not a date, for which `value` is empty already. |
 | `result` | The complete [result](#results) or `null`. |
 | `valueAsDate` | The date, or the start of the range, as a `Date`. Read-only. A day begins at midnight in the time zone of the field, unlike in `<input type=date>`, where that is midnight in UTC. To store or send a day, use `value`: `toISOString()` can name the day before. |
@@ -408,7 +408,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 94 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 74 kB for one:
+`createDateShortcuts` contains all languages, about 95 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 75 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';
