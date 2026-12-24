@@ -5,6 +5,13 @@ function inflect(...stems: string[]): string[] {
   return stems.flatMap((stem) => ['e', 'er', 'en', 'es', 'em'].map((ending) => stem + ending));
 }
 
+/** "Freitagabend" is "Freitag Abend". */
+function compounds(): Record<string, string> {
+  const days = ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonnabend', 'sonntag'];
+  const parts = ['morgen', 'vormittag', 'mittag', 'nachmittag', 'abend', 'nacht'];
+  return Object.fromEntries(days.flatMap((day) => parts.map((part) => [day + part, `${day} ${part}`])));
+}
+
 /** German. */
 export const de = defineLocale({
   tag: 'de',
@@ -38,7 +45,8 @@ export const de = defineLocale({
     yesterday: ['gestern'],
     dayAfterTomorrow: ['übermorgen', 'uebermorgen'],
     dayBeforeYesterday: ['vorgestern'],
-    next: inflect('nächst', 'naechst', 'kommend'),
+    next: inflect('nächst', 'naechst'),
+    coming: inflect('kommend'),
     last: inflect('letzt', 'vorig', 'vergangen'),
     this: inflect('dies'),
     ago: ['vor'],
@@ -46,16 +54,17 @@ export const de = defineLocale({
     before: ['vor'],
     after: ['nach', 'ab'],
     start: ['anfang', 'beginn'],
+    middle: ['mitte'],
     end: ['ende'],
     to: ['bis', 'bis zum'],
-    from: ['von', 'vom', 'zwischen'],
+    from: ['von', 'vom', 'zwischen', 'ab'],
     and: ['und'],
-    since: ['seit', 'ab'],
+    since: ['seit'],
     until: ['bis', 'bis zum'],
     hourMark: ['uhr', 'h'],
     nthWorkday: ['wt'],
-    at: ['um'],
-    filler: ['am', 'zum', 'zur', 'im', 'der', 'die', 'das', 'den', 'dem', 'des', 'von', 'vom', 'gegen', 'und', 'in der'],
+    at: ['um', 'gegen'],
+    filler: ['am', 'zum', 'zur', 'im', 'der', 'die', 'das', 'den', 'dem', 'des', 'von', 'vom', 'in der', 'in den'],
   },
   dayParts: {
     morning: ['früh', 'frueh', 'morgens', 'morgen', 'vormittag', 'vormittags'],
@@ -65,6 +74,7 @@ export const de = defineLocale({
     night: ['nacht', 'nachts'],
     midnight: ['mitternacht'],
   },
+  minutes: { halb: -30, 'viertel nach': 15, 'viertel vor': -15, 'dreiviertel': -15 },
   numbers: [
     ['ein', 'eins', 'eine', 'einem', 'einen', 'einer'], ['zwei'], ['drei'], ['vier'], ['fünf', 'fuenf'], ['sechs'],
     ['sieben'], ['acht'], ['neun'], ['zehn'], ['elf'], ['zwölf', 'zwoelf'],
@@ -72,7 +82,10 @@ export const de = defineLocale({
   ordinals: [inflect('erst'), inflect('zweit'), inflect('dritt'), inflect('viert'), inflect('fünft', 'fuenft')],
   ordinalDot: true,
   shortcuts: {
-    monatsanfang: 'anfang monat', monatsende: 'ende monat', quartalsanfang: 'anfang quartal',
+    ...compounds(),
+    'halbe stunde': '30 minuten', 'halben stunde': '30 minuten', 'einer halben stunde': '30 minuten',
+    'anderthalb stunden': '90 minuten', 'eineinhalb stunden': '90 minuten',
+    monatsmitte: 'mitte monat', jahresmitte: 'mitte jahr', monatsanfang: 'anfang monat', monatsende: 'ende monat', quartalsanfang: 'anfang quartal',
     quartalsende: 'ende quartal', jahresanfang: 'anfang jahr', jahresende: 'ende jahr',
   },
   phrases: [

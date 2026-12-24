@@ -11,10 +11,11 @@ describe('no input whatsoever', () => {
   it.each(['en', 'de', 'es', 'fr', 'it', 'nl', 'pt', 'tr'])('throws anything but a DateShortcutError: %s', (locale) => {
     const dates = engine({ locale, timeZone: 'Europe/Berlin' });
     const { integer, pick } = random(7);
-    const { words, units, months, weekdays, numbers, ordinals, dayParts } = dates.locale;
+    const { words, units, months, weekdays, numbers, ordinals, dayParts, minutes, shortcuts } = dates.locale;
     const vocabulary = [
       ...Object.values(words).flat(), ...Object.values(units).flat(), ...months.flat(), ...weekdays.flat(),
-      ...numbers.flat(), ...ordinals.flat(), ...Object.values(dayParts).flat(), 'eom', 'soq', 'ytd',
+      ...numbers.flat(), ...ordinals.flat(), ...Object.values(dayParts).flat(), ...Object.keys(minutes), ...Object.keys(shortcuts),
+      'eom', 'soq', 'ytd', 'eod', 'sod',
     ];
     for (let i = 0; i < 4000; i++) {
       const input = Array.from({ length: integer(1, 7) }, () =>

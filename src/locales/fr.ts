@@ -33,14 +33,15 @@ export const fr = defineLocale({
     yesterday: ['hier'],
     dayAfterTomorrow: ['après-demain'],
     dayBeforeYesterday: ['avant-hier'],
-    next: ['prochain', 'prochaine', 'prochains', 'prochaines'],
+    next: ['prochain', 'prochaine', 'prochains', 'prochaines', 'suivant', 'suivante', 'qui vient'],
     last: ['dernier', 'dernière', 'derniers', 'dernières', 'passé', 'passée'],
-    this: ['ce', 'cet', 'cette', 'ces'],
+    this: ['ce', 'cet', 'cette', 'ces', 'courant'],
     ago: ['il y a'],
     in: ['dans', 'plus tard'],
     before: ['avant'],
     after: ['après', 'à partir de', "à partir d'"],
     start: ['début'],
+    middle: ['mi', 'milieu', 'mi-'],
     end: ['fin'],
     to: ['au', 'à', "jusqu'au", "jusqu'à"],
     from: ['du', 'de', 'entre'],
@@ -51,7 +52,7 @@ export const fr = defineLocale({
     quarterMark: ['t'],
     at: ['à', 'vers'],
     filler: [
-      'le', 'la', 'les', "l'", 'de', 'du', 'des', "d'", "de l'", 'de la', 'au', 'en', 'et', 'soit',
+      'le', 'la', 'les', "l'", 'de', 'du', 'des', "d'", "de l'", 'de la', 'au', 'en', 'soit', 'dans la',
     ],
   },
   dayParts: {
@@ -62,6 +63,7 @@ export const fr = defineLocale({
     night: ['nuit'],
     midnight: ['minuit'],
   },
+  minutes: { 'et demie': 30, 'et demi': 30, 'et quart': 15, 'moins le quart': -15, 'moins quart': -15 },
   numbers: [
     ['un', 'une'], ['deux'], ['trois'], ['quatre'], ['cinq'], ['six'], ['sept'], ['huit'], ['neuf'], ['dix'],
     ['onze'], ['douze'],
@@ -69,6 +71,10 @@ export const fr = defineLocale({
   ordinals: [
     ['premier', 'première'], ['deuxième', 'second', 'seconde'], ['troisième'], ['quatrième'], ['cinquième'],
   ],
+  shortcuts: {
+    'demi-heure': '30 minutes', 'une demi-heure': '30 minutes', 'quinze jours': '15 jours', 'quinzaine': '15 jours',
+    'une quinzaine': '15 jours', 'ce mois-ci': 'ce mois', 'cette semaine-ci': 'cette semaine',
+  },
   ordinalSuffixes: ['er', 're', 'ère', 'e', 'ème', 'ième', 'nd', 'nde'],
   phrases: [
     "aujourd'hui", 'demain', '{weekday}', '{weekday} prochain', 'semaine prochaine', 'mois prochain', 'fin du mois',
@@ -94,7 +100,7 @@ export const fr = defineLocale({
     'année dernière', 'année prochaine', 'ytd', 'mtd', 'qtd', '{n} {dernière semaine|dernières semaines}',
     '{n} {dernier mois|derniers mois}', '{n} {dernière année|dernières années}',
     '{n} {prochaine semaine|prochaines semaines}', '{n} {prochain mois|prochains mois}', 'ce week-end',
-    'week-end prochain', 'week-end dernier', 'lundi à vendredi', 'depuis {weekday}', "jusqu'à {weekday}",
+    'week-end prochain', 'week-end dernier', 'lundi au vendredi', 'depuis {weekday}', "jusqu'à {weekday}",
     'T1', 'T2', 'T3', 'T4', '{month}',
   ],
   messages: {

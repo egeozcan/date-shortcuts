@@ -54,7 +54,7 @@ describe('suggest', () => {
   it('finds words in the middle of a phrase', () => {
     expect(texts(en.suggest('friday'))).toContain('last Friday');
     expect(texts(en.suggest('month'))).toContain('end of month');
-    expect(texts(en.suggest('end next mon'))[0]).toBe('end of next month');
+    expect(texts(en.suggest('end next mo'))).toContain('end next month');
     expect(en.suggest('month')[0]!.completion).toBe('');
   });
 

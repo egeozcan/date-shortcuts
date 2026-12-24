@@ -1,9 +1,9 @@
 /** Turns a locale into a table from what people type to what it means. */
 
-import type { DateOrder, DayPart, Locale, Unit } from './locale';
+import { gregorian, isDayFirst, type DateOrder, type DayPart, type Locale, type Unit } from './locale';
 import { fold } from './text';
 
-export type Edge = 'start' | 'end';
+export type Edge = 'start' | 'middle' | 'end';
 
 /** What a word or number means. The grammar only ever sees these, never the words of a language. */
 export type Meaning =
@@ -12,15 +12,25 @@ export type Meaning =
   | { type: 'sign'; value: 1 | -1 }
   /** `padded` is set if the hour starts with a zero. */
   | { type: 'clock'; hour: number; minute: number; second: number; padded: boolean }
-  | { type: 'date'; year?: number; twoDigitYear?: boolean; month: number; day?: number }
+  /** `dotted` is set for "5.10", which is a time after "at". */
+  | { type: 'date'; year?: number; twoDigitYear?: boolean; month: number; day?: number; dotted?: true }
   | { type: 'isoWeek'; year: number; week: number; weekday?: number }
   | { type: 'instant'; instant: number }
-  | { type: 'unit'; unit: Unit; short: boolean }
-  | { type: 'month'; month: number }
+  /**
+   * Some words for units have another meaning, which decides where they can stand. `glued` ones only count right
+   * after a number: "2a" is two years in Spanish, but "2 a 5" is a range. `mark` ones are also in `hourMark`,
+   * and `at` ones in `at`.
+   */
+  | { type: 'unit'; unit: Unit; short: boolean; glued?: true; mark?: true; at?: true }
+  /** `unit` is set if the word is a unit too: "sett" is September or a week in Italian. */
+  | { type: 'month'; month: number; unit?: true }
+  /** The year in "May '25". */
+  | { type: 'shortYear'; year: number }
   | { type: 'weekday'; weekday: number }
   | { type: 'relativeDay'; days: number }
   | { type: 'now' }
-  | { type: 'relative'; value: -1 | 0 | 1 }
+  /** `coming` is the closest one ahead for weekdays, and the next one for everything else. */
+  | { type: 'relative'; value: -1 | 0 | 1; coming?: true }
   | { type: 'ago' }
   | { type: 'in' }
   | { type: 'before' }
@@ -28,7 +38,10 @@ export type Meaning =
   | { type: 'edge'; edge: Edge }
   /** An edge and its period in one word: "eom". */
   | { type: 'periodEdge'; edge: Edge; unit: Unit }
-  | { type: 'time'; seconds: number }
+  /** `part` is set for the parts of the day that an hour can go with: "9 in the evening". */
+  | { type: 'time'; seconds: number; part?: true }
+  /** Minutes after or before a full hour: "half past", "y cuarto". */
+  | { type: 'minutes'; value: number }
   | { type: 'meridiem'; pm: boolean }
   | { type: 'hourMark' }
   | { type: 'quarterMark' }
@@ -40,8 +53,8 @@ export type Meaning =
   | { type: 'and' }
   | { type: 'since' }
   | { type: 'until' }
-  /** `at` marks words that a time follows. */
-  | { type: 'filler'; at?: true };
+  /** `at` marks words that a time follows, and `and` those that only join amounts: "1 year and 2 months". */
+  | { type: 'filler'; at?: true; and?: true };
 
 /** A shortcut of the user: text in the same language, or a function that returns such text. */
 export type Shortcut = string | ((context: { today: string }) => string);
@@ -55,7 +68,12 @@ export interface Vocabulary {
   ordinalSuffixes: string[];
   ordinalDot: boolean;
   order: DateOrder;
+  /** Order of day and month in dates that do not start with the year. */
+  shortOrder: 'dmy' | 'mdy';
 }
+
+/** An hour can go with these: "8 in the evening". Noon and midnight are times of their own. */
+const PARTS = new Set<DayPart>(['morning', 'afternoon', 'evening', 'night']);
 
 /** Abbreviations that work in every language. */
 const UNIVERSAL: Record<string, Meaning> = {
@@ -103,16 +121,31 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.dayAfterTomorrow, { type: 'relativeDay', days: 2 });
   add(words.dayBeforeYesterday, { type: 'relativeDay', days: -2 });
   locale.weekdays.forEach((names, weekday) => add(withDots(names, locale), { type: 'weekday', weekday }));
-  locale.months.forEach((names, i) => add(withDots(names, locale), { type: 'month', month: i + 1 }));
+  const units = new Set(Object.values(locale.units).flat().map(fold));
+  locale.months.forEach((names, i) =>
+    add(withDots(names, locale), (form) => ({ type: 'month', month: i + 1, ...(units.has(form) && { unit: true }) })),
+  );
   add(words.hourMark, { type: 'hourMark' });
   add([...(words.am ?? []), 'am', 'a.m.', 'a. m.'], { type: 'meridiem', pm: false });
   add([...(words.pm ?? []), 'pm', 'p.m.', 'p. m.'], { type: 'meridiem', pm: true });
+  const folded = (...lists: (string[] | undefined)[]) => new Set(lists.flatMap((list) => (list ?? []).map(fold)));
+  const small = folded(words.to, words.from, words.and, words.at, words.filler);
+  const marks = folded(words.hourMark);
+  const ats = folded(words.at);
   for (const [unit, names] of Object.entries(locale.units) as [Unit, string[]][]) {
-    add(names, (form) => ({ type: 'unit', unit, short: form.length === 1 }));
+    add(names, (form) => ({
+      type: 'unit',
+      unit,
+      short: form.length === 1,
+      ...(form.length === 1 && small.has(form) && { glued: true }),
+      ...(marks.has(form) && { mark: true }),
+      ...(ats.has(form) && { at: true }),
+    }));
   }
   add([...(words.quarterMark ?? []), 'q'], { type: 'quarterMark' });
   add(words.nthWorkday, { type: 'nthWorkday' });
   add(words.next, { type: 'relative', value: 1 });
+  add(words.coming, { type: 'relative', value: 1, coming: true });
   add(words.last, { type: 'relative', value: -1 });
   add(words.this, { type: 'relative', value: 0 });
   // Several languages have one word for "ago" and "before". "Before" needs something to follow, so try it first.
@@ -121,28 +154,35 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.ago, { type: 'ago' });
   add(words.in, { type: 'in' });
   add(words.start, { type: 'edge', edge: 'start' });
+  add(words.middle, { type: 'edge', edge: 'middle' });
   add(words.end, { type: 'edge', edge: 'end' });
   locale.ordinals.forEach((names, i) => add(names, { type: 'ordinal', value: i + 1 }));
   locale.numbers.forEach((names, i) => add(names, { type: 'number', value: i + 1, digits: '' }));
   for (const [part, names] of Object.entries(locale.dayParts) as [DayPart, string[]][]) {
-    add(names, { type: 'time', seconds: times[part] });
+    add(names, { type: 'time', seconds: times[part], ...(PARTS.has(part) && { part: true }) });
   }
+  for (const [phrase, value] of Object.entries(locale.minutes)) add([phrase], { type: 'minutes', value });
   add(words.since, { type: 'since' });
   add(words.until, { type: 'until' });
   add(words.from, { type: 'from' });
   add(words.and, { type: 'and' });
   add(words.to, { type: 'to' });
   add(words.at, { type: 'filler', at: true });
+  add(words.and, { type: 'filler', and: true });
   add(words.filler, { type: 'filler' });
   for (const [word, meaning] of Object.entries(UNIVERSAL)) add([word], meaning);
+  for (const { word, at } of smallWords(locale.tag)) {
+    if (!phrases.has(fold(word))) add([word], at ? { type: 'filler', at } : { type: 'filler' });
+  }
 
   const allShortcuts = new Map<string, Shortcut>();
   for (const [name, value] of [...Object.entries(locale.shortcuts), ...Object.entries(shortcuts)]) {
     const folded = fold(name.trim());
-    if (!folded) throw new TypeError('A shortcut needs a name.');
+    if (!folded) throw new TypeError('shortcuts: a shortcut needs a name.');
     if (typeof value !== 'string' && typeof value !== 'function') {
-      throw new TypeError(`The shortcut "${name}" must be a string or a function that returns one.`);
+      throw new TypeError(`shortcuts: "${name}" must be a string or a function that returns one.`);
     }
+    if (typeof value === 'string' && !value.trim()) throw new TypeError(`shortcuts: "${name}" stands for nothing.`);
     allShortcuts.set(folded, value);
   }
 
@@ -156,7 +196,20 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     ordinalSuffixes: [...locale.ordinalSuffixes, 'º'].map(fold).sort((a, b) => b.length - a.length),
     ordinalDot: locale.ordinalDot,
     order: locale.order,
+    shortOrder: locale.order === 'ymd' ? (isDayFirst(locale.tag) ? 'dmy' : 'mdy') : locale.order,
   };
+}
+
+/** What Intl puts between the parts of a date, so that it can be read back: "1 januari 2024 kl. 17:05". */
+function smallWords(tag: string): { word: string; at: boolean }[] {
+  const parts = new Intl.DateTimeFormat(gregorian(tag), {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit',
+  }).formatToParts(0);
+  return parts.flatMap(({ type, value }, i) =>
+    type === 'literal'
+      ? (value.match(/\p{L}[\p{L}\p{M}]*\.?/gu) ?? []).map((word) => ({ word, at: parts[i + 1]?.type === 'hour' }))
+      : [],
+  );
 }
 
 /** Adds "Sa." to "Samstag" and "Sa" where abbreviations are written like that. */

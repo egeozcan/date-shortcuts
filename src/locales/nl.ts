@@ -1,5 +1,12 @@
 import { defineLocale } from '../locale';
 
+/** "vrijdagavond" is "vrijdag avond". */
+function compounds(): Record<string, string> {
+  const days = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+  const parts = ['ochtend', 'middag', 'avond', 'nacht'];
+  return Object.fromEntries(days.flatMap((day) => parts.map((part) => [day + part, `${day} ${part}`])));
+}
+
 /** Dutch. */
 export const nl = defineLocale({
   tag: 'nl',
@@ -34,31 +41,34 @@ export const nl = defineLocale({
     dayAfterTomorrow: ['overmorgen'],
     dayBeforeYesterday: ['eergisteren'],
     next: ['volgend', 'volgende'],
+    coming: ['komend', 'komende', 'aanstaande', 'aankomende', 'a.s.', 'as'],
     last: ['vorig', 'vorige', 'afgelopen', 'laatste'],
-    this: ['deze', 'dit', 'komend', 'komende'],
+    this: ['deze', 'dit'],
     ago: ['geleden'],
     in: ['over', 'in', 'later'],
     before: ['voor'],
     after: ['na', 'vanaf'],
     start: ['begin', 'start'],
+    middle: ['midden', 'medio', 'half'],
     end: ['eind', 'einde'],
     to: ['tot', 't/m', 'tot en met'],
     from: ['van', 'vanaf', 'tussen'],
     and: ['en'],
-    since: ['sinds', 'vanaf'],
+    since: ['sinds'],
     until: ['tot', 't/m', 'tot en met'],
     hourMark: ['uur', 'u', 'h'],
     quarterMark: ['k', 'kw'],
-    at: ['om'],
-    filler: ['de', 'het', 'van', 'van de', 'van het', 'op', 'den', 'in de', 'rond', 'en', 'aanstaande'],
+    at: ['om', 'rond'],
+    filler: ['de', 'het', 'van', 'van de', 'van het', 'op', 'den', 'in de'],
   },
   dayParts: {
-    morning: ['ochtend', "'s ochtends", "'s morgens"],
-    afternoon: ['middag', "'s middags"],
+    morning: ['ochtend', 'morgen', 'voormiddag', "'s voormiddags", "'s ochtends", "'s morgens"],
+    afternoon: ['middag', "'s middags", 'namiddag', "'s namiddags"],
     evening: ['avond', "'s avonds"],
     night: ['nacht', "'s nachts"],
     midnight: ['middernacht'],
   },
+  minutes: { half: -30, 'kwart over': 15, 'kwart voor': -15 },
   numbers: [
     ['een', 'één'], ['twee'], ['drie'], ['vier'], ['vijf'], ['zes'], ['zeven'], ['acht'], ['negen'], ['tien'],
     ['elf'], ['twaalf'],
@@ -67,6 +77,9 @@ export const nl = defineLocale({
   ordinalSuffixes: ['e', 'de', 'ste'],
   shortcuts: {
     vanochtend: 'vandaag ochtend', vanmiddag: 'vandaag middag', vanavond: 'vandaag avond', vannacht: 'vandaag nacht',
+    vanmorgen: 'vandaag ochtend', gisterochtend: 'gisteren ochtend', gistermiddag: 'gisteren middag',
+    gisteravond: 'gisteren avond', 'half uur': '30 minuten', 'een half uur': '30 minuten', 'anderhalf uur': '90 minuten',
+    ...compounds(),
     morgenochtend: 'morgen ochtend', morgenmiddag: 'morgen middag', morgenavond: 'morgen avond',
   },
   phrases: [

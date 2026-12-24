@@ -239,7 +239,7 @@ describe('shortcuts', () => {
   });
 
   it('point errors at the shortcut, not inside of it', () => {
-    expect(errorOf(() => dates.parse('today xmas'))).toMatchObject({ code: 'syntax', index: 6, length: 4 });
+    expect(errorOf(() => dates.parse('next week xmas'))).toMatchObject({ code: 'syntax', index: 10, length: 4 });
   });
 
   it('may replace built-in words', () => {

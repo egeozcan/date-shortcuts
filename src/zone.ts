@@ -39,7 +39,7 @@ export function resolveTimeZone(timeZone: string | undefined): string {
   try {
     formatterFor(timeZone);
   } catch {
-    throw new RangeError(`"${timeZone}" is not a time zone this runtime knows. Use an IANA name such as "Europe/Berlin".`);
+    throw new RangeError(`timeZone: "${timeZone}" is not a time zone this runtime knows. Use an IANA name such as "Europe/Berlin".`);
   }
   return timeZone;
 }

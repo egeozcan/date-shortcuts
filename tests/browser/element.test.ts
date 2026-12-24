@@ -59,6 +59,14 @@ describe('typing', () => {
     expect(await value()).toBe('2024-05-16T17:00');
   });
 
+  it('leaves shortcuts of the browser alone', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type('tom');
+    await page.keyboard.press('Alt+ArrowRight');
+    expect(await field().inputValue()).toBe('tom');
+  });
+
   it('leaves the arrow key alone when the caret is not at the end', async () => {
     await open('<date-shortcut-input></date-shortcut-input>');
     await field().click();
@@ -141,9 +149,11 @@ describe('choosing', () => {
     await open('<date-shortcut-input></date-shortcut-input><p style="margin-top: 400px">text</p>');
     await field().click();
     await page.keyboard.type('next');
+    await page.keyboard.press('ArrowDown');
+    const chosen = await host().evaluate((element) => (element as DateShortcutInputElement).suggestion!.result.iso);
     await options().nth(4).hover();
     await page.locator('p').click();
-    expect(await value()).toBe('2024-05-24');
+    expect(await value()).toBe(chosen);
   });
 
   it('is announced to assistive technology', async () => {
@@ -235,6 +245,76 @@ describe('leaving the field', () => {
   });
 });
 
+describe('guesses', () => {
+  const highlighted = () => host().locator('[aria-selected=true]').count();
+  const message = () => host().locator('[part=message]').textContent();
+
+  it('are offered but not taken without being asked for', async () => {
+    await open('<date-shortcut-input></date-shortcut-input><input>');
+    await field().click();
+    await page.keyboard.type('tommorow');
+    expect((await optionTexts())[0]).toBe('tomorrow');
+    expect(await highlighted()).toBe(0);
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('');
+    expect(await field().inputValue()).toBe('tommorow');
+    expect(await message()).toBe('This is not a date.');
+  });
+
+  it('take a second Enter', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type('tommorow');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('');
+    expect(await field().getAttribute('aria-activedescendant')).toBe('option-0');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-16');
+  });
+
+  it('never replace a date that is complete but not allowed', async () => {
+    await open('<date-shortcut-input min="today"></date-shortcut-input><input>');
+    for (const text of ['yesterday', 'feb 30', 'mon, may 17, 2024', 'last fri']) {
+      await field().fill(text);
+      expect(await highlighted()).toBe(0);
+      await page.keyboard.press('Tab');
+      expect(await value()).toBe('');
+      expect(await field().inputValue()).toBe(text);
+    }
+    expect(await message()).toBe('The earliest date is Wed, May 15, 2024.');
+  });
+
+  it('are not taken by clicking elsewhere, but what was typed is', async () => {
+    await open('<date-shortcut-input></date-shortcut-input><p style="margin-top: 400px">text</p>');
+    await field().click();
+    await page.keyboard.type('next f');
+    await page.locator('p').click();
+    expect(await value()).toBe('');
+    await field().fill('next fri');
+    await page.locator('p').click();
+    expect(await value()).toBe('2024-05-24');
+  });
+});
+
+describe('a click after a mistake', () => {
+  it('still hits what it was aimed at', async () => {
+    await open(
+      '<date-shortcut-input style="display: flex"></date-shortcut-input><button id="save" style="display: block; height: 14px; padding: 0">Save</button>',
+    );
+    await page.evaluate(() => {
+      document.querySelector('#save')!.addEventListener('click', () => (window as unknown as { log: string[] }).log.push('clicked'));
+    });
+    await field().click();
+    await page.keyboard.type('whenever');
+    await page.locator('#save').hover();
+    await page.mouse.down();
+    expect(await host().locator('[part=message]').isVisible()).toBe(false);
+    await page.mouse.up();
+    expect(await takeLog(page)).toContain('clicked');
+    await expect.poll(() => host().locator('[part=message]').isVisible()).toBe(true);
+  });
+});
+
 describe('in a form', () => {
   const form = `<form>
     <date-shortcut-input id="a" name="due" required value="2024-05-20"></date-shortcut-input>
@@ -280,6 +360,37 @@ describe('in a form', () => {
     expect(await field().isDisabled()).toBe(false);
   });
 
+  it('does not complain about a field that nobody has used yet', async () => {
+    await open(form.replace(' value="2024-05-20"', ''));
+    const check = () => host().evaluate((element) => (element as DateShortcutInputElement).checkValidity());
+    expect(await check()).toBe(false);
+    expect(await host().locator('[part=message]').isVisible()).toBe(false);
+    await field().focus();
+    await page.locator('#other').focus();
+    expect(await check()).toBe(false);
+    expect(await host().locator('[part=message]').textContent()).toBe('Enter a date.');
+    expect(await field().getAttribute('aria-required')).toBe('true');
+  });
+
+  it('can be invalid for a reason of the page', async () => {
+    await open('<date-shortcut-input value="2024-05-20"></date-shortcut-input>');
+    const custom = (message: string) =>
+      host().evaluate((element, text) => {
+        const input = element as DateShortcutInputElement;
+        input.setCustomValidity(text);
+        return [input.validity.customError, input.validationMessage];
+      }, message);
+    expect(await custom('We are closed.')).toEqual([true, 'We are closed.']);
+    expect(await custom('')).toEqual([false, '']);
+  });
+
+  it('submits with Enter when it is read-only', async () => {
+    await open(form.replace('required', 'readonly'));
+    await field().focus();
+    await page.keyboard.press('Enter');
+    expect(await takeLog(page)).toEqual(['submit save']);
+  });
+
   it('checks the limits', async () => {
     await open('<date-shortcut-input min="today" max="+1m" value="2024-01-01"></date-shortcut-input>');
     const validity = () =>
@@ -317,6 +428,52 @@ describe('attributes and properties', () => {
     await page.keyboard.type('tomorrow');
     await page.keyboard.press('Enter');
     expect(await value()).toBe('2024-05-16');
+  });
+
+  it('follow the language of the page through shadow trees', async () => {
+    await open('<section lang="de"><div id="outer"></div></section>');
+    await page.evaluate(() => {
+      const root = document.querySelector('#outer')!.attachShadow({ mode: 'open' });
+      root.innerHTML = '<date-shortcut-input value="2024-05-20"></date-shortcut-input>';
+    });
+    expect(await field().inputValue()).toBe('Mo., 20. Mai 2024');
+  });
+
+  it('read a value again when it makes sense later', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await set({ value: '2024-05-13/2024-05-17' });
+    expect(await value()).toBe('');
+    await set({ mode: 'range' });
+    expect(await value()).toBe('2024-05-13/2024-05-17');
+  });
+
+  it('look at a rejected text again when the limits change', async () => {
+    await open('<date-shortcut-input max="2024-06-01"></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type('july 4');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await field().fill('july 4');
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('');
+    await host().evaluate((element) => element.setAttribute('max', '2024-12-31'));
+    expect(await value()).toBe('2024-07-04');
+    expect(await host().locator('[part=message]').isVisible()).toBe(false);
+  });
+
+  it('take the name from other elements', async () => {
+    await open('<b id="x">Due</b> <i id="y">date</i><date-shortcut-input aria-labelledby="x y"></date-shortcut-input>');
+    expect(await field().getAttribute('aria-label')).toBe('Due date');
+    await field().click();
+    expect(await host().getByRole('listbox').getAttribute('aria-label')).toBe('Due date');
+  });
+
+  it('close the list when the field becomes read-only', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type('fri');
+    await host().evaluate((element) => ((element as DateShortcutInputElement).readOnly = true));
+    expect(await options().count()).toBe(0);
   });
 
   it('keep the value when the locale changes', async () => {
@@ -377,24 +534,31 @@ describe('attributes and properties', () => {
     const result = await page.evaluate(() => {
       class Late extends (customElements.get('date-shortcut-input') as typeof DateShortcutInputElement) {}
       const element = document.createElement('late-input') as DateShortcutInputElement;
-      element.value = 'tomorrow';
+      element.value = 'this week';
+      element.mode = 'range';
+      element.required = true;
       document.body.append(element);
       customElements.define('late-input', Late);
-      return element.value;
+      return [element.value, element.getAttribute('mode'), element.hasAttribute('required')];
     });
-    expect(result).toBe('2024-05-16');
+    expect(result).toEqual(['2024-05-12/2024-05-18', 'range', true]);
   });
 
   it('report mistakes without breaking the field', async () => {
     await open('');
     const errors: string[] = [];
     page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-    await page.evaluate(() => (document.body.innerHTML = '<date-shortcut-input min="gibberish"></date-shortcut-input>'));
+    await page.evaluate(() => {
+      document.body.innerHTML = '<date-shortcut-input min="gibberish" locale="de" max="2024-06-01"></date-shortcut-input>';
+    });
     expect(errors.join()).toContain('min: "gibberish" is not a date');
     await field().click();
-    await page.keyboard.type('today');
+    await page.keyboard.type('heute');
     await page.keyboard.press('Enter');
     expect(await value()).toBe('2024-05-15');
+    await field().fill('in 5 Wochen');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('');
   });
 
   it('make the field read-only', async () => {
@@ -409,6 +573,16 @@ describe('attributes and properties', () => {
 });
 
 describe('the list', () => {
+  it('shows the phrases on a small screen too', async () => {
+    await open('<date-shortcut-input mode="range"></date-shortcut-input>', { viewport: { width: 320, height: 700 } });
+    await field().click();
+    for (const text of await host().locator('[part=option-text]').all()) {
+      const { visible, whole } = await text.evaluate((element) => ({ visible: element.clientWidth, whole: element.scrollWidth }));
+      expect(visible).toBeGreaterThanOrEqual(whole);
+      expect(visible).toBeGreaterThan(20);
+    }
+  });
+
   const box = async () => (await host().getByRole('listbox').boundingBox())!;
 
   it('opens below the field, or above it where there is no room', async () => {

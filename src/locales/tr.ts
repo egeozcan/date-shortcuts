@@ -1,5 +1,14 @@
 import { defineLocale } from '../locale';
 
+/** "pazartesiden" is "from Monday". */
+function ablatives(): Record<string, string> {
+  const days = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi', 'bugün', 'yarın'];
+  return Object.fromEntries(days.map((day) => {
+    const ending = /[aıou][^aeıioöuü]*$/.test(day) ? 'dan' : 'den';
+    return [day + ending, `${day} ${ending}`];
+  }));
+}
+
 /** Turkish. */
 export const tr = defineLocale({
   tag: 'tr',
@@ -10,9 +19,12 @@ export const tr = defineLocale({
     ['ocak', 'oca'], ['şubat', 'şub'], ['mart', 'mar'], ['nisan', 'nis'], ['mayıs', 'may'], ['haziran', 'haz'],
     ['temmuz', 'tem'], ['ağustos', 'ağu'], ['eylül', 'eyl'], ['ekim', 'eki'], ['kasım', 'kas'], ['aralık', 'ara'],
   ],
+  // "cumaya" is "to Friday" and "ayın son cuması" the last Friday of the month.
   weekdays: [
-    ['pazar', 'paz'], ['pazartesi', 'pzt', 'pts'], ['salı', 'sal'], ['çarşamba', 'çar', 'çrş'],
-    ['perşembe', 'per', 'prş'], ['cuma', 'cum'], ['cumartesi', 'cmt', 'cts'],
+    ['pazar', 'paz', 'pazara', 'pazarı'], ['pazartesi', 'pzt', 'pts', 'pazartesiye', 'pazartesisi'],
+    ['salı', 'sal', 'salıya', 'salısı'], ['çarşamba', 'çar', 'çrş', 'çarşambaya', 'çarşambası'],
+    ['perşembe', 'per', 'prş', 'perşembeye', 'perşembesi'], ['cuma', 'cum', 'cumaya', 'cuması'],
+    ['cumartesi', 'cmt', 'cts', 'cumartesiye', 'cumartesisi'],
   ],
   units: {
     minute: ['dk', 'dakika'],
@@ -27,23 +39,32 @@ export const tr = defineLocale({
   },
   words: {
     now: ['şimdi', 'şu an'],
-    today: ['bugün', 'b'],
-    tomorrow: ['yarın'],
+    today: ['bugün', 'b', 'bugüne'],
+    tomorrow: ['yarın', 'yarına', 'ertesi gün'],
     yesterday: ['dün'],
-    dayAfterTomorrow: ['öbür gün', 'ertesi gün'],
+    dayAfterTomorrow: ['öbür gün', 'yarından sonraki gün'],
     dayBeforeYesterday: ['evvelsi gün', 'önceki gün'],
-    next: ['gelecek', 'önümüzdeki', 'bir sonraki', 'sonraki'],
+    next: ['gelecek', 'bir sonraki', 'sonraki'],
+    coming: ['önümüzdeki'],
     last: ['geçen', 'son', 'önceki', 'bir önceki', 'geçtiğimiz'],
     this: ['bu'],
     ago: ['önce', 'evvel'],
     in: ['sonra', 'içinde'],
     start: ['başı', 'başında', 'başlangıcı'],
-    end: ['sonu', 'sonunda'],
-    hourMark: [],
+    middle: ['ortası', 'ortasında'],
+    end: ['sonu', 'sonunda', 'sonuna'],
+    // Endings: "9'dan 17'ye", "pazartesiden cumaya kadar".
+    to: ["'dan", "'den", "'tan", "'ten", 'dan', 'den', 'ile'],
+    and: ['ve', 'ile'],
+    since: ['beri', "'dan beri", "'den beri", "'tan beri", "'ten beri", 'dan beri', 'den beri', 'itibaren'],
+    until: ['kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'dek'],
     nthWorkday: ['ig'],
     quarterMark: ['ç'],
     at: ['saat'],
-    filler: ['günü', 'ayı', 'yılı', 'tarihi', 'tarihinde', 'de', 'da', 've'],
+    filler: [
+      'günü', 'ayı', 'yılı', 'tarihi', 'tarihinde', 'de', 'da', "'de", "'da", "'te", "'ta", "'a", "'e", "'ya", "'ye", "'ın",
+      "'in", "'un", "'ün", "'nın", "'nin", 'kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'arası', 'arasında', 'dan', 'den',
+    ],
   },
   dayParts: {
     morning: ['sabah', 'sabahı'],
@@ -53,6 +74,7 @@ export const tr = defineLocale({
     night: ['gece', 'gecesi'],
     midnight: ['gece yarısı'],
   },
+  minutes: { buçuk: 30 },
   numbers: [
     ['bir'], ['iki'], ['üç'], ['dört'], ['beş'], ['altı'], ['yedi'], ['sekiz'], ['dokuz'], ['on'], ['on bir'],
     ['on iki'],
@@ -60,6 +82,10 @@ export const tr = defineLocale({
   ordinals: [['ilk', 'birinci'], ['ikinci'], ['üçüncü'], ['dördüncü'], ['beşinci']],
   ordinalSuffixes: ["'inci", "'ıncı", "'üncü", "'uncu", "'nci", "'ncı", "'si", "'sı", "'i", "'ı", "'ü", "'u"],
   ordinalDot: true,
+  shortcuts: {
+    ...ablatives(), haftaya: 'gelecek hafta', 'bu gece': 'bugün gece', 'bu sabah': 'bugün sabah', 'yarım saat': '30 dakika',
+    'bir buçuk saat': '90 dakika', 'on beş gün': '15 gün',
+  },
   phrases: [
     'bugün', 'yarın', '{weekday}', 'gelecek {weekday}', 'gelecek hafta', 'gelecek ay', 'ay sonu',
     '{n} gün', '{n} hafta', '{n} ay', '{n} yıl', '{n} iş günü',

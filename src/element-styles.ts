@@ -44,7 +44,8 @@ export const styles = /* css */ `
   [part=field]:has(input[aria-invalid]) { border-color: var(--_error); }
   [part=field]:has(input:disabled) { opacity: 0.6; }
   [part=input], [part=ghost] {
-    font: inherit; letter-spacing: inherit; padding: 0.5em 0.65em; border: 0; margin: 0; white-space: pre;
+    font: inherit; letter-spacing: inherit; word-spacing: inherit; text-transform: none; text-indent: 0;
+    text-align: start; padding: 0.5em 0.65em; border: 0; margin: 0; white-space: pre;
   }
   [part=input] {
     position: relative; flex: 1; min-inline-size: 0; inline-size: 100%; background: none; color: inherit; outline: none;
@@ -81,6 +82,14 @@ export const styles = /* css */ `
   [part=option-label] { font-variant-numeric: tabular-nums; }
   [part=option-hint] { color: var(--_muted); font-size: 0.85em; text-align: end; }
   [part=option][aria-selected=true] [part=option-hint] { color: inherit; }
+  /* Too narrow for three columns: the date goes below the text. */
+  @media (max-width: 30em) {
+    [part=list] { grid-template-columns: minmax(0, 1fr) auto; }
+    [part=option-text] { white-space: pre-wrap; }
+    [part=option-label] { grid-row: 2; grid-column: 1 / -1; color: var(--_muted); font-size: 0.9em; }
+    [part=option][aria-selected=true] [part=option-label] { color: inherit; }
+    [part=option-hint] { grid-column: 2; }
+  }
   @media (forced-colors: active) {
     [part=option][aria-selected=true] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
   }

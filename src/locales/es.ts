@@ -43,6 +43,7 @@ export const es = defineLocale({
     before: ['antes de', 'antes del'],
     after: ['después de', 'después del', 'a partir de', 'a partir del'],
     start: ['inicio', 'principio', 'principios', 'comienzo'],
+    middle: ['mediados', 'mitad'],
     end: ['fin', 'final', 'finales'],
     to: ['a', 'al', 'hasta', 'hasta el'],
     from: ['de', 'del', 'desde', 'desde el', 'entre'],
@@ -52,7 +53,7 @@ export const es = defineLocale({
     hourMark: ['h', 'hs'],
     quarterMark: ['t'],
     at: ['a la', 'a las'],
-    filler: ['el', 'la', 'los', 'las', 'de', 'del', 'a', 'al', 'por la', 'y'],
+    filler: ['el', 'la', 'los', 'las', 'de', 'del', 'de la', 'a', 'al', 'por la', 'en la', 'en el', 'en los', 'en las'],
   },
   dayParts: {
     morning: ['mañana'],
@@ -61,6 +62,7 @@ export const es = defineLocale({
     night: ['noche'],
     midnight: ['medianoche'],
   },
+  minutes: { 'y media': 30, 'y cuarto': 15, 'menos cuarto': -15, 'y quince': 15, 'y treinta': 30 },
   numbers: [
     ['un', 'uno', 'una'], ['dos'], ['tres'], ['cuatro'], ['cinco'], ['seis'], ['siete'], ['ocho'], ['nueve'],
     ['diez'], ['once'], ['doce'],
@@ -70,7 +72,10 @@ export const es = defineLocale({
     ['cuarto', 'cuarta'], ['quinto', 'quinta'],
   ],
   ordinalSuffixes: ['o', 'a', 'er', 'ro', 'do', 'to'],
-  shortcuts: { 'esta noche': 'hoy noche' },
+  shortcuts: {
+    'esta noche': 'hoy noche', 'esta tarde': 'hoy tarde', 'esta mañana': 'hoy a la mañana', 'media hora': '30 minutos',
+    'hora y media': '90 minutos', 'una hora y media': '90 minutos', 'quince días': '15 días',
+  },
   phrases: [
     'hoy', 'mañana', '{weekday}', 'próximo {weekday}', 'próxima semana', 'próximo mes', 'fin de mes',
     '{n} {día|días}', '{n} {semana|semanas}', '{n} {mes|meses}', '{n} {año|años}', '{n} {día hábil|días hábiles}',
@@ -94,7 +99,7 @@ export const es = defineLocale({
     'este trimestre', 'trimestre pasado', 'próximo trimestre', 'este año', 'año pasado', 'próximo año', 'ytd', 'mtd',
     'qtd', '{última|últimas} {n} {semana|semanas}', '{último|últimos} {n} {mes|meses}', '{último|últimos} {n} {año|años}',
     '{próxima|próximas} {n} {semana|semanas}', '{próximo|próximos} {n} {mes|meses}', 'este fin de semana',
-    'próximo fin de semana', 'fin de semana pasado', 'lunes a viernes', 'desde {weekday}', 'hasta {weekday}',
+    'próximo fin de semana', 'fin de semana pasado', 'lunes a viernes', 'desde el {weekday}', 'hasta el {weekday}',
     'T1', 'T2', 'T3', 'T4', '{month}',
   ],
   messages: {

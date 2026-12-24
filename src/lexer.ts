@@ -31,11 +31,13 @@ const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})t(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?
 const ISO_WEEK = /^(\d{4})-?w(\d{2})(?:-?([1-7]))?(?![\d\p{L}])/u;
 const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/;
 const YEAR_FIRST = /^(\d{4})([./-])(\d{1,2})\2(\d{1,2})(?!\d)/;
-const YEAR_MONTH = /^(\d{4})-(\d{2})(?![\d])/;
+const YEAR_MONTH = /^(\d{4})-(\d{1,2})(?!\d)/;
 const MONTH_YEAR = /^(\d{1,2})[./](\d{4})(?!\d)/;
 const FULL_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/;
 const DOTTED_DATE = /^(\d{1,2})\. ?(\d{1,2})\. ?(\d{4})(?!\d)/;
-const SHORT_DATE = /^(\d{1,2})([./-])(\d{1,2})(?!\d)/;
+/** In "9-10:30" the 10 belongs to the time. */
+const SHORT_DATE = /^(\d{1,2})([./-])(\d{1,2})(?!\d|:\d)/;
+const SHORT_YEAR = /^'(\d{2})(?!\d)/;
 /** In "23.3." the last dot belongs to the date, unless it starts the ".." of a range. */
 const CLOSING_DOT = /^\.(?!\.\s*\S)/;
 /** ".." and the dashes that word processors write; "/" only in ISO 8601 intervals. */
@@ -72,14 +74,14 @@ export function compactClock(digits: string): Meaning {
 }
 
 /** Reads dates typed without separators: 2512, 251224, 25122024 and 20241225, in the order of the locale. */
-export function compactDates(digits: string, order: DateOrder): Meaning[] {
-  if (digits.length === 4) return [shortDate(digits.slice(0, 2), digits.slice(2), order)];
+export function compactDates(digits: string, order: DateOrder, shortOrder: DateOrder): Meaning[] {
+  if (digits.length === 4) return [shortDate(digits.slice(0, 2), digits.slice(2), shortOrder)];
   if (digits.length === 6) {
     const [a, b, c] = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)];
     return [order === 'ymd' ? shortDate(b, c, 'mdy', a) : shortDate(a, b, order, c)];
   }
   if (digits.length !== 8) return [];
-  const yearLast = shortDate(digits.slice(0, 2), digits.slice(2, 4), order, digits.slice(4));
+  const yearLast = shortDate(digits.slice(0, 2), digits.slice(2, 4), shortOrder, digits.slice(4));
   const yearFirst = shortDate(digits.slice(4, 6), digits.slice(6), 'mdy', digits.slice(0, 4));
   return (order === 'ymd' ? [yearFirst, yearLast] : [yearLast, yearFirst]).filter(
     (date) =>
@@ -96,7 +98,7 @@ export function isPlausibleYear(year: number): boolean {
 
 /** Matches everything that starts with a digit. */
 function readDigits(rest: string, vocabulary: Vocabulary): { length: number; readings: Meaning[][] } {
-  const { order } = vocabulary;
+  const { order, shortOrder } = vocabulary;
   let match = ISO_DATE_TIME.exec(rest);
   if (match) {
     const [text, date, hour, minute, second = '00', offset] = match;
@@ -132,7 +134,7 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
   }
   match = DOTTED_DATE.exec(rest);
   if (match) {
-    return { length: match[0].length, readings: [[shortDate(match[1]!, match[2]!, order, match[3])]] };
+    return { length: match[0].length, readings: [[shortDate(match[1]!, match[2]!, shortOrder, match[3])]] };
   }
   match = FULL_DATE.exec(rest);
   if (match) {
@@ -140,21 +142,25 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     if (order === 'ymd' && c!.length === 2) {
       return { length: text.length, readings: [[shortDate(b!, c!, 'mdy', a!.padStart(2, '0'))]] };
     }
-    // With a four-digit year last, no order puts the year first; day before month is the usual one then.
-    return { length: text.length, readings: [[shortDate(a!, b!, order === 'ymd' ? 'dmy' : order, c)]] };
+    return { length: text.length, readings: [[shortDate(a!, b!, shortOrder, c)]] };
   }
   match = MONTH_YEAR.exec(rest);
   if (match) {
     return {
       length: match[0].length,
-      readings: [[{ type: 'date', year: Number(match[2]), month: Number(match[1]) }]],
+      readings: [
+        [{ type: 'date', year: Number(match[2]), month: Number(match[1]) }],
+        // "Q3/2025" and "W12/2025".
+        [number(match[1]!), number(match[2]!)],
+      ],
     };
   }
   match = SHORT_DATE.exec(rest);
   if (match) {
     const [text, a, separator, b] = match;
     const dotted = separator === '.' && CLOSING_DOT.test(rest.slice(text.length));
-    const readings: Meaning[][] = [[shortDate(a!, b!, order)]];
+    const date = shortDate(a!, b!, shortOrder) as Extract<Meaning, { type: 'date' }>;
+    const readings: Meaning[][] = [[separator === '.' && !dotted ? { ...date, dotted: true } : date]];
     if (separator === '-') readings.push([number(a!), { type: 'sign', value: -1 }, number(b!)]);
     if (separator === '.' && !dotted) {
       if (b!.length === 2) readings.push([compactClock(a! + b)]);
@@ -165,7 +171,11 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
   match = DECIMAL.exec(rest);
   if (match) {
     const value = Number(`${match[1]}.${match[2]}`);
-    return { length: match[0].length, readings: [[{ type: 'number', value, digits: '' }]] };
+    return {
+      length: match[0].length,
+      // The comma in "dec 25,5pm" only separates.
+      readings: [[{ type: 'number', value, digits: '' }], [number(match[1]!), number(match[2]!)]],
+    };
   }
 
   const digits = /^\d+/.exec(rest)![0];
@@ -201,6 +211,8 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
   const { vocabulary } = options;
   const { text, map } = foldWithMap(input);
   const lexemes: Lexeme[] = [];
+  /** Dashes with no space around them, which may only hold a date together: "17-May-2024". */
+  const hyphens: number[] = [];
   let position = 0;
   let spaced = false;
 
@@ -253,7 +265,11 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     } else if (char === '+') {
       push(1, [[{ type: 'sign', value: 1 }]]);
     } else if (char === '-') {
+      const isGlued = !spaced && lexemes.length > 0 && text[position + 1] !== ' ';
       push(1, [[{ type: 'sign', value: -1 }]]);
+      if (isGlued) hyphens.push(lexemes.length - 1);
+    } else if (SHORT_YEAR.test(rest)) {
+      push(3, [[{ type: 'shortYear', year: Number(rest.slice(1, 3)) }]]);
     } else if (SEPARATOR.test(rest)) {
       push(/^\.*/.exec(rest)![0].length || 1, [[{ type: 'to' }]], true);
     } else if (SNAP.test(rest)) {
@@ -272,6 +288,9 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
         end - start,
       );
     }
+  }
+  for (const i of hyphens) {
+    if (joins(lexemes[i - 1], lexemes[i + 1])) lexemes[i]!.readings.push([{ type: 'filler' }]);
   }
   return lexemes;
 
@@ -293,6 +312,21 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     position += length;
     spaced = false;
   }
+}
+
+/** True for the hyphens in "17-May-2024", "2024-Q3" and "W12-2024", but not for the one in "Mon-Fri". */
+function joins(before: Lexeme | undefined, after: Lexeme | undefined): boolean {
+  const is = (lexeme: Lexeme | undefined, test: (meaning: Meaning) => boolean) =>
+    lexeme?.readings.some(([first]) => test(first!)) ?? false;
+  const isNumber = (meaning: Meaning) => meaning.type === 'number' || meaning.type === 'ordinal';
+  const isYear = (meaning: Meaning) => meaning.type === 'number' && meaning.digits.length === 4;
+  const isMonth = (meaning: Meaning) => meaning.type === 'month';
+  const isMark = (meaning: Meaning) =>
+    meaning.type === 'quarterMark' || (meaning.type === 'unit' && (meaning.unit === 'week' || meaning.unit === 'quarter'));
+  return (
+    (is(before, isNumber) && is(after, isMonth)) || (is(before, isMonth) && is(after, isNumber)) ||
+    (is(before, isYear) && is(after, isMark)) || (is(before, isNumber) && is(after, isYear))
+  );
 }
 
 /** Upper bound for the readings that are tried, so ambiguous words cannot make parsing slow. */

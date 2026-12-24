@@ -59,6 +59,9 @@ export class EvaluationError extends Error {
 
 const MAX_WORKDAYS = 20_000;
 const MAX_AMOUNT = 10_000_000;
+const DAY_SECONDS = 86_400;
+/** How far away the day in "Fri 17" may be if the 17 can be an hour as well. */
+export const NEAR_DAYS = 35;
 
 interface Base {
   day: EpochDay;
@@ -77,15 +80,20 @@ const SIGNATURE: readonly [keyof Expression, string][] = [
 
 /** Returns null when the fields do not add up to a date, so the next reading gets its chance. */
 export function evaluate(e: Expression, context: Context): Evaluation | null {
-  const { today, anchor } = context;
+  const { today } = context;
   // Numbered weeks are ISO weeks, which start on Monday everywhere.
   if (e.week !== undefined) context = { ...context, weekStart: 1 };
   const signature = SIGNATURE.filter(([key]) => e[key] !== undefined).map(([, letter]) => letter).join('');
 
-  if (e.period?.bare && e.day === undefined && !e.operations.some(refersToPeriod)) return null;
+  // "month" alone says nothing, but "15th of the month" and "first of the year" do.
+  if (e.period?.bare && (e.day === undefined || e.month !== undefined) && !e.operations.some(refersToPeriod)) return null;
 
   if (e.instant !== undefined) return evaluateInstant(e, context);
 
+  // "June 1 - +2w" counts from June 1, but "June 1 - 2 days ago" from today.
+  const isFromToday =
+    e.isFromToday || [...e.operations, ...e.deferred].some((operation) => operation.type === 'shift' && operation.amount < 0);
+  const anchor = signature === '' && isFromToday ? undefined : context.anchor;
   const base = signature === '' ? { day: anchor?.day ?? today, unit: null } : resolveBase(e, signature, context);
   if (!base) return null;
   if (e.count === (base.unit === null ? 'required' : 'forbidden')) return null;
@@ -98,7 +106,7 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
     return { start, end: pointAt(base.exact.end, context), precision: 'minute', isSpan: true };
   }
 
-  const explicitTime = timeOf(e, context);
+  let explicitTime = timeOf(e, context);
   if (e.now && explicitTime !== null) return null;
   const operations = [...e.operations, ...e.deferred];
   if (operations.length === 0 && explicitTime === null && base.unit === null && base.end !== undefined) {
@@ -126,6 +134,11 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
     }
     if (operation.type === 'snap') snapped = true;
     unit = null;
+  }
+  if (explicitTime === DAY_SECONDS) {
+    // "24:00" is the end of the day, which is the start of the next one.
+    checkRange(++day);
+    explicitTime = 0;
   }
 
   if (elapsed !== 0) {
@@ -185,7 +198,8 @@ export function pointOn(day: EpochDay, seconds: number | null, context: Context)
 function timeOf(e: Expression, context: Context): number | null {
   if (e.endOfDay) return context.endOfDay;
   if (!e.time) return null;
-  const { hour, minute, second } = e.time;
+  const { hour, minute, second, bare } = e.time;
+  if (hour === 24 && minute === 0 && second === 0 && !bare) return DAY_SECONDS;
   if (!(hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59)) {
     throw new EvaluationError('invalid_time', 'This time does not exist.');
   }
@@ -216,9 +230,12 @@ function operate(
     case 'edge': {
       const period = operation.unit ?? unit;
       if (period === null) return null;
-      return operation.edge === 'start'
-        ? startOf(period, day, weekStart, calendar.weekend)
-        : endOf(period, day, weekStart, calendar.weekend);
+      const first = startOf(period, day, weekStart, calendar.weekend);
+      if (operation.edge === 'start') return first;
+      const last = endOf(period, day, weekStart, calendar.weekend);
+      if (operation.edge === 'end') return last;
+      // The middle of a month is the 15th, however long it is.
+      return period === 'month' ? first + 14 : Math.floor((first + last) / 2);
     }
     case 'nth':
       return nth(operation.n, operation.of, day, unit ?? 'month', context);
@@ -249,7 +266,9 @@ function shift(
       // Half a year is six months, but a third of one is nothing to count with.
       return Number.isInteger(amount * 12) ? addMonths(day, amount * 12) : null;
   }
-  if (!Number.isInteger(amount)) return null;
+  if (!Number.isInteger(amount)) {
+    throw new EvaluationError('invalid_date', 'Only years, hours and minutes can have a fraction.');
+  }
   if (unit === 'day') return day + amount;
   if (unit === 'workday') {
     if (Math.abs(amount) > MAX_WORKDAYS) throw outOfRange();
@@ -286,6 +305,28 @@ function pick(candidates: readonly EpochDay[], reference: EpochDay, prefer: Pref
   return best;
 }
 
+/** The same date in the years around another one, except where it does not exist. */
+function aroundYear(day: EpochDay, month: number, dayOfMonth = 1, reach = 1): EpochDay[] {
+  const { year } = fromEpochDay(day);
+  return Array.from({ length: 2 * reach + 1 }, (_, i) => year - reach + i)
+    .filter((candidate) => isValidDate(candidate, month, dayOfMonth))
+    .map((candidate) => toEpochDay(candidate, month, dayOfMonth));
+}
+
+/** Picks one of several years: "last March", "this Q3", or whatever is preferred. */
+function pickYearly(
+  candidates: readonly EpochDay[],
+  current: EpochDay,
+  yearly: Expression['yearly'],
+  prefer: Prefer,
+  yearOf = (day: EpochDay) => fromEpochDay(day).year,
+): EpochDay | undefined {
+  if (yearly === 1) return candidates.find((day) => day > current);
+  if (yearly === -1) return candidates.filter((day) => day < current).at(-1);
+  if (yearly === 0 || prefer === 'current') return candidates.find((day) => yearOf(day) === yearOf(current));
+  return pick(candidates, current, prefer);
+}
+
 /** Two-digit years are the closest ones: 50 years back to 49 ahead, or never ahead if the past is preferred. */
 function expandYear(year: number, context: Context): number {
   const first = fromEpochDay(context.today).year - (context.prefer === 'past' ? 99 : 50);
@@ -305,6 +346,21 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
   const reference = anchor?.day ?? today;
   const { prefer } = context;
   const { weekend } = calendar;
+
+  if ((e.day !== undefined || e.month !== undefined) && (e.relativeDay !== undefined || e.weekdayRelative !== undefined)) {
+    // "tomorrow, May 16" and "next Friday, May 24" say the same thing twice, which has to match.
+    const isRelative = e.relativeDay !== undefined;
+    if (e.day === undefined || (isRelative && e.weekday !== undefined)) return null;
+    const { day } = resolveBase({ ...e, day: undefined, month: undefined }, isRelative ? 'o' : 'w', context)!;
+    const date = fromEpochDay(day);
+    const matches =
+      date.day === e.day && (e.month ?? date.month) === date.month &&
+      (e.year === undefined || (e.twoDigitYear ? expandYear(e.year, context) : e.year) === date.year);
+    if (!matches || e.period || e.yearly !== undefined) {
+      throw new EvaluationError('weekday_mismatch', `This is another date than ${isoDate(day)}.`);
+    }
+    return { day, unit: null };
+  }
   const thisYear = fromEpochDay(today).year;
   const ofYear = e.period?.unit === 'year' ? thisYear + e.period.offset : undefined;
   const year = e.year === undefined ? ofYear : e.twoDigitYear ? expandYear(e.year, context) : e.year;
@@ -318,6 +374,7 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
     case 'w': {
       const weekday = e.weekday!;
       const relative = e.weekdayRelative;
+      if (relative === 'coming') return { day: today + 1 + mod(weekday - weekdayOf(today + 1), 7), unit: null };
       if (relative === -1) return { day: today - 1 - mod(weekdayOf(today - 1) - weekday, 7), unit: null };
       if (relative !== undefined || prefer === 'current') {
         const start = startOf('week', relative === undefined ? reference : today, weekStart, weekend);
@@ -339,11 +396,14 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
     case 'wky':
     case 'wkp': {
       if (e.period && ofYear === undefined) return null;
-      const inYear = year ?? isoWeekYear(reference);
-      if (e.week! < 1 || e.week! > isoWeeksInYear(inYear)) {
-        throw new EvaluationError('invalid_date', `${inYear} has no week ${e.week}.`);
-      }
-      const monday = isoWeekStart(inYear, e.week!);
+      const from = year ?? isoWeekYear(e.yearly === undefined ? reference : today);
+      const years = year === undefined ? [from - 1, from, from + 1] : [from];
+      const mondays = years.filter((y) => e.week! >= 1 && e.week! <= isoWeeksInYear(y)).map((y) => isoWeekStart(y, e.week!));
+      if (mondays.length === 0) throw new EvaluationError('invalid_date', `${from} has no week ${e.week}.`);
+      const monday = year === undefined
+        ? pickYearly(mondays, startOf('week', e.yearly === undefined ? reference : today, 1, weekend), e.yearly, prefer, isoWeekYear)
+        : mondays[0]!;
+      if (monday === undefined) return null;
       return e.weekday === undefined
         ? { day: monday, unit: 'week' }
         : { day: monday + mod(e.weekday - 1, 7), unit: null };
@@ -356,7 +416,10 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
       if (e.quarter! < 1 || e.quarter! > 4) {
         throw new EvaluationError('invalid_date', `There is no quarter ${e.quarter}.`);
       }
-      return { day: toEpochDay(year ?? fromEpochDay(reference).year, e.quarter! * 3 - 2, 1), unit: 'quarter' };
+      const month = e.quarter! * 3 - 2;
+      if (year !== undefined) return { day: toEpochDay(year, month, 1), unit: 'quarter' };
+      const current = startOf('quarter', e.yearly === undefined ? reference : today, weekStart, weekend);
+      return { day: pickYearly(aroundYear(current, month), current, e.yearly, prefer)!, unit: 'quarter' };
     }
 
     case 'y':
@@ -369,13 +432,8 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
       const month = e.month!;
       if (year !== undefined) return { day: existing(year, month, 1), unit: 'month' };
       existing(2000, month, 1);
-      const thisMonth = startOf('month', e.monthRelative === undefined ? reference : today, weekStart, weekend);
-      const inYear = fromEpochDay(thisMonth).year;
-      const candidates = [-1, 0, 1].map((offset) => toEpochDay(inYear + offset, month, 1));
-      if (e.monthRelative === 0) return { day: candidates[1]!, unit: 'month' };
-      if (e.monthRelative === 1) return { day: candidates.find((day) => day > thisMonth)!, unit: 'month' };
-      if (e.monthRelative === -1) return { day: candidates.filter((day) => day < thisMonth).at(-1)!, unit: 'month' };
-      return { day: prefer === 'current' ? candidates[1]! : pick(candidates, thisMonth, prefer)!, unit: 'month' };
+      const current = startOf('month', e.yearly === undefined ? reference : today, weekStart, weekend);
+      return { day: pickYearly(aroundYear(current, month), current, e.yearly, prefer)!, unit: 'month' };
     }
 
     case 'd':
@@ -386,6 +444,8 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
       const dayOfMonth = e.day!;
       if (dayOfMonth < 1 || dayOfMonth > 31) throw new EvaluationError('invalid_date', 'This date does not exist.');
       if (e.period) {
+        // "first of the year".
+        if (e.period.unit === 'year' && dayOfMonth === 1) return { day: toEpochDay(ofYear!, 1, 1), unit: null };
         if (e.period.unit !== 'month') return null;
         const first = addMonths(toEpochDay(refYear, refMonth, 1), e.period.offset);
         const month = fromEpochDay(first);
@@ -409,7 +469,8 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
         if (e.weekday === undefined || weekdayOf(day) === e.weekday) candidates.push(day);
       }
       const day = pick(candidates, reference, prefer);
-      return day === undefined ? null : { day, unit: null };
+      if (day === undefined || (e.isNear && Math.abs(day - reference) > NEAR_DAYS)) return null;
+      return { day, unit: null };
     }
 
     case 'dm':
@@ -421,6 +482,13 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
       if (e.period && ofYear === undefined) return null;
       const { day: dayOfMonth, month, weekday } = e as Required<Expression>;
       const refYear = fromEpochDay(reference).year;
+      if (e.yearly !== undefined) {
+        if (weekday !== undefined) return null;
+        const days = aroundYear(today, month, dayOfMonth, 8);
+        existing(2000, month, dayOfMonth);
+        if (e.yearly === 0) return { day: existing(thisYear, month, dayOfMonth), unit: null };
+        return { day: pickYearly(days, today, e.yearly, prefer)!, unit: null };
+      }
       if (year !== undefined || (prefer === 'current' && weekday === undefined)) {
         const day = existing(year ?? refYear, month, dayOfMonth);
         if (weekday !== undefined && weekdayOf(day) !== weekday) {
@@ -429,15 +497,15 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
         return { day, unit: null };
       }
       existing(2000, month, dayOfMonth);
-      const candidates: EpochDay[] = [];
-      // February 29 can be eight years away. A weekday picks the year, but only one close by: further away, it
-      // is more likely to be a mistake.
-      const reach = weekday === undefined ? 8 : 1;
-      for (let y = refYear - reach; y <= refYear + reach; y++) {
-        if (!isValidDate(y, month, dayOfMonth)) continue;
-        const day = toEpochDay(y, month, dayOfMonth);
-        if (weekday === undefined || weekdayOf(day) === weekday) candidates.push(day);
-      }
+      // February 29 can be eight years away. A weekday picks the year, but only one close by and on the preferred
+      // side: further away, it is more likely to be a mistake.
+      const candidates = aroundYear(reference, month, dayOfMonth, weekday === undefined ? 8 : 1).filter(
+        (day) =>
+          weekday === undefined ||
+          (weekdayOf(day) === weekday &&
+            !(prefer === 'future' && fromEpochDay(day).year < refYear) &&
+            !(prefer === 'past' && fromEpochDay(day).year > refYear)),
+      );
       const day = pick(candidates, reference, weekday === undefined ? prefer : 'nearest');
       if (day === undefined) throw new EvaluationError('weekday_mismatch', 'This date falls on another day of the week.');
       return { day, unit: null };

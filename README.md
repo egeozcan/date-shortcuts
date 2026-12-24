@@ -59,6 +59,7 @@ The examples assume that today is Wednesday, May 15, 2024, 10:00, and use the de
 | `+1y -2m`, `+1y - 2 months` | 2025-03-15 |
 | `a week from friday` | 2024-05-24 |
 | `3 days before end of month` | 2024-05-28 |
+| `day after friday` | 2024-05-18 |
 | `+2h`, `in 2 hours` | 2024-05-15T12:00 |
 
 A sign counts until the next one, so `-1y 2m` goes back a year and two months. After hours, `m` means minutes: `+1h30m`. Amounts are applied from left to right.
@@ -78,6 +79,8 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `next fri` | 2024-05-24 |
 | `last fri` | 2024-05-10 |
 | `fri 13` | 2024-09-13 |
+| `next friday, may 24` | 2024-05-24 |
+| `last march 15` | 2024-03-15 |
 | `next week`, `next week sunday` | 2024-05-19 |
 | `march` | 2025-03-01 |
 | `next month`, `start of next month` | 2024-06-01 |
@@ -85,7 +88,9 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `15th of next month` | 2024-06-15 |
 | `first monday of june` | 2024-06-03 |
 | `last friday of the month` | 2024-05-31 |
-| `q3` | 2024-07-01 |
+| `mid june` | 2024-06-15 |
+| `q3`, `2024 q3` | 2024-07-01 |
+| `last q4` | 2023-10-01 |
 | `w30`, `2024-W30` | 2024-07-22 |
 
 `sow`, `som`, `soq` and `soy` are the start of the week, month, quarter and year, and `eow`, `eom`, `eoq`, `eoy` the end. They work in every language. Numbered weeks are ISO weeks.
@@ -107,13 +112,15 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | Input | Result |
 | :--- | :--- |
 | `5/17`, `5/17/2024`, `5/17/24` | 2024-05-17 |
-| `may 17`, `17 may 2024`, `17th of may` | 2024-05-17 |
+| `may 17`, `17 may 2024`, `17th of may`, `17-may-24` | 2024-05-17 |
 | `17` | 2024-05-17 |
 | `2024-05-17`, `20240517` | 2024-05-17 |
 | `5pm`, `17:00`, `1700`, `at 5` | 2024-05-15T17:00 |
 | `tomorrow 9:30am`, `9:30 tomorrow` | 2024-05-16T09:30 |
 | `fri noon` | 2024-05-17T12:00 |
 | `tonight` | 2024-05-15T20:00 |
+| `tonight at 9`, `9 in the evening` | 2024-05-15T21:00 |
+| `half past 5`, `5:30` | 2024-05-15T17:30 |
 | `eod` | 2024-05-15T23:59 |
 
 `3/5` is March 5 in the United States and May 3 in most other places. The region decides, and nothing is swapped behind your back: `17/5` is an error in the locale `en`.
@@ -130,11 +137,14 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `ytd` | 2024-01-01/2024-05-15 |
 | `since monday` | 2024-05-13/2024-05-15 |
 | `until eom` | 2024-05-15/2024-05-31 |
-| `may 13 - 17` | 2024-05-13/2024-05-17 |
+| `may 13 - 17`, `13-17 may` | 2024-05-13/2024-05-17 |
+| `30 days ago to 7 days ago` | 2024-04-15/2024-05-08 |
 | `12/28 - 1/3` | 2024-12-28/2025-01-03 |
 | `jun 1 .. +2w` | 2024-06-01/2024-06-15 |
 | `9am - 5pm`, `9 - 5pm` | 2024-05-15T09:00/2024-05-15T17:00 |
+| `tomorrow from 9 to 5`, `9 - 5pm tomorrow` | 2024-05-16T09:00/2024-05-16T17:00 |
 | `10pm - 2am` | 2024-05-15T22:00/2024-05-16T02:00 |
+| `5pm - tomorrow 9am` | 2024-05-15T17:00/2024-05-16T09:00 |
 
 `wtd`, `mtd`, `qtd` and `ytd` are the week, month, quarter and year to date. Single dates and periods are ranges too: `tomorrow` is one day long.
 
@@ -143,9 +153,11 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 Some phrases have no single right meaning. These are the choices made here:
 
 - **`next friday` is the Friday of next week**, not the one in two days. `friday` alone is the closest one ahead, `this friday` the one of this week, and `last friday` the latest one before today.
-- **Open dates are ahead.** `march`, `5/3` or `friday` mean the next one, today included. Use the option [`prefer`](#options) for forms that ask about the past, such as a date of birth. A range that has already begun but is not over counts as ahead.
+- **Open dates are ahead.** `march`, `5/3`, `q1` or `friday` mean the next one, today included. Use the option [`prefer`](#options) for forms that ask about the past, such as a date of birth. A range that has already begun but is not over counts as ahead.
 - **`last 7 days` includes today**, and so does `next 7 days`.
 - **Hours without am or pm** are in the afternoon from 1 to 6 where people use am and pm: `tomorrow at 5` is 17:00. `05:00` and `5am` are in the morning, and other locales always count to 24.
+- **A number after a weekday** is the day of the month if that weekday falls on it within five weeks: `fri 17`. If not, it is an hour where it can be one: `fri 5` is Friday at 17:00. `fri at 17` is always an hour.
+- **A number after a month and a day** is a year if it has two digits: `may 17 24`. `may 17 at 10` is an hour.
 - **Counting months stays within the month**: `1/31 +1m` is the last day of February.
 
 ## Completion
@@ -155,7 +167,7 @@ Some phrases have no single right meaning. These are the choices made here:
 | Property | |
 | :--- | :--- |
 | `text` | The completed input. |
-| `completion` | The part of `text` that is not typed yet, to show behind the cursor. Empty if `text` does not continue the input, as when a typing mistake was corrected. |
+| `completion` | The part of `text` that is not typed yet, to show behind the cursor. Empty if `text` does not continue the input, as when a typing mistake was corrected. Such a suggestion is a guess: offer it, but let people choose it themselves. |
 | `label` | The date, written out: `Fri, May 24, 2024`. |
 | `hint` | How far away it is, `in 9 days`, or how long a range is, `7 days`. |
 | `result` | What `parse(text)` or `parseRange(text)` returns. |
@@ -172,7 +184,7 @@ It takes about a millisecond on a desktop computer, so there is no need to delay
 | `value` | The initial value: an ISO date or any shortcut, such as `today`. |
 | `locale` | Default: the closest `lang` attribute, or English if that language is not available. |
 | `time-zone`, `prefer`, `min`, `max`, `default-time` | See [options](#options). |
-| `name`, `required`, `disabled`, `readonly`, `placeholder`, `aria-label` | As usual. |
+| `name`, `required`, `disabled`, `readonly`, `placeholder`, `aria-label`, `aria-labelledby` | As usual. |
 
 | Property | |
 | :--- | :--- |
@@ -192,7 +204,7 @@ It takes about a millisecond on a desktop computer, so there is no need to delay
 | Enter, Tab | Choose what is highlighted. Tab also moves on. |
 | Escape | Close the list, then go back to the last value. |
 
-Text that is not a date stays in the field when it loses the focus, with a message in the language of the locale.
+The field never takes a date that nobody asked for. While you type, a suggestion is only highlighted if it continues your text. A corrected typing mistake is offered in the list, but it has to be chosen: with a click, with the arrow keys, or with Enter twice. Clicking elsewhere takes the text exactly as it is. If that is not a date, or not an allowed one, it stays in the field, with a message in the language of the locale.
 
 Style it with the custom properties `--date-shortcut-accent`, `-accent-text`, `-background`, `-text`, `-muted`, `-border`, `-error` and `-radius`, and with `::part()`: `field`, `input`, `ghost`, `hint`, `list`, `option`, `option-text`, `option-typed`, `option-label`, `option-hint`, `message`. By default it follows the font and the color scheme of the page.
 
@@ -229,7 +241,7 @@ Mistakes in the options throw a `RangeError` or `TypeError` right away.
 | `parse(input)`, `parseRange(input)` | Return a [result](#results) or throw a [`DateShortcutError`](#errors). |
 | `safeParse(input)`, `safeParseRange(input)` | Return `{ ok: true, value }` or `{ ok: false, error }`. |
 | `suggest(input, { limit })`, `suggestRange(…)` | See [completion](#completion). |
-| `format(result, { style })` | Writes a result in the language of the locale, `short` or `long`, so that it can be read back. |
+| `format(result, { style })` | Writes a result in the language of the locale, `short` or `long`, so that it can be read back. Years before 1900 and after 2199 can be an exception: `Mar 7, 1000` is a time. |
 | `hint(result)` | `in 9 days`, `7 days`. |
 | `with(options)` | A copy with some options changed. |
 
@@ -239,7 +251,7 @@ A date is `{ kind: 'date', date, iso, year, month, day, time, precision, timeZon
 
 A range is `{ kind: 'range', start, end, until, iso, timeZone }`. `start` and `end` are dates, and `end` is the last day that belongs to the range. `until` is the moment at which it is over, which is what queries need: `start.date <= x && x < until`.
 
-The `iso` of every result is valid input for the same result, so it is the right thing to store.
+The `iso` of every result is valid input for the same moment, so it is the right thing to store. It does not keep the `precision`: `next week` becomes the first day of that week. When clocks are set back and an hour happens twice, the `iso` of the second one has an offset: `2024-11-03T01:30-05:00`.
 
 ### Errors
 
@@ -263,7 +275,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 28 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 21 kB for one:
+`createDateShortcuts` contains all languages, about 34 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 26 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';
@@ -289,7 +301,7 @@ const sv = defineLocale({
 createDateShortcuts({ locale: sv }).parse('om 3 dagar');
 ```
 
-There is no grammar to write: word order is left open. `phrases` is what completion offers, best first. The type `Locale` documents every field, and `src/locales` has complete examples. To add words to a built-in language, spread it: `{ ...en, words: { ...en.words, tomorrow: ['tomoz'] } }`.
+There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. `phrases` is what completion offers, best first. The type `Locale` documents every field, and `src/locales` has complete examples. To add words to a built-in language, spread it: `{ ...en, words: { ...en.words, tomorrow: ['tomoz'] } }`.
 
 ## Coming from version 1
 

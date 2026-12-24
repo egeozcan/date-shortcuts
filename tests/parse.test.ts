@@ -187,7 +187,7 @@ table('dates', {
   'thu, may 15': '2025-05-15',
   'fri 13': '2024-09-13',
   'fri 17': '2024-05-17',
-  'fri 5': '2024-07-05',
+  'fri 5': '2024-05-17T17:00',
   '17th of may': '2024-05-17',
   '17may': '2024-05-17',
   'may 14': '2025-05-14',
@@ -243,7 +243,8 @@ table('times where nobody writes am and pm', {
   'tomorrow at 5': '2024-05-16T05:00',
   'tomorrow 5:30': '2024-05-16T05:30',
   'tomorrow 17': '2024-05-16T17:00',
-  'fri 17': '2024-05-17T17:00',
+  'fri 17': '2024-05-17',
+  'fri 18': '2024-05-17T18:00',
 }, engine({ locale: 'en-GB' }));
 
 table('what is not a date', {

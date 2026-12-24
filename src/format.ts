@@ -4,20 +4,32 @@ import { fromEpochDay, isoDate, pad, toEpochDay, type EpochDay } from './calenda
 import type { Point, Precision } from './evaluate';
 import type { Locale } from './locale';
 import type { DateResult, FormatOptions, RangeResult } from './types';
-import { DAY_MS } from './zone';
+import { DAY_MS, toInstant } from './zone';
 
 export function isoTime(seconds: number): string {
   const time = `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}`;
   return seconds % 60 === 0 ? time : `${time}:${pad(seconds % 60)}`;
 }
 
+function toEpochMs({ day, seconds }: Point): number {
+  return day * DAY_MS + (seconds ?? 0) * 1000;
+}
+
+function isoOffset(ms: number): string {
+  const minutes = Math.round(Math.abs(ms) / 60_000);
+  return `${ms < 0 ? '-' : '+'}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
 export function toDateResult(point: Point, precision: Precision, timeZone: string): DateResult {
   const time = point.seconds === null ? null : isoTime(point.seconds);
   const date = isoDate(point.day);
+  // When clocks are set back, an hour happens twice. Only the offset can tell the second one from the first.
+  const isRepeated = point.seconds !== null && toInstant({ day: point.day, seconds: point.seconds }, timeZone) !== point.instant;
+  const offset = isRepeated ? isoOffset(toEpochMs(point) - point.instant) : '';
   return {
     kind: 'date',
     date: new Date(point.instant),
-    iso: time === null ? date : `${date}T${time}`,
+    iso: time === null ? date : `${date}T${time}${offset}`,
     ...fromEpochDay(point.day),
     time,
     precision,
@@ -40,7 +52,7 @@ export class Formatter {
     if (value.time !== null && value.time.length > 5 && !this.locale.hour12) {
       // Canadian French writes seconds as "17 h 30 min 05 s", which is hard to type and to read.
       if (parts === 'time') return value.time;
-      return `${this.write({ ...value, iso: value.iso.slice(0, 10), time: null }, style, parts)}, ${value.time}`;
+      return `${this.write({ ...value, time: null }, style, parts)}, ${value.time}`;
     }
     const key = `${style} ${parts} ${value.time?.length}`;
     let formatter = this.cache.get(key);
@@ -58,7 +70,7 @@ export class Formatter {
       this.cache.set(key, formatter);
     }
     // Appending "Z" formats the wall clock as if it were UTC, in the UTC formatter.
-    return formatter.format(new Date(`${value.iso}${value.time === null ? 'T00:00' : ''}Z`));
+    return formatter.format(new Date(`${value.iso.slice(0, 10)}T${value.time ?? '00:00'}Z`));
   }
 
   date(value: DateResult, { style = 'short' }: FormatOptions = {}): string {
@@ -79,7 +91,8 @@ export class Formatter {
   length({ start, end, until }: RangeResult): string {
     const isTimed = start.time !== null && end.time !== null;
     const minutes = (until.getTime() - start.date.getTime()) / 60_000;
-    if (isTimed && minutes < 1440) return minutes % 60 === 0 ? this.unit(minutes / 60, 'hour') : this.unit(minutes, 'minute');
+    // "32 hours" says more than "1 day".
+    if (isTimed && minutes < 2880 && minutes !== 1440) return minutes % 60 === 0 ? this.unit(minutes / 60, 'hour') : this.unit(minutes, 'minute');
     return this.unit(isTimed ? Math.round(minutes / 1440) : epochDayOf(end) - epochDayOf(start) + 1, 'day');
   }
 

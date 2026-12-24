@@ -7,7 +7,7 @@
  */
 
 import { createDateShortcuts } from './index';
-import { DateShortcutError } from './errors';
+import { DateShortcutError, type DateShortcutErrorCode } from './errors';
 import { styles } from './element-styles';
 import type { DateResult, DateShortcuts, DateShortcutsOptions, RangeResult, Suggestion } from './types';
 
@@ -16,6 +16,9 @@ export type DateShortcutInputMode = 'date' | 'datetime' | 'range';
 type Result = DateResult | RangeResult;
 
 const TAG_NAME = 'date-shortcut-input';
+
+/** Errors of a text that may only be a part of something. All others mean that it says something impossible. */
+const UNFINISHED: ReadonlySet<string> = new Set<DateShortcutErrorCode>(['syntax', 'unknown_word']);
 
 // Lets the module load where there is no DOM, as in server-side rendering.
 const BaseElement = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
@@ -39,7 +42,7 @@ export class DateShortcutInputElement extends BaseElement {
   static get observedAttributes(): string[] {
     return [
       'locale', 'mode', 'time-zone', 'prefer', 'default-time', 'min', 'max', 'value', 'placeholder', 'required',
-      'readonly', 'aria-label',
+      'readonly', 'aria-label', 'aria-labelledby',
     ];
   }
 
@@ -61,12 +64,21 @@ export class DateShortcutInputElement extends BaseElement {
   #rejected: DateShortcutError | null = null;
   #suggestions: Suggestion[] = [];
   #active = -1;
+  /** True if the highlighted suggestion was picked with the arrow keys. */
+  #isChosen = false;
   #preview: Suggestion | null = null;
   #isOpen = false;
   /** True while the text differs from the last committed value. */
   #isEditing = false;
   /** True once the value was set by the user or a script, after which the attribute no longer matters. */
   #isDirty = false;
+  /** What the value was read from. It is read again when the options change. */
+  #source = '';
+  /** The message of `setCustomValidity`. */
+  #customError = '';
+  /** True once the field was left, after which mistakes in it may be pointed out. */
+  #isTouched = false;
+  #isPointerDown = false;
   #isDisabled = false;
 
   constructor() {
@@ -119,13 +131,21 @@ export class DateShortcutInputElement extends BaseElement {
       this.#open();
     });
     this.#input.addEventListener('focus', () => {
+      window.addEventListener('pointerdown', this.#onPointer, true);
+      window.addEventListener('pointerup', this.#onPointer, true);
+      window.addEventListener('pointercancel', this.#onPointer, true);
       this.#updateLabel();
       // A committed date is replaced as a whole, not edited letter by letter.
       if (!this.#isEditing) this.#input.select();
     });
     this.#input.addEventListener('blur', () => {
+      // Switching to another window is no reason to finish.
+      if (root.activeElement === this.#input) return;
+      window.removeEventListener('pointerdown', this.#onPointer, true);
+      this.#isTouched = true;
       this.#commitText();
       this.#close();
+      if (!this.#isPointerDown) this.#stopWatching();
     });
     // Keeps the focus in the field when the list is used with a pointer.
     this.#list.addEventListener('pointerdown', (event) => event.preventDefault());
@@ -134,12 +154,15 @@ export class DateShortcutInputElement extends BaseElement {
       const suggestion = this.#suggestions[this.#optionAt(event)];
       if (suggestion) this.#commit(suggestion.result);
     });
-    this.addEventListener('invalid', () => this.#showError());
+    this.addEventListener('invalid', () => {
+      // Checking a new form should not cover it with messages. The browser shows its own when a form is sent.
+      if (this.#isTouched) this.#showError();
+    });
   }
 
   connectedCallback(): void {
     // Properties may have been set before the element was defined; run them through the setters.
-    for (const name of ['options', 'value'] as const) {
+    for (const name of ['options', 'mode', 'name', 'disabled', 'required', 'readOnly', 'value'] as const) {
       if (Object.prototype.hasOwnProperty.call(this, name)) {
         const value = (this as Record<string, unknown>)[name];
         delete (this as Record<string, unknown>)[name];
@@ -153,28 +176,53 @@ export class DateShortcutInputElement extends BaseElement {
 
   disconnectedCallback(): void {
     this.#close();
+    this.#stopWatching();
   }
 
   /** Reads the value again after the options changed. */
   #reload(): void {
-    // The same moment can be another day in another time zone, so go through the ISO text.
-    this.#setFrom(this.#isDirty ? this.value : (this.getAttribute('value') ?? ''));
+    if (this.#rejected) {
+      // What was a mistake may be fine now, and the other way around.
+      const result = this.#read(this.#input.value);
+      if (result instanceof DateShortcutError) {
+        this.#rejected = result;
+        this.#validate();
+        if (!this.#message.hidden) this.#showError();
+      } else {
+        this.#setFrom(result.iso);
+      }
+      return;
+    }
+    // The same moment can be another day in another time zone, so go through the text.
+    this.#setFrom(this.#isDirty ? this.#source : (this.getAttribute('value') ?? ''));
   }
 
   attributeChangedCallback(name: string, previous: string | null, value: string | null): void {
     if (previous === value) return;
     if (name === 'placeholder') this.#input.placeholder = value ?? '';
-    else if (name === 'readonly') this.#input.readOnly = value !== null;
-    else if (name === 'aria-label') this.#updateLabel();
+    else if (name === 'readonly') {
+      this.#input.readOnly = value !== null;
+      if (value !== null) this.#close();
+    } else if (name === 'aria-label' || name === 'aria-labelledby') this.#updateLabel();
     else if (name === 'value') {
       if (!this.#isDirty && this.isConnected) this.#setFrom(value ?? '');
     } else if (name === 'required') {
+      if (value === null) this.#input.removeAttribute('aria-required');
+      else this.#input.setAttribute('aria-required', 'true');
       if (this.isConnected) this.#validate();
     } else {
-      this.#dates = undefined;
-      if (!this.isConnected) return;
-      if (this.#isEditing) this.#update();
-      else this.#reload();
+      this.#optionsChanged();
+    }
+  }
+
+  #optionsChanged(): void {
+    this.#dates = undefined;
+    if (!this.isConnected) return;
+    if (!this.#isEditing) {
+      this.#reload();
+    } else if (this.#isOpen) {
+      this.#update();
+      this.#open();
     }
   }
 
@@ -186,6 +234,7 @@ export class DateShortcutInputElement extends BaseElement {
 
   formResetCallback(): void {
     this.#isDirty = false;
+    this.#isTouched = false;
     this.#setFrom(this.getAttribute('value') ?? '');
   }
 
@@ -227,8 +276,7 @@ export class DateShortcutInputElement extends BaseElement {
 
   set options(options: DateShortcutsOptions) {
     this.#options = options ?? {};
-    this.#dates = undefined;
-    if (this.isConnected && !this.#isEditing) this.#reload();
+    this.#optionsChanged();
   }
 
   /** The engine behind the field. */
@@ -305,6 +353,12 @@ export class DateShortcutInputElement extends BaseElement {
     return this.#internals.reportValidity();
   }
 
+  /** Marks the field as invalid for a reason of your own, until it is called again with an empty text. */
+  setCustomValidity(message: string): void {
+    this.#customError = String(message);
+    this.#validate();
+  }
+
   get #isEditable(): boolean {
     return !this.#isDisabled && !this.readOnly;
   }
@@ -322,28 +376,33 @@ export class DateShortcutInputElement extends BaseElement {
       // A date and time field always has a time, so that its value always has the same form.
       defaultTime: mode === 'datetime' ? (attribute('default-time') ?? options.defaultTime ?? '00:00') : undefined,
     };
+    // Follow the language of the page as far as there is a vocabulary for it.
+    const isPageLocale = given.locale === undefined;
+    if (isPageLocale) given.locale = this.#pageLanguage();
     const merged = { ...options, ...given };
-    if (merged.locale === undefined) {
-      // Follow the language of the page as far as there is a vocabulary for it.
-      const lang = this.closest('[lang]')?.getAttribute('lang') || 'en';
+    for (;;) {
       try {
-        return createDateShortcuts({ ...merged, locale: lang });
+        return createDateShortcuts(merged);
       } catch (error) {
-        if (!(error instanceof RangeError) || !error.message.startsWith('locale:')) return this.#fallBack(error);
+        // A mistake in one option should be loud for the developer, but not leave users with a dead field.
+        const name = (/^(\w+):/.exec((error as Error).message)?.[1] ?? '') as keyof DateShortcutsOptions;
+        if (!(isPageLocale && name === 'locale')) console.error(`<${this.localName}>`, error);
+        if (merged[name] === undefined || (name === 'defaultTime' && merged[name] === '00:00')) throw error;
+        delete merged[name];
+        if (name === 'defaultTime' && mode === 'datetime') merged[name] = '00:00';
       }
-    }
-    try {
-      return createDateShortcuts(merged);
-    } catch (error) {
-      return this.#fallBack(error);
     }
   }
 
-  /** A mistake in one attribute should be loud for the developer, but not leave users with a dead field. */
-  #fallBack(error: unknown): DateShortcuts {
-    console.error(`<${this.localName}>`, error);
-    const { mode } = this;
-    return createDateShortcuts(mode === 'datetime' ? { defaultTime: '00:00' } : { allowTime: false });
+  /** The closest `lang` attribute, also outside of the shadow tree that the element is in. */
+  #pageLanguage(): string {
+    for (let element: Element | null = this; element; ) {
+      const lang = element.closest('[lang]')?.getAttribute('lang');
+      if (lang) return lang;
+      const root = element.getRootNode();
+      element = root instanceof ShadowRoot ? root.host : null;
+    }
+    return 'en';
   }
 
   #read(text: string, dates = this.dates): Result | DateShortcutError {
@@ -358,6 +417,7 @@ export class DateShortcutInputElement extends BaseElement {
   /** Sets the value from a script, without events. */
   #setFrom(text: string): void {
     this.#rejected = null;
+    this.#source = text;
     // Like the built-in fields, accept a value outside of the limits and call it invalid.
     const result = text.trim() ? this.#read(text, this.dates.with({ min: undefined, max: undefined })) : null;
     this.#result = result instanceof DateShortcutError ? null : result;
@@ -372,6 +432,7 @@ export class DateShortcutInputElement extends BaseElement {
     const previous = this.value;
     this.#rejected = null;
     this.#result = result;
+    this.#source = result?.iso ?? '';
     this.#isDirty = true;
     this.#isEditing = false;
     this.#input.value = result ? this.dates.format(result) : '';
@@ -382,7 +443,7 @@ export class DateShortcutInputElement extends BaseElement {
     this.#notify(previous);
   }
 
-  /** Takes over what was typed: the highlighted suggestion, or without a list the text itself. */
+  /** Takes over what was typed, or the suggestion that was picked with the arrow keys. */
   #commitText(): void {
     if (!this.#isEditing) return;
     const text = this.#input.value.trim();
@@ -390,8 +451,8 @@ export class DateShortcutInputElement extends BaseElement {
       this.#commit(null);
       return;
     }
-    const highlighted = this.#isOpen ? this.#suggestions[this.#active] : undefined;
-    const result = highlighted?.result ?? this.#read(text);
+    const chosen = this.#isOpen && this.#isChosen ? this.#suggestions[this.#active] : undefined;
+    const result = chosen?.result ?? this.#read(text);
     if (!(result instanceof DateShortcutError)) {
       this.#commit(result);
       return;
@@ -400,11 +461,13 @@ export class DateShortcutInputElement extends BaseElement {
     // Keep the text, so that a mistake can be corrected instead of typed again.
     this.#rejected = result;
     this.#result = null;
+    this.#source = '';
     this.#isDirty = true;
     this.#isEditing = false;
     this.#afterChange();
-    this.#showError();
     this.#close();
+    // The message moves what is below it. Something that is being clicked has to stay in its place.
+    if (!this.#isPointerDown) this.#showError();
     this.#notify(previous);
   }
 
@@ -417,7 +480,8 @@ export class DateShortcutInputElement extends BaseElement {
   #afterChange(): void {
     this.#suggestions = [];
     this.#active = -1;
-    this.#internals.setFormValue(this.value || null);
+    this.#isChosen = false;
+    this.#internals.setFormValue(this.value || null, this.value);
     this.#validate();
     this.#render();
   }
@@ -434,6 +498,8 @@ export class DateShortcutInputElement extends BaseElement {
       else fail({ badInput: true }, messages.invalid);
     } else if (this.required && !this.#result) {
       fail({ valueMissing: true }, messages.required);
+    } else if (this.#customError) {
+      fail({ customError: true }, this.#customError);
     } else {
       this.#internals.setValidity({});
       this.#clearError();
@@ -455,22 +521,44 @@ export class DateShortcutInputElement extends BaseElement {
     this.#message.textContent = '';
   }
 
+  /** Follows the pointer while the field has the focus, and until it is released after that. */
+  readonly #onPointer = (event: Event): void => {
+    this.#isPointerDown = event.type === 'pointerdown';
+    if (this.#isPointerDown || this.shadowRoot!.activeElement === this.#input) return;
+    this.#stopWatching();
+    // The click comes after the release.
+    setTimeout(() => {
+      if (this.#rejected && !this.#isEditing) this.#showError();
+    });
+  };
+
+  #stopWatching(): void {
+    this.#isPointerDown = false;
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel']) window.removeEventListener(type, this.#onPointer, true);
+  }
+
   #updateLabel(): void {
-    const own = this.getAttribute('aria-label');
+    const root = this.getRootNode() as Document | ShadowRoot;
+    const ids = this.getAttribute('aria-labelledby')?.split(/\s+/) ?? [];
+    const referenced = ids.map((id) => (id && root.getElementById?.(id)?.textContent?.trim()) || '').filter(Boolean);
+    const own = referenced.join(' ') || this.getAttribute('aria-label');
     const labels = [...(this.#internals.labels ?? [])].map((label) => {
       // A label that wraps the field contains nothing of its text, which lives in the shadow tree.
       return (label.textContent ?? '').trim();
     });
     const name = own ?? labels.filter(Boolean).join(' ');
-    if (name) this.#input.setAttribute('aria-label', name);
-    else this.#input.removeAttribute('aria-label');
+    for (const element of [this.#input, this.#list]) {
+      if (name) element.setAttribute('aria-label', name);
+      else element.removeAttribute('aria-label');
+    }
   }
 
   /** Reads the current text and offers completions for it. */
   #update(): void {
     const text = this.#input.value;
     this.#suggestions = this.#suggest(this.#isEditing ? text : '');
-    this.#active = this.#isEditing && text.trim() && this.#suggestions.length > 0 ? 0 : -1;
+    this.#isChosen = false;
+    this.#active = this.#isEditing && this.#isMeant(text) ? 0 : -1;
     this.#list.replaceChildren(
       ...this.#suggestions.map((suggestion, i) => {
         const option = part('div', 'option', { role: 'option', id: `option-${i}`, 'aria-selected': 'false' });
@@ -491,6 +579,24 @@ export class DateShortcutInputElement extends BaseElement {
     this.#activate(this.#active);
   }
 
+  /**
+   * Whether the first suggestion can be highlighted right away: it has to be what was typed, or continue it. Anything
+   * else is a guess, and so is every suggestion next to a date that is complete but wrong.
+   */
+  #isMeant(text: string): boolean {
+    const [first] = this.#suggestions;
+    if (!first || !text.trim()) return false;
+    const literal = this.#read(text);
+    if (!(literal instanceof DateShortcutError)) return first.result.iso === literal.iso || first.completion !== '';
+    return first.completion !== '' && UNFINISHED.has(literal.code);
+  }
+
+  /** Highlights a suggestion because the user moved there. */
+  #choose(index: number): void {
+    this.#isChosen = true;
+    this.#activate(index);
+  }
+
   #activate(index: number): void {
     this.#active = index;
     [...this.#list.children].forEach((option, i) => option.setAttribute('aria-selected', String(i === index)));
@@ -505,7 +611,8 @@ export class DateShortcutInputElement extends BaseElement {
 
   #render(): void {
     const active = this.#isEditing && this.#isOpen ? this.#suggestions[this.#active] : undefined;
-    const fits = this.#input.scrollWidth <= this.#input.clientWidth;
+    const fits =
+      this.#input.scrollWidth <= this.#input.clientWidth && getComputedStyle(this.#input).direction !== 'rtl';
     this.#ghostTyped.textContent = this.#input.value;
     this.#ghostRest.textContent = active && fits && this.#continues(active) ? active.completion : '';
     const result = active?.result ?? (this.#isEditing ? null : this.#result);
@@ -587,7 +694,11 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   #onKeyDown(event: KeyboardEvent): void {
-    if (event.isComposing || !this.#isEditable) return;
+    if (event.isComposing) return;
+    if (!this.#isEditable) {
+      if (event.key === 'Enter') this.#submit();
+      return;
+    }
     switch (event.key) {
       case 'ArrowDown':
       case 'ArrowUp': {
@@ -595,19 +706,20 @@ export class DateShortcutInputElement extends BaseElement {
         if (!this.#isOpen) {
           this.#update();
           this.#open();
-          if (this.#active < 0 && this.#isOpen) this.#activate(event.key === 'ArrowDown' ? 0 : this.#suggestions.length - 1);
+          if (this.#active < 0 && this.#isOpen) this.#choose(event.key === 'ArrowDown' ? 0 : this.#suggestions.length - 1);
           return;
         }
         const count = this.#suggestions.length;
         const step = event.key === 'ArrowDown' ? 1 : -1;
-        this.#activate(this.#active < 0 ? (step > 0 ? 0 : count - 1) : (this.#active + step + count) % count);
+        this.#choose(this.#active < 0 ? (step > 0 ? 0 : count - 1) : (this.#active + step + count) % count);
         return;
       }
       case 'ArrowRight':
       case 'End': {
         const ghost = this.#ghostRest.textContent;
         const { selectionStart, selectionEnd, value } = this.#input;
-        if (!ghost || event.shiftKey || selectionStart !== value.length || selectionEnd !== value.length) return;
+        if (!ghost || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (selectionStart !== value.length || selectionEnd !== value.length) return;
         event.preventDefault();
         this.#input.value = value + ghost;
         this.#update();
@@ -621,7 +733,10 @@ export class DateShortcutInputElement extends BaseElement {
           this.#input.select();
         } else if (this.#isEditing) {
           event.preventDefault();
-          this.#commitText();
+          // Nothing was understood, but something similar was found. A second Enter takes it.
+          const text = this.#input.value.trim();
+          if (this.#isOpen && text && this.#read(text) instanceof DateShortcutError) this.#choose(0);
+          else this.#commitText();
         } else {
           this.#submit();
         }

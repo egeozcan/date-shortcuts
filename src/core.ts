@@ -65,6 +65,7 @@ function createCalendar({ weekend = [6, 0], holidays }: DateShortcutsOptions): W
 class Engine implements DateShortcuts {
   readonly locale: Locale;
   readonly timeZone: string;
+  private readonly options: DateShortcutsOptions;
   private readonly vocabulary: Vocabulary;
   private readonly calendar: WorkCalendar;
   private readonly prefer: Prefer;
@@ -79,9 +80,12 @@ class Engine implements DateShortcuts {
   private limits: { now: number; min: Point | null; max: Point | null } | undefined;
 
   constructor(
-    private readonly options: DateShortcutsOptions,
+    options: DateShortcutsOptions,
     private readonly resolveLocale: LocaleResolver,
   ) {
+    // An iterator can only be read once, but `with` needs the holidays again.
+    if (options.holidays && typeof options.holidays !== 'function') options = { ...options, holidays: [...options.holidays] };
+    this.options = options;
     const locale = resolveLocale(options.locale);
     const { defaultTime, weekStart = locale.weekStart, shortcuts = {}, dayParts = {} } = options;
     const times = {} as Times;
@@ -116,7 +120,12 @@ class Engine implements DateShortcuts {
         throw new RangeError(`shortcuts: "${name}" stands for "${value}", which is not a date: ${reading.message}`);
       }
     }
-    this.limitsAt(context);
+    const { min, max } = this.limitsAt(context);
+    // "today" may well pass a fixed maximum one day, which is no reason to throw.
+    const isFixed = [options.min, options.max].every((limit) => /\d{4}/.test(limit ?? ''));
+    if (min && max && isFixed && (min.seconds === null || max.seconds === null ? min.day > max.day : min.instant > max.instant)) {
+      throw new RangeError(`min: "${options.min}" is after max, "${options.max}".`);
+    }
   }
 
   private context(): Context {
@@ -140,8 +149,8 @@ class Engine implements DateShortcuts {
   }
 
   private readOptions(input: string, allowTime = this.allowTime): ReadOptions {
-    const { order, hour12 } = this.locale;
-    return { input, order, hour12, allowTime, budget: { steps: MAX_STEPS } };
+    const { order, shortOrder } = this.vocabulary;
+    return { input, order, shortOrder, hour12: this.locale.hour12, allowTime, budget: { steps: MAX_STEPS } };
   }
 
   private lex(input: string, context: Context): Lexeme[] {
@@ -196,7 +205,8 @@ class Engine implements DateShortcuts {
       return this.dateAt(input, context);
     } catch (error) {
       // "mon - fri" is not nonsense, it is just not a single date.
-      if (error instanceof DateShortcutError && error.code === 'syntax' && attempt(() => this.rangeAt(input, context)).ok) {
+      const canBeRange = error instanceof DateShortcutError && ['syntax', 'invalid_date', 'reversed_range'].includes(error.code);
+      if (canBeRange && attempt(() => this.rangeAt(input, context)).ok) {
         throw unexpectedRange(input);
       }
       throw error;

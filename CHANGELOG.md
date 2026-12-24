@@ -13,7 +13,7 @@ A rewrite. Everything about the API is new, so release this as 2.0.0. The README
   have an exclusive end for queries.
 - `<date-shortcut-input>`, an accessible form control with completion, from `date-shortcut-parser/element`.
 - Phrases next to the short forms, in any order: `next fri 5pm`, `3 days before end of month`,
-  `first monday of june`, `in two weeks`, `w30`, `q3`.
+  `first monday of june`, `in two weeks`, `w30`, `q3`, `tonight at 9`, `half past 5`, `17-may-24`.
 - Spanish, Italian, Dutch and Portuguese, regional conventions such as `en-GB`, and `defineLocale`,
   which takes whatever is missing from `Intl`.
 - Time zones with daylight saving, holidays, other weekends, limits, own shortcuts, and `prefer` to
