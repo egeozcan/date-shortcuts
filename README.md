@@ -52,13 +52,15 @@ The examples assume that today is Wednesday, May 15, 2024, 10:00, and use the de
 | `today`, `t` | 2024-05-15 |
 | `tomorrow`, `tom`, `tmr` | 2024-05-16 |
 | `day after tomorrow` | 2024-05-17 |
-| `+3d`, `3 days`, `in three days` | 2024-05-18 |
+| `+3d`, `3 days`, `in three days`, `within 3 days` | 2024-05-18 |
 | `2 weeks ago`, `-2w` | 2024-05-01 |
 | `+1y -2m`, `+1y - 2 months` | 2025-03-15 |
 | `a week from friday` | 2024-05-24 |
 | `3 days before end of month` | 2024-05-28 |
 | `day after friday`, `saturday before may 24` | 2024-05-18 |
 | `+2h`, `in 2 hours` | 2024-05-15T12:00 |
+| `in 1 hour 30`, `1h30m`, `in an hour and a half` | 2024-05-15T11:30 |
+| `a couple of weeks ago` | 2024-05-01 |
 
 A sign counts until the next one, so `-1y 2m` goes back a year and two months. After hours, `m` means minutes: `+1h30m`. Amounts are applied from left to right.
 
@@ -119,7 +121,7 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `fri noon` | 2024-05-17T12:00 |
 | `tonight` | 2024-05-15T20:00 |
 | `tonight at 9`, `9 in the evening` | 2024-05-15T21:00 |
-| `half past 5`, `5:30` | 2024-05-15T17:30 |
+| `half past 5`, `5:30`, `1730 hours` | 2024-05-15T17:30 |
 | `eod` | 2024-05-15T23:59 |
 
 `3/5` is March 5 in the United States and May 3 in most other places. The region decides, and nothing is swapped behind your back: `17/5` is an error in the locale `en`.
@@ -142,6 +144,13 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `jun 1 .. +2w` | 2024-06-01/2024-06-15 |
 | `in 3 to 5 days`, `3-5 days` | 2024-05-18/2024-05-20 |
 | `last hour` | 2024-05-15T09:00/2024-05-15T10:00 |
+| `first 3 days of june` | 2024-06-01/2024-06-03 |
+| `last week of june`, `last 7 days of june` | 2024-06-24/2024-06-30 |
+| `week of may 20` | 2024-05-19/2024-05-25 |
+| `week starting may 20`, `week beginning monday` | 2024-05-20/2024-05-26 |
+| `2 weeks starting monday` | 2024-05-20/2024-06-02 |
+| `rest of the month` | 2024-05-15/2024-05-31 |
+| `now until 5pm` | 2024-05-15T10:00/2024-05-15T17:00 |
 | `9am - 5pm`, `9 to 5` | 2024-05-15T09:00/2024-05-15T17:00 |
 | `tomorrow from 9 to 5`, `9 - 5pm tomorrow` | 2024-05-16T09:00/2024-05-16T17:00 |
 | `10pm - 2am` | 2024-05-15T22:00/2024-05-16T02:00 |
@@ -155,7 +164,11 @@ Some phrases have no single right meaning. These are the choices made here:
 
 - **`next friday` is the Friday of next week**, not the one in two days. `friday` alone is the closest one ahead, and so is `coming friday`. `this friday` is the one of this week, or of the next one if it has passed. `last friday` is the latest one before today.
 - **Open dates are ahead.** `march`, `5/3`, `q1` or `friday` mean the next one, today included. Use the option [`prefer`](#options) for forms that ask about the past, such as a date of birth. A range that has already begun but is not over counts as ahead.
-- **`last 7 days` includes today**, and so does `next 7 days`.
+- **`last 7 days` includes today**, and so does `next 7 days`. `last week` is the week before this one, but `past week` is the last seven days.
+- **The first week of a month** is its first seven days, whatever day it begins on.
+- **`2 weeks starting monday`** is a range. Where a single date is expected, it is the day after its end.
+- **`m` means months**, except after hours: `+3m` and `+1h30m`. `min` always means minutes.
+- **Four digits are a day** if they can be one: `0930` is September 30, `1730` is a time, and so is `mon 0930`. Completion offers `09:30` as well.
 - **Hours without am or pm** are in the afternoon from 1 to 6 where people use am and pm: `tomorrow at 5` is 17:00. `05:00` and `5am` are in the morning, and other locales always count to 24.
 - **A number after a weekday** is the day of the month if that weekday falls on it within five weeks: `fri 17`. If not, it is an hour where it can be one: `fri 5` is Friday at 17:00. `fri at 17` is always an hour.
 - **A night belongs to the day it begins on**: `tonight at 1` and `friday night at 1am` are early the next morning, and `tonight at midnight` is the end of today. `tomorrow 2 at night` is early tomorrow.
@@ -184,7 +197,7 @@ It takes a few milliseconds on a desktop computer, so there is no need to delay 
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`. It brings all eight languages, about 52 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`. It brings all eight languages, about 60 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -196,14 +209,14 @@ It takes a few milliseconds on a desktop computer, so there is no need to delay 
 
 Shortcuts in `value`, `min`, `max` and your own `shortcuts` may be in English on any page, whatever its language: `min="today"` works in a German field as well. What people type is only read in the language of the field.
 
-Attributes have a property of the same name, such as `timeZone` for `time-zone`. There are also:
+Attributes have a property of the same name, such as `timeZone` for `time-zone` and `readOnly` for `readonly`. There are also:
 
 | Property | |
 | :--- | :--- |
 | `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
 | `clear()` | Empties the field, including a text that is not a date, for which `value` is empty already. |
 | `result` | The complete [result](#results) or `null`. |
-| `valueAsDate` | The date, or the start of the range, as a `Date`. |
+| `valueAsDate` | The date, or the start of the range, as a `Date`. Read-only. |
 | `options` | Options without an attribute: `{ shortcuts, holidays, weekend, … }`. |
 | `suggestion` | The highlighted suggestion or `null`. |
 | `dates` | The engine behind the field. |
@@ -223,7 +236,41 @@ A date in the field can be edited in place. Changing the 24 in `Fri, May 24, 202
 
 Style it with the custom properties `--date-shortcut-accent`, `-accent-text`, `-background`, `-text`, `-muted`, `-border`, `-error` and `-radius`, and with `::part()`: `field`, `input`, `ghost`, `hint`, `list`, `option`, `option-text`, `option-typed`, `option-label`, `option-hint`, `message`. By default it follows the font and the color scheme of the page.
 
-The element needs a browser from 2023 or later. Importing it on a server is safe and does nothing.
+It also works on right-to-left pages. The element needs a browser from 2023 or later. Importing it on a server is safe and does nothing. To register it under another name, import `defineDateShortcutInput` and call it with that name.
+
+### In a framework
+
+It is an ordinary element, so there is nothing to install. The property `value` can be bound to state in both directions. A text that is rejected leaves `value` empty, and `change` tells you so. `preview` does not bubble, so listen to it on the element itself.
+
+**React 19**: `onChange`, `onpreview` in lower case, and any property as a prop: `options={{ weekStart: 1 }}`. For TypeScript, tell JSX about it once:
+
+```tsx
+import type { DateShortcutInputElement } from 'date-shortcut-parser/element';
+import type { DetailedHTMLProps, HTMLAttributes } from 'react';
+
+type Props = DetailedHTMLProps<HTMLAttributes<DateShortcutInputElement>, DateShortcutInputElement> &
+  Partial<Pick<DateShortcutInputElement, 'value' | 'mode' | 'min' | 'max' | 'name' | 'required' | 'disabled' | 'options'>> & {
+    onpreview?: (event: Event) => void;
+  };
+
+declare module 'react' {
+  namespace JSX {
+    interface IntrinsicElements {
+      'date-shortcut-input': Props;
+    }
+  }
+}
+```
+
+```tsx
+<date-shortcut-input value={due} min="today" onChange={(event) => setDue(event.currentTarget.value)} />
+```
+
+**Vue 3**: `<date-shortcut-input v-model="due">`, with `compilerOptions: { isCustomElement: (tag) => tag === 'date-shortcut-input' }` in the options of the Vue plugin.
+
+**Angular**: `<date-shortcut-input [value]="due" (change)="due = $any($event.target).value">`, with `CUSTOM_ELEMENTS_SCHEMA` in the `schemas` of the component.
+
+**Lit**: `<date-shortcut-input .value=${due} @change=${…}>`.
 
 ## Reference
 
@@ -257,9 +304,11 @@ Mistakes in the options throw a `RangeError` or `TypeError` right away.
 | `parse(input)`, `parseRange(input)` | Return a [result](#results) or throw a [`DateShortcutError`](#errors). |
 | `safeParse(input)`, `safeParseRange(input)` | Return `{ ok: true, value }` or `{ ok: false, error }`. |
 | `suggest(input, { limit })`, `suggestRange(…)` | See [completion](#completion). |
-| `format(result, { style })` | Writes a result in the language of the locale, `short` or `long`, so that it can be read back. Years before 1900 and after 2199 can be an exception: `Mar 7, 1000` is a time. |
+| `format(result, { style })` | Writes a result in the language of the locale, `short` or `long`, so that it can be read back. Years before 1900 and after 2199 can be an exception: `Mar 7, 1000` is a time. So is an hour that happens twice, of which the text does not say which one it is; `iso` does. |
 | `hint(result)` | `in 9 days`, `7 days`. |
 | `with(options)` | A copy with some options changed. |
+
+The methods are bound, so `const { parse } = createDateShortcuts()` works. `format` and `hint` also take results that were stored as JSON.
 
 ### Results
 
@@ -291,7 +340,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 45 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 34 kB for one:
+`createDateShortcuts` contains all languages, about 52 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 38 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';
@@ -317,7 +366,7 @@ const sv = defineLocale({
 createDateShortcuts({ locale: sv }).parse('om 3 dagar');
 ```
 
-There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. The type `Locale` documents every field, and `src/locales` has complete examples. To add words to a built-in language, spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
+There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. Where a word decides about the form of the next one, `continuations` lists what can follow it: `{ sedan: ['i {weekday}s', 'förra veckan'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. To add words to a built-in language, spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
 
 ## Coming from version 1
 

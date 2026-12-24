@@ -15,7 +15,8 @@ A rewrite. Everything about the API is new, so release this as 2.0.0. The README
   dates, dates with a time, and ranges of days or hours. Dates can be edited in place, and `min="today"` works on
   pages in any language.
 - Phrases next to the short forms, in any order: `next fri 5pm`, `3 days before end of month`,
-  `first monday of june`, `in two weeks`, `w30`, `q3`, `tonight at 9`, `half past 5`, `17-may-24`.
+  `first monday of june`, `in two weeks`, `w30`, `q3`, `tonight at 9`, `half past 5`, `17-may-24`,
+  `first 3 days of june`, `2 weeks starting monday`, `in 2 and a half hours`.
 - Spanish, Italian, Dutch and Portuguese, regional conventions such as `en-GB`, and `defineLocale`,
   which takes whatever is missing from `Intl`.
 - Time zones with daylight saving, holidays, other weekends, limits, own shortcuts, and `prefer` to
@@ -47,4 +48,4 @@ A rewrite. Everything about the API is new, so release this as 2.0.0. The README
 ### Packaging
 
 - CI runs the tests on Node 20, 22 and 24, the element in Chrome, and the built package on Node 18.
-- npm releases are published with `--provenance`.
+- The GitHub workflow publishes to npm with `--provenance`. `npm run release` on your own computer does not.
