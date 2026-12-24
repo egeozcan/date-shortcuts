@@ -39,7 +39,7 @@ dates.suggest('next f')[0];
 // { text: 'next friday', completion: 'riday', label: 'Fri, 24 May 2024', hint: 'in 9 days', result: { … } }
 ```
 
-`npm run demo` in this repository opens a page to try it all out.
+`npm run demo` in this repository serves a page to try it all out, at the address that it prints.
 
 ## What you can type
 
@@ -61,6 +61,7 @@ The examples assume that today is Wednesday, May 15, 2024, 10:00, and use the de
 | `+2h`, `in 2 hours` | 2024-05-15T12:00 |
 | `in 1 hour 30`, `1h30m`, `in an hour and a half` | 2024-05-15T11:30 |
 | `a couple of weeks ago` | 2024-05-01 |
+| `weekend after next`, `first weekend of june` | 2024-06-01 |
 
 A sign counts until the next one, so `-1y 2m` goes back a year and two months. After hours, `m` means minutes: `+1h30m`. Amounts are applied from left to right.
 
@@ -131,13 +132,15 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | Input | Result |
 | :--- | :--- |
 | `mon - fri`, `monday to friday`, `mon..fri` | 2024-05-20/2024-05-24 |
+| `mon - fri last week`, `last week mon - fri` | 2024-05-06/2024-05-10 |
+| `the 5th to the 10th of next month` | 2024-06-05/2024-06-10 |
 | `last 7 days` | 2024-05-09/2024-05-15 |
-| `next 7 days` | 2024-05-15/2024-05-21 |
+| `next 7 days`, `within the next week` | 2024-05-15/2024-05-21 |
 | `this month` | 2024-05-01/2024-05-31 |
 | `last quarter` | 2024-01-01/2024-03-31 |
 | `ytd` | 2024-01-01/2024-05-15 |
 | `since monday` | 2024-05-13/2024-05-15 |
-| `until eom` | 2024-05-15/2024-05-31 |
+| `until eom`, `by eom` | 2024-05-15/2024-05-31 |
 | `may 13 - 17`, `13-17 may` | 2024-05-13/2024-05-17 |
 | `30 days ago to 7 days ago` | 2024-04-15/2024-05-08 |
 | `12/28 - 1/3` | 2024-12-28/2025-01-03 |
@@ -162,7 +165,7 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `tomorrow from 9 to 5`, `9 - 5pm tomorrow` | 2024-05-16T09:00/2024-05-16T17:00 |
 | `9-5 friday`, `friday 9-5` | 2024-05-17T09:00/2024-05-17T17:00 |
 | `9-5 june 3`, `3 june from 9 to 5pm` | 2024-06-03T09:00/2024-06-03T17:00 |
-| `10pm - 2am` | 2024-05-15T22:00/2024-05-16T02:00 |
+| `10pm - 2am`, `10-2am` | 2024-05-15T22:00/2024-05-16T02:00 |
 | `10pm - 2am friday` | 2024-05-17T22:00/2024-05-18T02:00 |
 | `5pm - tomorrow 9am` | 2024-05-15T17:00/2024-05-16T09:00 |
 
@@ -174,8 +177,9 @@ Some phrases have no single right meaning. These are the choices made here:
 
 - **`next friday` is the Friday of next week**, not the one in two days. `friday` alone is the closest one ahead, and so is `coming friday`. `this friday` is the one of this week, or of the next one if it has passed. `last friday` is the latest one before today.
 - **Open dates are ahead.** `march`, `5/3`, `q1` or `friday` mean the next one, today included. Use the option [`prefer`](#options) for forms that ask about the past, such as a date of birth. What has already begun but is not over counts as ahead: `week of may 13`, and `3 weeks after may 1`, which is May 22.
-- **`last 7 days` includes today**, and so does `next 7 days`. `last week` is the week before this one, but `past week` is the last seven days.
-- **The first week of a month** is its first seven days, whatever day it begins on.
+- **`last 7 days` includes today**, and so does `next 7 days`. `last week` is the week before this one, but `past week` and `in the last week` are the last seven days, and `within the next week` the next seven.
+- **The first week of a month** is its first seven days, whatever day it begins on. The first week of a year is the ISO week 1, which may begin in December.
+- **A period next to a range** is about both halves: `mon - fri next week`, `june to august next year`. `friday to monday next week` still begins this Friday.
 - **`2 weeks starting monday`** is a range. Where a single date is expected, it is the day after its end.
 - **`m` means months**, except after hours: `+3m` and `+1h30m`. `min` always means minutes.
 - **Four digits are a day** if they can be one: `0930` is September 30, `1730` is a time, and so is `mon 0930`. Completion offers `09:30` as well.
@@ -183,7 +187,7 @@ Some phrases have no single right meaning. These are the choices made here:
 - **A number after a weekday** is the day of the month if that weekday falls on it within five weeks: `fri 17`. If not, it is an hour where it can be one: `fri 5` is Friday at 17:00. `fri at 17` is always an hour. In other languages than English, it is always the day: `Freitag 13` and `vendredi 13` are the next one, however far away.
 - **Two numbers after a weekday** are hours if they can be: `mon 9-11`. In locales with am and pm, they go up to 12, so there `fri 17-19` are days.
 - **After a period is after its end**: `day after the weekend` is Monday, and `3 days after next week` counts from its last day. `3 days from next week` counts from its first.
-- **`until june` includes June**, and `until friday` includes Friday.
+- **`until june` includes June**, and `until friday` includes Friday. `by june` ends on its first day.
 - **A night belongs to the day it begins on**: `tonight at 1` and `friday night at 1am` are early the next morning, `10pm - 2am friday` ends on Saturday, and `tonight at midnight` is the end of today. `tomorrow 2 at night` is early tomorrow.
 - **`9-5` is a range for `parseRange`** where dates have slashes or dots. Where they have dashes, as in Dutch, it is May 9.
 - **`9 to 5` is a working day**, from 9:00 to 17:00, also where people count to 24. `9 to 17` are days of the month unless there is an hour or a day next to them.
@@ -194,6 +198,8 @@ Some phrases have no single right meaning. These are the choices made here:
 - **`12 in the morning` is noon**, and so are its translations, such as `12 de la mañana`. `12am` is midnight.
 - **Midnight is where a day begins**: `friday midnight` is the first moment of Friday.
 - **A number after a month and a day** is a year if it has two digits: `may 17 24`. `may 17 at 10` is an hour.
+- **A number after a month** is a day in English: `oct 25`. In languages that write the day first, it is a year if it is one of the next: `Okt 25` is October 2025, and `Mai 20` is May 20.
+- **The same twice** is as long as it can be: `saturday to saturday` is a week, and `8 to 8` twelve hours.
 - **Counting months stays within the month**: `1/31 +1m` is the last day of February.
 
 ## Completion
@@ -212,7 +218,7 @@ It takes a few milliseconds on a desktop computer, so there is no need to delay 
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 70 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 75 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -228,11 +234,11 @@ Attributes have a property of the same name, such as `timeZone` for `time-zone` 
 
 | Property | |
 | :--- | :--- |
-| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut; one that cannot be read leaves the field empty, with a warning in the console. Without a time in `mode`, only the day of a value is used. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
+| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut; one that cannot be read leaves the field empty, with a warning in the console. Without a time in `mode`, only the day of a value is used. A value with a `Z` or an offset is converted to the time zone of the field. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
 | `clear()` | Empties the field, including a text that is not a date, for which `value` is empty already. |
 | `result` | The complete [result](#results) or `null`. |
 | `valueAsDate` | The date, or the start of the range, as a `Date`. Read-only. |
-| `options` | Options without an attribute: `{ shortcuts, holidays, weekend, … }`. Setting equal ones again does nothing. |
+| `options` | Options without an attribute: `{ shortcuts, holidays, weekend, … }`. Setting equal ones again does nothing. Functions are equal if they are the same, so keep them outside of what renders again and again. |
 | `suggestion` | The highlighted suggestion or `null`. |
 | `dates` | The engine behind the field. |
 
@@ -292,7 +298,11 @@ declare module 'react' {
 }
 ```
 
-**Vue 3**: `<date-shortcut-input v-model="due">`, with `compilerOptions: { isCustomElement: (tag) => tag === 'date-shortcut-input' }` in the options of the Vue plugin.
+**Vue 3**: `<date-shortcut-input v-model="due">`. Tell the Vue plugin in the configuration of Vite that it is no component of Vue:
+
+```ts
+vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === 'date-shortcut-input' } } });
+```
 
 **Angular**: `<date-shortcut-input [value]="due" (change)="due = $any($event.target).value">`, with `CUSTOM_ELEMENTS_SCHEMA` in the `schemas` of the component.
 
@@ -310,7 +320,7 @@ declare module 'react' {
 | `timeZone` | Where "today" and all times are, as an IANA name. Default: that of the system. |
 | `now` | A date, a number, or a function that returns one. Default: the clock. |
 | `prefer` | Which date an open input means: `future` (default), `past`, `nearest`, or `current` for the one in the current week, month or year. |
-| `min`, `max` | Limits, as ISO dates or shortcuts: `today`, `+1y`. Relative ones move with the time. A function that returns one is called every time. If only the past or only the future is allowed, open dates are there, whatever `prefer` says: with `max: 'today'`, `march` is the last one. If they are in another year, `may 17` is the one of that year. A limit on today also cuts off periods: with `max: 'today'`, `this week` ends today. |
+| `min`, `max` | Limits, as ISO dates or shortcuts: `today`, `+1y`. Relative ones move with the time. A function that returns one is called every time. If only the past or only the future is allowed, open dates are there, whatever `prefer` says: with `max: 'today'`, `march` is the last one, and `mon - fri` the last five that are over. If they are in another year, `may 17` is the one of that year. A limit on today also cuts off periods: with `max: 'today'`, `this week` ends today. |
 | `defaultTime` | Time for dates without one: `09:00`. Without it they have none. Ranges ignore it. |
 | `allowTime` | `false` accepts dates only. |
 | `shortcuts` | Your own words: `{ payday: '25th.', xmas: 'dec 25' }`. They can refer to each other and are suggested first. A function gets `{ today }` and returns the text. |
@@ -366,7 +376,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 60 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 45 kB for one:
+`createDateShortcuts` contains all languages, about 65 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 50 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';
@@ -392,7 +402,7 @@ const sv = defineLocale({
 createDateShortcuts({ locale: sv }).parse('om 3 dagar');
 ```
 
-There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. `{dag|dagar}` picks the singular or the plural; a language with more forms lists them in the order in which counting reaches them, as in the Polish `{tydzień|tygodnie|tygodni}` for 1, 2 and 5. Where a word decides about the form of the next one, `continuations` lists what can follow it, as in German: `{ vor: ['{n} Tagen', 'einer Woche'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. To add words to a built-in language, spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
+There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. `{dag|dagar}` picks the singular or the plural; a language with more forms lists them in the order in which counting reaches them, as in the Polish `{tydzień|tygodnie|tygodni}` for 1, 2 and 5. Where a word decides about the form of the next one, `continuations` lists what can follow it, as in German: `{ vor: ['{n} Tagen', 'einer Woche'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. A word in a list that does not exist throws a `TypeError`. A phrase that cannot be read with your words is never offered, so if one is missing from the suggestions, pass it to `parse` to see why. To add words to a built-in language, spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
 
 ## Coming from version 1
 

@@ -1,7 +1,7 @@
 /** Text folding: what people type and what the vocabulary contains only have to agree after this. */
 
 const SPECIAL: Record<string, string> = {
-  ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', º: 'º', ª: 'ª', '°': 'º',
+  ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', º: 'º', ª: 'ª', '°': 'º', '½': '.5', '¼': '.25', '¾': '.75',
   '’': "'", '‘': "'", 'ʼ': "'", '`': "'", '´': "'", '−': '-', '‐': '-', '‑': '-',
 };
 
@@ -46,8 +46,18 @@ export function foldWithMap(input: string): Folded {
   return { text, map };
 }
 
+/** Completion compares the same few phrases with every input. */
+const MAX_FOLDED = 5000;
+const folded = new Map<string, string>();
+
 export function fold(input: string): string {
-  return foldWithMap(input).text;
+  if (input.length > 100) return foldWithMap(input).text;
+  let text = folded.get(input);
+  if (text === undefined) {
+    if (folded.size >= MAX_FOLDED) folded.clear();
+    folded.set(input, text = foldWithMap(input).text);
+  }
+  return text;
 }
 
 export function isLetter(char: string | undefined): boolean {

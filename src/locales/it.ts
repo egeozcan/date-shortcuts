@@ -1,6 +1,9 @@
 import { defineLocale } from '../locale';
 import { largerNumbers } from './numbers';
 
+/** "in the last week" is about seven days, and not about the calendar. */
+const rolling = ["nell'ultima", "nell'ultimo", 'nelle ultime', 'negli ultimi', "durante l'ultima", "durante l'ultimo"];
+
 /** Italian. */
 export const it = defineLocale({
   tag: 'it',
@@ -38,12 +41,14 @@ export const it = defineLocale({
     last: [
       'ultimo', 'ultima', 'ultimi', 'ultime', 'scorso', 'scorsa', 'scorsi', 'scorse', 'passato', 'passata',
       'precedente',
+      ...rolling,
     ],
     beforeLast: ['penultimo', 'penultima'],
+    past: rolling,
     this: ['questo', 'questa', 'questi', 'queste', "quest'", 'corrente', 'in corso'],
     ago: ['fa', 'prima'],
-    in: ['tra', 'fra', 'in', 'entro'],
-    within: ['entro'],
+    in: ['tra', 'fra', 'in', 'entro', 'entro il', 'entro la', "entro l'"],
+    within: ['entro', 'entro il', 'entro la', "entro l'"],
     before: ['prima di', 'prima del', 'prima della'],
     after: ['dopo', 'dopo il', 'dopo la'],
     starting: ['a partire da', 'a partire dal', 'a partire dalla'],
@@ -53,11 +58,12 @@ export const it = defineLocale({
     half: ['metà'],
     halfMonth: ['quindicina'],
     halfYear: ['semestre'],
-    to: ['a', 'ad', 'al', 'alla', 'alle', "all'", 'alle ore', 'fino a', 'fino ad', 'fino al', 'fino alla', 'fino alle', "fino all'", 'fino alle ore'],
+    to: ['a', 'ad', 'al', 'alle', 'alla', "all'", 'alle ore', 'fino a', 'fino ad', 'fino al', 'fino alla', 'fino alle', "fino all'", 'fino alle ore'],
     from: ['da', 'dal', 'dalla', 'dalle', 'dalle ore', "dall'", 'tra', 'fra', 'tra le', 'fra le'],
     and: ['e'],
     since: ['da', 'dal', 'dalla', 'dalle', "dall'", 'dalle ore'],
-    until: ['fino a', 'fino ad', 'fino al', 'fino alla', 'fino alle', "fino all'", 'fino alle ore'],
+    by: ['entro le'],
+    until: ['entro', 'entro il', 'entro la', "entro l'", 'fino a', 'fino ad', 'fino al', 'fino alla', 'fino alle', "fino all'", 'fino alle ore'],
     hourMark: ['h'],
     hours: ['ore'],
     quarterMark: ['t'],
@@ -65,7 +71,7 @@ export const it = defineLocale({
     later: ['dopo', 'più tardi'],
     on: ['il'],
     filler: [
-      'il', 'lo', 'la', 'le', 'i', 'gli', "l'", "d'", 'del', 'dello', 'della', "dell'", 'a', 'ad', 'al',
+      'in punto', 'il', 'lo', 'la', 'le', 'i', 'gli', "l'", "d'", 'del', 'dello', 'della', "dell'", 'a', 'ad', 'al',
       'nel', 'nello', 'nella', 'nei', 'negli', 'nelle', 'di', 'entro', 'entro il', 'entro la',
     ],
   },
@@ -79,7 +85,7 @@ export const it = defineLocale({
   },
   minutes: { 'e mezza': 30, 'e mezzo': 30, 'e un quarto': 15, 'meno un quarto': -15, 'meno cinque': -5, 'meno dieci': -10, 'meno venti': -20 },
   numbers: [
-    ['un', 'uno', 'una', "un'"], ['due'], ['tre'], ['quattro'], ['cinque'], ['sei'], ['sette'], ['otto'], ['nove'],
+    ['un', 'uno', 'una', "un'"], ['due', 'un paio di'], ['tre'], ['quattro'], ['cinque'], ['sei'], ['sette'], ['otto'], ['nove'],
     ['dieci'], ['undici'], ['dodici'], ['tredici'], ['quattordici'], ['quindici'], ['sedici'], ['diciassette'],
     ['diciotto'], ['diciannove'], ['venti'],
     ['ventuno', 'ventun'], ['ventidue'], ['ventitré'], ['ventiquattro'], ['venticinque'], ['ventisei'],
@@ -140,10 +146,15 @@ export const it = defineLocale({
     'settimana del {d} {month}', "fino all'anno prossimo",
   ],
   continuations: {
+    entro: ['{weekday}', 'domani', 'fine mese', '{n} {giorno|giorni}', '{n} {settimana|settimane}', '{n} {mese|mesi}', 'fine anno', 'una settimana', 'un mese', '{month}', 'oggi', 'dopodomani'],
+    'entro il': ['{d} {month}', 'prossimo mese', 'prossimo {weekday:1,2,3,4,5,6}', 'prossimo anno', 'prossimo trimestre'],
     'negli ultimi': ['{n} {giorno|giorni}', '{n} {mese|mesi}', '{n} {anno|anni}', '{n} {minuto|minuti}'],
     'nelle ultime': ['{n} {settimana|settimane}', '{n} {ora|ore}'],
     'nei prossimi': ['{n} {giorno|giorni}', '{n} {mese|mesi}', '{n} {anno|anni}', '{n} {minuto|minuti}'],
     'nelle prossime': ['{n} {settimana|settimane}', '{n} {ora|ore}'],
+    "nell'ultima": ['settimana', 'settimana di {month}', 'ora'],
+    "nell'ultimo": ['mese', 'anno', 'trimestre', 'weekend'],
+    "nell'": ['ultima settimana', 'ultimo mese', 'ultimo anno', 'ultimo trimestre', 'ultima settimana di {month}'],
     "fino all'": ['anno prossimo'],
     da: [
       '{weekday}', 'ieri', '{n} {giorno|giorni}', '{n} {settimana|settimane}', '{n} {mese|mesi}', '{month}',

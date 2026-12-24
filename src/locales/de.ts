@@ -6,6 +6,17 @@ function inflect(...stems: string[]): string[] {
   return stems.flatMap((stem) => ['e', 'er', 'en', 'es', 'em'].map((ending) => stem + ending));
 }
 
+/** "innerhalb der nächsten" Woche and "innerhalb des letzten" Monats. */
+const within = (next: string) => ['innerhalb der', 'innerhalb des', 'binnen der', 'binnen des'].map((word) => `${word} ${next}`);
+
+/** What follows them, in the genitive. */
+const afterWithin = Object.fromEntries(['innerhalb', 'binnen'].flatMap((word) => ['nächsten', 'letzten'].flatMap((next) => [
+  [`${word} der ${next}`, ['{n} {Tag|Tage}', '{n} {Woche|Wochen}', '{n} {Monat|Monate}', 'Woche', '{n} {Stunde|Stunden}']],
+  [`${word} des ${next}`, ['Monats', 'Jahres', 'Quartals']],
+  [`${word} der`, ['nächsten 7 Tage', 'letzten 7 Tage', 'nächsten Woche', 'letzten Woche', 'nächsten {n} {Tag|Tage}', 'letzten {n} {Tag|Tage}', 'nächsten {n} {Woche|Wochen}', 'letzten {n} {Woche|Wochen}']],
+  [`${word} des`, ['nächsten Monats', 'letzten Monats', 'nächsten Jahres', 'letzten Jahres']],
+])));
+
 /** "Freitagabend" is "Freitag Abend". */
 function compounds(): Record<string, string> {
   const days = ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonnabend', 'sonntag'];
@@ -53,8 +64,10 @@ export const de = defineLocale({
     last: inflect('letzt', 'vorig', 'vergangen'),
     this: inflect('dies', 'laufend', 'aktuell'),
     ago: ['vor', 'vorher', 'zuvor', 'früher'],
-    in: ['in', 'binnen', 'innerhalb von'],
-    within: ['binnen', 'innerhalb von'],
+    in: ['in', 'binnen', 'innerhalb von', 'innerhalb'],
+    within: ['binnen', 'innerhalb von', 'innerhalb'],
+    past: [...within('letzten'), ...within('vergangenen')],
+    ahead: [...within('nächsten'), ...within('kommenden')],
     before: ['vor'],
     after: ['nach'],
     starting: ['ab', 'ab dem'],
@@ -64,11 +77,12 @@ export const de = defineLocale({
     half: ['hälfte', 'haelfte'],
     halfMonth: ['monatshälfte'],
     halfYear: ['halbjahr', 'halbjahres', 'jahreshälfte'],
-    to: ['bis', 'bis zum'],
+    to: ['bis', 'bis zum', 'bis einschließlich', 'bis einschl.'],
     from: ['von', 'vom', 'zwischen', 'ab'],
     and: ['und'],
     since: ['seit'],
-    until: ['bis', 'bis zum'],
+    until: ['bis', 'bis zum', 'bis einschließlich', 'bis einschl.'],
+    by: ['spätestens', 'spaetestens', 'spätestens am', 'spaetestens am', 'spätestens bis'],
     hourMark: ['uhr', 'h'],
     nthWorkday: ['wt'],
     at: ['um', 'gegen'],
@@ -116,8 +130,8 @@ export const de = defineLocale({
     'halbes jahr': '6 monate', 'halben jahr': '6 monaten', 'einem halben jahr': '6 monaten', 'einer viertelstunde': '15 minuten',
     viertelstunde: '15 minuten', 'eine viertelstunde': '15 minuten', dreiviertelstunde: '45 minuten',
     'eine dreiviertelstunde': '45 minuten', 'einer dreiviertelstunde': '45 minuten',
-    monatsmitte: 'mitte monat', jahresmitte: 'mitte jahr', monatsanfang: 'anfang monat', monatsende: 'ende monat', quartalsanfang: 'anfang quartal',
-    quartalsende: 'ende quartal', jahresanfang: 'anfang jahr', jahresende: 'ende jahr',
+    monatsmitte: 'mitte monat', jahresmitte: 'mitte jahr', monatsanfang: 'anfang monat', monatsbeginn: 'anfang monat', monatsende: 'ende monat', quartalsanfang: 'anfang quartal',
+    quartalsende: 'ende quartal', jahresanfang: 'anfang jahr', jahresbeginn: 'anfang jahr', wochenbeginn: 'anfang woche', wochenanfang: 'anfang woche', jahresende: 'ende jahr',
   },
   phrases: [
     'heute', 'morgen', '{weekday}', 'nächsten {weekday}', 'nächste Woche', 'nächsten Monat', 'Monatsende',
@@ -155,9 +169,12 @@ export const de = defineLocale({
     'der letzte Monat', 'der nächste Monat', 'das letzte Wochenende', 'das nächste Wochenende', 'das letzte Quartal',
     'das nächste Quartal', 'das letzte Jahr', 'das nächste Jahr', 'seit {weekday}', 'bis {weekday}', 'Q1', 'Q2', 'Q3', 'Q4', '{month}',
     'seit {n} {Tag|Tagen}', 'seit {n} {Woche|Wochen}', 'seit {n} {Monat|Monaten}', 'kommendes Wochenende',
-    'kommende Woche', 'erste Woche im {month}', 'letzte Woche im {month}', 'erste Hälfte {month}', 'zweite Hälfte {month}', '1. Halbjahr', '2. Halbjahr', 'Woche vom {d}. {month}',
+    'kommende Woche', 'erste Woche im {month}', 'letzte Woche im {month}', 'erstes Wochenende im {month}', 'letztes Wochenende im {month}', 'erste Hälfte {month}', 'zweite Hälfte {month}', '1. Halbjahr', '2. Halbjahr', 'Woche vom {d}. {month}',
   ],
   continuations: {
+    ...afterWithin,
+    'in der': ['letzten Woche', 'nächsten Woche', 'ersten Woche im {month}', 'letzten Woche im {month}', 'Nacht'],
+    'in den': ['letzten 7 Tagen', 'nächsten 7 Tagen', 'letzten {n} {Tag|Tagen}', 'nächsten {n} {Tag|Tagen}', 'letzten {n} {Woche|Wochen}', 'nächsten {n} {Woche|Wochen}', 'letzten {n} {Monat|Monaten}'],
     'in den letzten': ['{n} {Tag|Tagen}', '{n} {Woche|Wochen}', '{n} {Monat|Monaten}', '{n} {Jahr|Jahren}', '{n} {Stunde|Stunden}', '{n} {Minute|Minuten}'],
     'in den nächsten': ['{n} {Tag|Tagen}', '{n} {Woche|Wochen}', '{n} {Monat|Monaten}', '{n} {Jahr|Jahren}', '{n} {Stunde|Stunden}', '{n} {Minute|Minuten}'],
     'seit dem': ['1. {month}', '{d}. {month}', 'letzten {weekday}', 'Wochenende', 'Monatsanfang', 'Jahresanfang'],

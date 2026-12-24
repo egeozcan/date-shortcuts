@@ -1,6 +1,16 @@
 import { defineLocale } from '../locale';
 import { largerNumbers } from './numbers';
 
+/** "in the last week" is about seven days, and not about the calendar. */
+const around = (...words: string[]) => ['in', 'within', 'over', 'during'].flatMap((word) => words.map((next) => `${word} the ${next}`));
+const [inTheLast, inTheNext] = [around('last', 'previous'), around('next', 'coming')];
+
+/** "rest of the week" and "rest of this year". */
+const rest = (word: string) => Object.fromEntries([
+  ...['week', 'month', 'quarter', 'year'].flatMap((unit) => ['the', 'this'].map((small) => [`${word} of ${small} ${unit}`, `today - end of ${unit}`])),
+  [`${word} of the day`, 'now - eod'], [`${word} of today`, 'now - eod'],
+]) as Record<string, string>;
+
 /** English. "en" follows the conventions of the United States; use "en-GB" and the like for others. */
 export const en = defineLocale({
   tag: 'en',
@@ -36,10 +46,11 @@ export const en = defineLocale({
     dayAfterTomorrow: ['day after tomorrow', 'the day after tomorrow', 'overmorrow'],
     dayBeforeYesterday: ['day before yesterday', 'the day before yesterday'],
     beforeLast: ['second to last', '2nd to last', 'second last', '2nd last', 'last but one', 'next to last', 'penultimate'],
-    next: ['next', 'nxt'],
+    next: ['next', 'nxt', ...inTheNext],
     coming: ['coming', 'upcoming', 'this coming', 'this upcoming'],
-    last: ['last', 'previous', 'prev', 'prior'],
-    past: ['past', 'trailing'],
+    last: ['last', 'previous', 'prev', 'prior', ...inTheLast],
+    past: ['past', 'trailing', ...around('past'), ...inTheLast],
+    ahead: inTheNext,
     this: ['this', 'current'],
     ago: ['ago', 'earlier'],
     in: ['in', 'within'],
@@ -57,13 +68,14 @@ export const en = defineLocale({
     and: ['and'],
     since: ['since'],
     until: ['until', 'till', 'til'],
+    by: ['by'],
     am: ['am', 'a.m.', 'a'],
     pm: ['pm', 'p.m.', 'p'],
     hourMark: ["o'clock", 'oclock'],
     nthWorkday: ['wd'],
     at: ['at'],
     on: ['on', 'on the'],
-    filler: ['the', 'of', 'in the', 'by'],
+    filler: ['the', 'of', 'in the', 'during'],
   },
   dayParts: {
     morning: ['morning'],
@@ -79,7 +91,7 @@ export const en = defineLocale({
     'quarter after': 15, 'quarter to': -15, 'a quarter to': -15,
   },
   numbers: [
-    ['one', 'a', 'an'], ['two', 'a couple of', 'couple of', 'a couple'], ['three', 'a few', 'few'], ['four'], ['five'],
+    ['one', 'a', 'an'], ['two', 'a couple of', 'couple of', 'a couple', 'couple'], ['three', 'a few', 'few'], ['four'], ['five'],
     ['six'], ['seven'], ['eight'], ['nine'], ['ten'],
     ['eleven'], ['twelve'], ['thirteen'], ['fourteen'], ['fifteen'], ['sixteen'], ['seventeen'], ['eighteen'],
     ['nineteen'], ['twenty'], ['twenty-one'], ['twenty-two'], ['twenty-three'], ['twenty-four'], ['twenty-five'],
@@ -95,16 +107,13 @@ export const en = defineLocale({
   ],
   ordinalSuffixes: ['st', 'nd', 'rd', 'th'],
   shortcuts: {
-    tonight: 'today night', tonite: 'today night', 'rest of the week': 'today - end of week',
-    'rest of the month': 'today - end of month', 'rest of the quarter': 'today - end of quarter',
-    'rest of the year': 'today - end of year', 'rest of the day': 'now - eod', 'rest of today': 'now - eod',
-    'rest of this week': 'today - end of week', 'rest of this month': 'today - end of month',
-    'rest of this quarter': 'today - end of quarter', 'rest of this year': 'today - end of year',
+    tonight: 'today night', tonite: 'today night', ...rest('rest'), ...rest('remainder'),
     'half an hour': '30 minutes', 'half hour': '30 minutes',
     'an hour and a half': '90 minutes', 'quarter of an hour': '15 minutes', 'a quarter of an hour': '15 minutes',
     'three quarters of an hour': '45 minutes', '3 quarters of an hour': '45 minutes', 'half a year': '6 months',
-    h1: 'first half of the year', h2: 'second half of the year', fortnight: '2 weeks', 'a fortnight': '2 weeks', 'week to date': 'wtd', 'month to date': 'mtd',
-    'quarter to date': 'qtd', 'year to date': 'ytd',
+    h1: 'first half of the year', h2: 'second half of the year', fortnight: '2 weeks', 'a fortnight': '2 weeks',
+    'week to date': 'wtd', 'month to date': 'mtd', 'quarter to date': 'qtd', 'year to date': 'ytd',
+    'week-to-date': 'wtd', 'month-to-date': 'mtd', 'quarter-to-date': 'qtd', 'year-to-date': 'ytd',
   },
   phrases: [
     'today', 'tomorrow', '{weekday}', 'next {weekday}', 'next week', 'next month', 'end of month',
@@ -136,7 +145,7 @@ export const en = defineLocale({
     'this year', 'last year', 'next year', 'ytd', 'mtd', 'qtd', 'last {n} {week|weeks}', 'last {n} {month|months}',
     'last {n} {year|years}', 'next {n} {week|weeks}', 'next {n} {month|months}', 'this weekend', 'next weekend',
     'last weekend', 'last {n} {hour|hours}', 'last {n} {minute|minutes}', 'week to date',
-    'first half of {month}', 'second half of {month}', 'first half of the year', 'second half of the year', 'first week of {month}', 'last week of {month}', 'first {n} {day|days} of {month}',
+    'first half of {month}', 'second half of {month}', 'first half of the year', 'second half of the year', 'first week of {month}', 'last week of {month}', 'first weekend of {month}', 'last weekend of {month}', 'first {n} {day|days} of {month}',
     'last {n} {day|days} of {month}', 'week of {month} {d}', '{n} {week|weeks} starting {weekday}', '{weekday} to {until}',
     'from {weekday} to {until}', 'between {weekday} and {until}', 'since {weekday}', 'until {weekday}', 'q1', 'q2', 'q3',
     'q4', '{month}', 'year to date', 'month to date', 'past week', 'past month', 'past year', 'past {n} {day|days}', 'past {n} {week|weeks}',
@@ -157,6 +166,19 @@ export const en = defineLocale({
   continuations: {
     'in the last': ['{n} {day|days}', '{n} {week|weeks}', '{n} {month|months}', '{n} {hour|hours}', '{n} {minute|minutes}', '{n} {year|years}'],
     'in the next': ['{n} {day|days}', '{n} {week|weeks}', '{n} {month|months}', '{n} {hour|hours}', '{n} {minute|minutes}', '{n} {year|years}'],
-    'in the': ['morning', 'afternoon', 'evening'],
+    'in the': [
+      'morning', 'afternoon', 'evening', 'last 7 days', 'last {n} {day|days}', 'last week', 'last month', 'next 7 days',
+      'next {n} {day|days}', 'next week', 'next month', 'last {n} {week|weeks}', 'last {n} {month|months}', 'last year', 'next year',
+    ],
+    'within the': [
+      'next 7 days', 'next week', 'next month', 'last 7 days', 'last week', 'last month', 'next {n} {day|days}',
+      'next {n} {week|weeks}', 'next {n} {month|months}', 'last {n} {day|days}', 'last {n} {week|weeks}',
+      'last {n} {month|months}', 'last year', 'next year', 'week', 'month', 'hour',
+    ],
+    by: [
+      '{weekday}', 'tomorrow', 'end of month', 'end of week', 'next week', 'next {weekday}', 'next month', 'end of year',
+      '{month} {d}', '{month}', 'end of next week', 'end of next month', 'end of quarter', 'the end of the month',
+      'the end of the week', 'the end of the year', 'noon', 'tonight', 'today', 'midnight',
+    ],
   },
 });

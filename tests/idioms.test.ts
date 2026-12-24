@@ -12,7 +12,7 @@ const DATES: Cases = {
     '13 pm': 'invalid_time', 'q3 24': '2024-07-01', 'first monday after june 5': '2024-06-10', 'monday after next week': '2024-05-27',
     'ninety days': '2024-08-13', 'forty-five minutes ago': '2024-05-15T09:15', 'june tenth': '2024-06-10',
     'twenty-first of june': '2024-06-21', 'day two of june': '2024-06-02', 'at five thirty': '2024-05-15T17:30',
-    'the month of june': '2024-06-01', 'last days': 'syntax', 'last day': '2024-05-31', 'today and tomorrow': 'unexpected_range',
+    'the month of june': '2024-06-01', 'last days': 'syntax', 'last day': 'syntax', 'today and tomorrow': 'unexpected_range',
     'the week before june 5': '2024-05-29', 'week after may 20': '2024-05-27', 'month before june': '2024-05-01',
     // After a period is after its end, and before it is before its start.
     'day after the weekend': '2024-05-20', 'day before the weekend': '2024-05-17', '3 days after next week': '2024-05-28',

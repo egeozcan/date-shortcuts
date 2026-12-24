@@ -1,6 +1,9 @@
 import { defineLocale } from '../locale';
 import { largerNumbers } from './numbers';
 
+/** "in the last week" is about seven days, and not about the calendar. */
+const rolling = ['en la última', 'en el último', 'en las últimas', 'en los últimos', 'durante la última', 'durante el último', 'durante los últimos', 'durante las últimas'];
+
 /** Spanish. */
 export const es = defineLocale({
   tag: 'es',
@@ -37,7 +40,9 @@ export const es = defineLocale({
     next: ['próximo', 'próxima', 'próximos', 'próximas', 'que viene', 'siguiente', 'siguientes'],
     last: [
       'último', 'última', 'últimos', 'últimas', 'pasado', 'pasada', 'pasados', 'pasadas', 'anterior', 'anteriores',
+      ...rolling,
     ],
+    past: rolling,
     this: ['este', 'esta', 'estos', 'estas', 'esto', 'actual', 'en curso'],
     ago: ['hace', 'atrás', 'antes'],
     in: ['en', 'dentro de'],
@@ -63,7 +68,7 @@ export const es = defineLocale({
     at: ['a las', 'a la', 'de las', 'desde las', 'hasta las', 'entre las', 'sobre las', 'las'],
     later: ['más tarde', 'después'],
     on: ['el', 'el día'],
-    filler: ['el', 'la', 'los', 'las', 'de', 'del', 'de la', 'a', 'al', 'por la', 'en la', 'en el', 'en los', 'en las'],
+    filler: ['en punto', 'el', 'la', 'los', 'las', 'de', 'del', 'de la', 'a', 'al', 'por la', 'en la', 'en el', 'en los', 'en las'],
   },
   dayParts: {
     // The whole phrase, because "mañana" alone is tomorrow first.
@@ -79,7 +84,7 @@ export const es = defineLocale({
     'cinco para las': -5, 'diez para las': -10, 'veinte para las': -20,
   },
   numbers: [
-    ['un', 'uno', 'una'], ['dos'], ['tres'], ['cuatro'], ['cinco'], ['seis'], ['siete'], ['ocho'], ['nueve'],
+    ['un', 'uno', 'una'], ['dos', 'un par de'], ['tres'], ['cuatro'], ['cinco'], ['seis'], ['siete'], ['ocho'], ['nueve'],
     ['diez'], ['once'], ['doce'], ['trece'], ['catorce'], ['quince'], ['dieciséis'], ['diecisiete'], ['dieciocho'],
     ['diecinueve'], ['veinte'],
     ['veintiuno', 'veintiún', 'veintiuna'], ['veintidós'], ['veintitrés'], ['veinticuatro'], ['veinticinco'], ['veintiséis'],
@@ -142,6 +147,12 @@ export const es = defineLocale({
     'en las últimas': ['{n} {semana|semanas}', '{n} {hora|horas}'],
     'en los próximos': ['{n} {día|días}', '{n} {mes|meses}', '{n} {año|años}', '{n} {minuto|minutos}'],
     'en las próximas': ['{n} {semana|semanas}', '{n} {hora|horas}'],
+    'en la última': ['semana', 'semana de {month}', 'hora'],
+    'en el último': ['mes', 'año', 'trimestre', 'fin de semana'],
+    'en la': ['última semana', 'próxima semana', 'mañana', 'semana del {d} de {month}'],
+    'en el': ['último mes', 'próximo mes', 'último año', 'próximo año', 'último trimestre'],
+    'en los': ['últimos 7 días', 'próximos 7 días', '{último|últimos} {n} {día|días}', '{próximo|próximos} {n} {día|días}', '{último|últimos} {n} {mes|meses}', 'últimos 30 días'],
+    'en las': ['{última|últimas} {n} {semana|semanas}', '{próxima|próximas} {n} {semana|semanas}', '{última|últimas} {n} {hora|horas}'],
     'por la': ['mañana', 'tarde', 'noche'],
     'de la': ['mañana', 'tarde', 'noche'],
     hace: [

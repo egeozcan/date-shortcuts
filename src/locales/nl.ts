@@ -1,6 +1,9 @@
 import { defineLocale } from '../locale';
 import { largerNumbers } from './numbers';
 
+/** "in the last week" is about seven days, and not about the calendar. */
+const rolling = ['in de laatste', 'in het laatste', 'in de afgelopen', 'in het afgelopen', 'binnen de afgelopen'];
+
 /** "vrijdagavond" is "vrijdag avond". */
 function compounds(): Record<string, string> {
   const days = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
@@ -44,7 +47,9 @@ export const nl = defineLocale({
     next: ['volgend', 'volgende'],
     coming: ['komend', 'komende', 'eerstkomend', 'eerstkomende', 'eerstvolgend', 'eerstvolgende', 'aanstaand', 'aanstaande', 'aankomend', 'aankomende', 'a.s.', 'as'],
     beforeLast: ['voorlaatst', 'voorlaatste', 'een na laatste', 'één na laatste', 'op een na laatste', 'op één na laatste'],
-    last: ['vorig', 'vorige', 'afgelopen', 'laatste'],
+    last: ['vorig', 'vorige', 'afgelopen', 'laatste', ...rolling],
+    past: rolling,
+    ahead: ['binnen de komende', 'binnen de volgende', 'binnen het komende', 'binnen het volgende', 'in de komende', 'in het komende'],
     this: ['deze', 'dit', 'huidig', 'huidige', 'lopend', 'lopende'],
     ago: ['geleden', 'eerder'],
     in: ['over', 'in', 'binnen'],
@@ -58,11 +63,11 @@ export const nl = defineLocale({
     end: ['eind', 'einde'],
     half: ['helft'],
     halfYear: ['halfjaar', 'jaarhelft'],
-    to: ['tot', 't/m', 'tot en met'],
+    to: ['tot', 't/m', 'tot en met', 't.e.m.', 'tem'],
     from: ['van', 'vanaf', 'tussen'],
     and: ['en'],
     since: ['sinds'],
-    until: ['tot', 't/m', 'tot en met'],
+    until: ['tot', 't/m', 'tot en met', 't.e.m.', 'tem'],
     hourMark: ['uur', 'u', 'h'],
     quarterMark: ['k', 'kw'],
     at: ['om', 'rond'],
@@ -83,7 +88,7 @@ export const nl = defineLocale({
     '10 over half': -20,
   },
   numbers: [
-    ['een', 'één'], ['twee'], ['drie'], ['vier'], ['vijf'], ['zes'], ['zeven'], ['acht'], ['negen'], ['tien'],
+    ['een', 'één'], ['twee'], ['drie', 'een paar'], ['vier'], ['vijf'], ['zes'], ['zeven'], ['acht'], ['negen'], ['tien'],
     ['elf'], ['twaalf'], ['dertien'], ['veertien'], ['vijftien'], ['zestien'], ['zeventien'], ['achttien'],
     ['negentien'], ['twintig'],
     ['eenentwintig'], ['tweeëntwintig'], ['drieëntwintig'], ['vierentwintig'], ['vijfentwintig'], ['zesentwintig'],
@@ -104,7 +109,7 @@ export const nl = defineLocale({
     vanochtend: 'vandaag ochtend', vanmiddag: 'vandaag middag', vanavond: 'vandaag avond', vannacht: 'vandaag nacht',
     vanmorgen: 'vandaag ochtend', gisterochtend: 'gisteren ochtend', gistermiddag: 'gisteren middag',
     gisteravond: 'gisteren avond', kwartier: '15 minuten', 'een kwartier': '15 minuten', 'half jaar': '6 maanden', 'een half jaar': '6 maanden',
-    'half uur': '30 minuten', 'een half uur': '30 minuten', 'anderhalf uur': '90 minuten',
+    'half uur': '30 minuten', halfuur: '30 minuten', 'een halfuur': '30 minuten', 'een half uur': '30 minuten', 'anderhalf uur': '90 minuten',
     'drie kwartier': '45 minuten', 'anderhalf jaar': '18 maanden', overmorgenochtend: 'overmorgen ochtend',
     overmorgenmiddag: 'overmorgen middag', overmorgenavond: 'overmorgen avond',
     ...compounds(),
@@ -160,9 +165,12 @@ export const nl = defineLocale({
     tooLate: 'De laatste datum is {limit}.',
   },
   continuations: {
-    'in de laatste': ['{n} {dag|dagen}', '{n} {week|weken}', '{n} {maand|maanden}', '{n} jaar', '{n} uur', '{n} {minuut|minuten}'],
-    'in de afgelopen': ['{n} {dag|dagen}', '{n} {week|weken}', '{n} {maand|maanden}', '{n} jaar', '{n} uur', '{n} {minuut|minuten}'],
-    'in de komende': ['{n} {dag|dagen}', '{n} {week|weken}', '{n} {maand|maanden}', '{n} jaar', '{n} uur', '{n} {minuut|minuten}'],
+    'binnen de': ['komende 7 dagen', 'komende week', 'komende maand', 'komende {n} {dag|dagen}', 'komende {n} {week|weken}', 'komende {n} {maand|maanden}'],
+    'in de': ['afgelopen 7 dagen', 'afgelopen week', 'komende week', 'afgelopen maand', 'komende 7 dagen', 'afgelopen {n} {dag|dagen}', 'eerste week van {month}', 'laatste week van {month}'],
+    'binnen de komende': ['{n} {dag|dagen}', '{n} {week|weken}', '{n} {maand|maanden}', 'week', 'maand', '{n} jaar', '{n} uur'],
+    'in de laatste': ['week van {month}', 'week', 'maand', '{n} {dag|dagen}', '{n} {week|weken}', '{n} {maand|maanden}', '{n} jaar', '{n} uur', '{n} {minuut|minuten}'],
+    'in de afgelopen': ['week', 'maand', '{n} {dag|dagen}', '{n} {week|weken}', '{n} {maand|maanden}', '{n} jaar', '{n} uur', '{n} {minuut|minuten}'],
+    'in de komende': ['week', 'maand', '{n} {dag|dagen}', '{n} {week|weken}', '{n} {maand|maanden}', '{n} jaar', '{n} uur', '{n} {minuut|minuten}'],
     sinds: ['{weekday}', 'gisteren', '{n} {dag|dagen}', '{n} {week|weken}', '{n} {maand|maanden}', 'vorige week', 'vorige maand', 'begin van de maand', '{month}', '{d} {month}', 'vorig jaar'],
     tot: ['{weekday}', 'morgen', 'eind van de maand', 'volgende week', 'volgende maand', 'volgende {weekday}', 'eind van de week', 'overmorgen', 'vandaag', '{month}', '{d} {month}', 'eind van het jaar'],
     'tot en met': ['{weekday}', 'morgen', 'eind van de maand', 'volgende week', 'volgende {weekday}', 'eind van de week', 'overmorgen', 'vandaag', '{month}', '{d} {month}', 'volgende maand', 'eind van het jaar'],

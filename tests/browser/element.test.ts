@@ -1457,6 +1457,84 @@ describe('a page that changes around the field', () => {
   });
 });
 
+describe('values and options that do not fit at once', () => {
+  it('keeps the day of a time in the hour that comes twice', async () => {
+    await open('<date-shortcut-input time-zone="America/New_York" mode="datetime" value="2024-11-03T01:30:00-05:00"></date-shortcut-input>');
+    expect(await value()).toBe('2024-11-03T01:30-05:00');
+    await set({ mode: 'date' });
+    expect(await value()).toBe('2024-11-03');
+    await set({ mode: 'range', value: '2024-11-03T01:30-05:00/2024-11-04T10:00' });
+    expect(await value()).toBe('2024-11-03/2024-11-04');
+  });
+
+  it('reads what functions return in English too', async () => {
+    await open('<div lang="de"><date-shortcut-input></date-shortcut-input></div>');
+    await host().evaluate((element) => {
+      (element as DateShortcutInputElement).options = {
+        min: () => 'today', max: () => 'nächsten Freitag', shortcuts: { abgabe: () => 'tomorrow', zahltag: () => 'Freitag', nie: () => 'xyzzy' },
+      };
+    });
+    for (const [text, iso] of [['abgabe', '2024-05-16'], ['zahltag', '2024-05-17']] as const) {
+      await field().fill(text);
+      await page.keyboard.press('Enter');
+      expect(await value()).toBe(iso);
+    }
+    const isTooEarly = async (day: string) => {
+      await set({ value: day });
+      return host().evaluate((element) => {
+        const { validity } = element as DateShortcutInputElement;
+        return [validity.rangeUnderflow, validity.rangeOverflow];
+      });
+    };
+    expect(await isTooEarly('2024-05-14')).toEqual([true, false]);
+    expect(await isTooEarly('2024-05-15')).toEqual([false, false]);
+    expect(await isTooEarly('2024-05-25')).toEqual([false, true]);
+  });
+
+  it('shows the complaint of a change handler when the field is left for the first time', async () => {
+    await open('<date-shortcut-input></date-shortcut-input><button>x</button>');
+    await host().evaluate((element) => {
+      const input = element as DateShortcutInputElement;
+      input.addEventListener('change', () => {
+        input.setCustomValidity(input.value === '2024-05-17' ? 'Taken' : '');
+        input.reportValidity();
+      });
+    });
+    await field().click();
+    await page.keyboard.type('fri');
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('2024-05-17');
+    expect(await message()).toBe('Taken');
+  });
+
+  it('goes back to a value that fits after the mode changed in the middle of typing', async () => {
+    await open('<date-shortcut-input mode="datetime" value="2024-05-20T10:00"></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type('fri');
+    await set({ mode: 'date' });
+    expect(await field().inputValue()).toBe('fri');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    expect(await value()).toBe('2024-05-20');
+    expect(await field().inputValue()).toBe('Mon, May 20, 2024');
+  });
+
+  it('is named without the hidden parts of its label', async () => {
+    await open('<label for="a">Due <span aria-hidden="true">*</span><span hidden>secret</span></label><date-shortcut-input id="a"></date-shortcut-input><p id="b" hidden>Any day</p>');
+    expect(await field().getAttribute('aria-label')).toBe('Due');
+    await host().evaluate((element) => element.setAttribute('aria-describedby', 'b'));
+    expect(await host().locator('[part=description]').textContent()).toBe('Any day');
+  });
+
+  it('has no name where a framework says null', async () => {
+    await open('<date-shortcut-input name="due"></date-shortcut-input>');
+    expect(await host().evaluate((element) => {
+      (element as unknown as { name: null }).name = null;
+      return element.hasAttribute('name');
+    })).toBe(false);
+  });
+});
+
 describe('touch', () => {
   it('does not move a button away from under a tap', async () => {
     await open('<date-shortcut-input style="display: flex"></date-shortcut-input><button style="height: 24px">Next</button>', { isMobile: true, hasTouch: true });

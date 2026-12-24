@@ -111,6 +111,9 @@ function inEnglish(options: DateShortcutsOptions): DateShortcuts {
   return engineFor({ ...plain, locale: 'en', weekStart });
 }
 
+/** The time in an ISO text, with the offset that tells the two of an hour apart that comes twice a year. */
+const TIMES = /T[\d:.]+(?:Z|[+-]\d\d:?\d\d)?/g;
+
 /** Turns an English text into a function that returns its current date, or null if it says nothing in English either. */
 function translate(text: string, wanted: 'min' | 'max' | DateShortcutInputMode, options: DateShortcutsOptions): (() => string) | null {
   const english = inEnglish({ ...options, allowTime: true });
@@ -120,6 +123,14 @@ function translate(text: string, wanted: 'min' | 'max' | DateShortcutInputMode, 
     const range = english.parseRange(text);
     return (wanted === 'min' ? range.start : wanted === 'max' ? range.end : range).iso;
   };
+}
+
+/** The text of a label without the parts that are hidden from screen readers. The label itself may be hidden. */
+function visibleText(element: Element): string {
+  return [...element.childNodes].map((node) => {
+    if (node instanceof Text) return node.data;
+    return node instanceof Element && !node.matches('[hidden], [aria-hidden="true"]') ? visibleText(node) : '';
+  }).join('');
 }
 
 /** After a tap, the pointer is gone before the field loses the focus, which happens between the events of the mouse. */
@@ -280,7 +291,7 @@ export class DateShortcutInputElement extends BaseElement {
     this.#input = part('input', 'input', {
       type: 'text',
       role: 'combobox',
-      'aria-autocomplete': 'both',
+      'aria-autocomplete': 'list',
       'aria-expanded': 'false',
       'aria-controls': 'list',
       'aria-describedby': 'message description',
@@ -402,15 +413,19 @@ export class DateShortcutInputElement extends BaseElement {
         });
       }
     } else if (this.#result) {
-      // "tomorrow" was resolved once and for all, so it is neither read in another language nor on another day.
-      const { iso } = this.#result;
-      const days = iso.replace(/T[\d:]+/g, '');
-      const [start = ''] = iso.split('/');
-      // In another mode, keep as much as there is room for.
-      this.#setFrom([iso, days, start, start.slice(0, 10)].find((text) => this.#readValue(text)) ?? iso);
+      this.#setFrom(this.#inThisMode(this.#result));
     } else {
       this.#setFrom(this.#isDirty ? this.#source : (this.getAttribute('value') ?? ''));
     }
+  }
+
+  /**
+   * The text of a value for the current options, with as much of it as there is room for in the current mode.
+   * "tomorrow" was resolved once and for all, so it is neither read in another language nor on another day.
+   */
+  #inThisMode({ iso }: Result): string {
+    const [start = ''] = iso.split('/');
+    return [iso, iso.replace(TIMES, ''), start, start.slice(0, 10)].find((text) => this.#readValue(text)) ?? iso;
   }
 
   #languageChanged(): void {
@@ -449,6 +464,10 @@ export class DateShortcutInputElement extends BaseElement {
       // What the user sees and does stays as it is, unless the options changed that.
       if (this.#hasFocus && this.#input.value === value) this.#input.setSelectionRange(selectionStart, selectionEnd);
       if (hasMessage) this.#showError();
+    } else {
+      // Escape goes back to a value that fits.
+      if (this.#result) this.#result = this.#readValue(this.#inThisMode(this.#result));
+      if (this.#last) this.#last = this.#readValue(this.#inThisMode(this.#last));
     }
     if (wasOpen || this.#isEditing) this.#update();
     if (wasOpen) {
@@ -572,7 +591,9 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   set name(name: string) {
-    this.setAttribute('name', name);
+    // Frameworks have null where nothing is set.
+    if (name === null) this.removeAttribute('name');
+    else this.setAttribute('name', name);
   }
 
   get disabled(): boolean {
@@ -663,6 +684,7 @@ export class DateShortcutInputElement extends BaseElement {
     if (isPageLocale) given.locale = this.#pageLanguage();
     this.#language = isPageLocale ? (given.locale as string) : undefined;
     const merged = { ...options, ...given };
+    this.#translateFunctions(merged);
     for (;;) {
       try {
         this.#used = merged;
@@ -691,6 +713,27 @@ export class DateShortcutInputElement extends BaseElement {
           return engineFor(this.#used);
         }
       }
+    }
+  }
+
+  /** What a function returns is read in English as well, like the texts in the options. */
+  #translateFunctions(options: DateShortcutsOptions): void {
+    const { locale } = options;
+    if (/^en\b/i.test((typeof locale === 'string' ? locale : locale?.tag) ?? '')) return;
+    const plain = { ...options, min: undefined, max: undefined, allowTime: true, defaultTime: undefined };
+    const wrap = <T extends unknown[]>(get: (...args: T) => string, wanted: 'min' | 'max' | DateShortcutInputMode) => (...args: T): string => {
+      const text = get(...args);
+      if (!text) return text;
+      return engineFor({ ...plain, shortcuts: undefined }).safeParseRange(text).ok ? text : (translate(text, wanted, options)?.() ?? text);
+    };
+    for (const name of ['min', 'max'] as const) {
+      const limit = options[name];
+      if (typeof limit === 'function') options[name] = wrap(limit, name);
+    }
+    if (options.shortcuts) {
+      options.shortcuts = Object.fromEntries(
+        Object.entries(options.shortcuts).map(([name, text]) => [name, typeof text === 'function' ? wrap(text, this.mode) : text]),
+      );
     }
   }
 
@@ -762,7 +805,7 @@ export class DateShortcutInputElement extends BaseElement {
     if (own instanceof DateShortcutError && own.code === 'time_not_allowed') {
       // A date from a record with a time is still a date.
       const exact = this.#readWith(this.dates.with({ allowTime: true, min: undefined, max: undefined }), text);
-      if (!(exact instanceof DateShortcutError)) return this.#readValue(exact.iso.replace(/T[\d:]+/g, ''));
+      if (!(exact instanceof DateShortcutError)) return this.#readValue(exact.iso.replace(TIMES, ''));
     }
     if (!(own instanceof DateShortcutError)) return own;
     this.#english ??= inEnglish(this.#used);
@@ -772,6 +815,7 @@ export class DateShortcutInputElement extends BaseElement {
 
   #commit(result: Result | null): void {
     const previous = this.value;
+    this.#isTouched = true;
     this.#rejected = null;
     this.#result = result;
     this.#last = result;
@@ -909,11 +953,11 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   #updateLabel(): void {
-    const textOf = (elements: readonly Node[]) => elements.map((element) => element.textContent?.trim()).filter(Boolean).join(' ');
+    const textOf = (elements: readonly Element[]) => elements.map((element) => visibleText(element).trim()).filter(Boolean).join(' ');
     const descriptions = this.#referenced('aria-describedby');
     const names = this.#referenced('aria-labelledby');
     // A label that wraps the field contains nothing of its text, which lives in the shadow tree.
-    const labels = [...(this.#internals.labels ?? [])];
+    const labels = [...(this.#internals.labels ?? [])] as HTMLElement[];
     write(this.#description, textOf(descriptions));
     const name = textOf(names) || (this.getAttribute('aria-label') ?? textOf(labels));
     for (const element of [this.#input, this.#list]) {

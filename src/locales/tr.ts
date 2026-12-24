@@ -93,7 +93,7 @@ export const tr = defineLocale({
     at: ['saat'],
     on: ["'de", "'da", "'te", "'ta"],
     filler: [
-      "'yi", "'yı", 'günü', 'gününe', 'ayı', 'ayına', 'yılı', 'yılına', 'tarihi', 'tarihinde', 'de', 'da', "'a", "'e", "'ya", "'ye", "'ın",
+      "'yi", "'yı", 'günü', 'gününe', 'ayı', 'ayına', 'ayında', 'yılı', 'yılına', 'yılında', 'tarihi', 'tarihinde', 'de', 'da', "'a", "'e", "'ya", "'ye", "'ın",
       "'in", "'un", "'ün", "'nın", "'nin", 'kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'arası', 'arasında', 'dan', 'den', "'dan", "'den", "'tan", "'ten",
     ],
   },
@@ -107,7 +107,7 @@ export const tr = defineLocale({
   },
   minutes: { buçuk: 30, buçukta: 30, buçuğa: 30 },
   numbers: [
-    ['bir'], ['iki'], ['üç'], ['dört'], ['beş'], ['altı'], ['yedi'], ['sekiz'], ['dokuz'], ['on'], ['on bir'], ['on iki'], ['on üç'], ['on dört'], ['on beş'], ['on altı'], ['on yedi'], ['on sekiz'], ['on dokuz'], ['yirmi'],
+    ['bir'], ['iki'], ['üç'], ['dört'], ['beş'], ['altı'], ['yedi'], ['sekiz'], ['dokuz'], ['on'], ['on bir', 'onbir'], ['on iki', 'oniki'], ['on üç', 'onüç'], ['on dört', 'ondört'], ['on beş', 'onbeş'], ['on altı', 'onaltı'], ['on yedi', 'onyedi'], ['on sekiz', 'onsekiz'], ['on dokuz', 'ondokuz'], ['yirmi'],
     ['yirmi bir'], ['yirmi iki'], ['yirmi üç'], ['yirmi dört'], ['yirmi beş'], ['yirmi altı'], ['yirmi yedi'],
     ['yirmi sekiz'], ['yirmi dokuz'], ['otuz'], ['otuz bir'],
     ...largerNumbers({ 40: 'kırk', 45: 'kırk beş', 50: 'elli', 60: 'altmış', 90: 'doksan', 100: 'yüz' }),

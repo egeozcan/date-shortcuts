@@ -301,7 +301,7 @@ class Engine implements DateShortcuts {
     const reading = readDate(lexemes, { context }, this.readOptions(input));
     if (reading instanceof DateShortcutError) throw reading;
     if (reading.isSpan) throw unexpectedRange(input);
-    const point = reading.after ?? reading.start;
+    const point = reading.after ?? (reading.expression.isUntil ? reading.end : reading.start);
     if (!isFree) this.checkLimits({ start: point, end: point }, context, input);
     return toDateResult(point, reading.precision, this.timeZone);
   }

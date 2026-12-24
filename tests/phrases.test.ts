@@ -44,7 +44,7 @@ const DATES: Record<string, Record<string, string>> = {
     // And the rest.
     'day after friday': '2024-05-18', 'day before friday': '2024-05-16', 'week from now': '2024-05-22', 'week after friday': '2024-05-24',
     'first of the year': '2024-01-01', 'first of next year': '2025-01-01', 'day 20': '2024-05-20', 'previous day': '2024-05-14',
-    'last day': '2024-05-31', 'coming friday': '2024-05-17', 'coming week': '2024-05-19', 'mid june': '2024-06-15', 'mid-june': '2024-06-15',
+    'coming friday': '2024-05-17', 'coming week': '2024-05-19', 'mid june': '2024-06-15', 'mid-june': '2024-06-15',
     'middle of next month': '2024-06-15', 'half an hour ago': '2024-05-15T09:30', 'in half an hour': '2024-05-15T10:30',
     'at 5.10': '2024-05-15T17:10', 'friday at 5.10': '2024-05-17T17:10', 'dec 25,5pm': '2024-12-25T17:00', '24:00': '2024-05-16T00:00',
     'tomorrow 25:00': 'invalid_time', '15 next month': '2024-06-15', '.': 'syntax', 'day after tomorrow': '2024-05-17',

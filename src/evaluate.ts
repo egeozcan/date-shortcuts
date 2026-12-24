@@ -176,6 +176,12 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
   let elapsed = 0;
   let snapped = false;
   for (const [i, operation] of operations.entries()) {
+    if (operation.type === 'weekend' || (operation.type === 'nth' && operation.of === 'weekend')) {
+      if (operations.length > 1) return null;
+      day = operation.type === 'nth' ? nthWeekend(operation.n, day, unit ?? 'month', context) : nextWeekend(operation.direction, day, unit, context);
+      unit = 'weekend';
+      break;
+    }
     const isLonger = operation.type === 'shift' && unit !== null && isUnitOf(operation.unit) && LENGTHS[operation.unit] >= LENGTHS[unit];
     if (e.isAfter && i === e.operations.length && unit !== null && !isLonger) day = endOf(unit, day, context.weekStart, context.calendar.weekend);
     const result = operate(operation, day, unit, context);
@@ -190,6 +196,8 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
     unit = null;
   }
   if (e.time?.isNextDay) checkRange(++day);
+  // "2 hours before midnight" is this evening.
+  if (signature === '' && e.time?.twelve && e.time.hour === 0 && e.deferred.some((operation) => operation.type === 'shift' && operation.amount < 0)) checkRange(++day);
   if (explicitTime === DAY_SECONDS) {
     // "24:00" is the end of the day, which is the start of the next one.
     checkRange(++day);
@@ -380,7 +388,9 @@ function operate(
       return days[(days.length - 1) >> 1] ?? first + 3;
     }
     case 'nth':
-      return nth(operation.n, operation.of, day, unit ?? 'month', context);
+      return operation.of === 'weekend' ? null : nth(operation.n, operation.of, day, unit ?? 'month', context);
+    case 'weekend':
+      return null;
     case 'weekday': {
       const { weekday, direction } = operation;
       const last = unit !== null && direction === 1 ? endOf(unit, day, weekStart, calendar.weekend) : day;
@@ -389,6 +399,25 @@ function operate(
     case 'shift':
       return shift(operation.unit, operation.amount, day, context);
   }
+}
+
+/** The first day of the weekend before or after a date or a period, or of the one that a date belongs to. */
+function nextWeekend(direction: -1 | 0 | 1, day: EpochDay, unit: Container | null, context: Context): EpochDay {
+  const { weekStart, calendar } = context;
+  const { weekend } = calendar;
+  const [first, last] = unit === null ? [day, day] : [startOf(unit, day, weekStart, weekend), endOf(unit, day, weekStart, weekend)];
+  // Weeks end with their weekend, whatever day they start on.
+  if (unit === 'week') return startOf('weekend', first + 3, weekStart, weekend) + 7 * Math.min(direction, 0);
+  if (direction <= 0) return startOf('weekend', first, weekStart, weekend) + 7 * direction;
+  const next = startOf('weekend', last, weekStart, weekend);
+  return next > last ? next : next + 7;
+}
+
+/** "first weekend of June" is the first one that begins in June. */
+function nthWeekend(n: number, day: EpochDay, unit: Container, context: Context): EpochDay {
+  const { weekStart, calendar } = context;
+  const begins = weekdayOf(startOf('weekend', day, weekStart, calendar.weekend));
+  return nth(n, begins, day, unit, context);
 }
 
 function snap(day: EpochDay, context: Context): EpochDay {

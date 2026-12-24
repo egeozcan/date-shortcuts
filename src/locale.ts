@@ -30,6 +30,8 @@ export interface LocaleWords {
   last?: string[];
   /** Like "last", but up to now: "past month" are the last 30 days or so. */
   past?: string[];
+  /** Like "next", but from now on: "within the next" week. */
+  ahead?: string[];
   /** "this", as in "this week" and "this evening". */
   this?: string[];
 
@@ -41,6 +43,8 @@ export interface LocaleWords {
   later?: string[];
   /** Those of both that mean any time until then: "within 3 days". */
   within?: string[];
+  /** Like "until" in a range, but only up to where a period begins: "by June". On its own, it is that date. */
+  by?: string[];
   /** "before", as in "3 days before Christmas". */
   before?: string[];
   /** "after", as in "2 weeks after Friday". */
@@ -291,8 +295,41 @@ export function defineLocale(definition: LocaleDefinition): Locale {
   };
 }
 
+/** All lists of words that there are; the compiler complains about a missing one. */
+const WORDS = Object.keys({
+  now: 0, today: 0, tomorrow: 0, yesterday: 0, dayAfterTomorrow: 0, dayBeforeYesterday: 0, next: 0, coming: 0, afterNext: 0,
+  beforeLast: 0, last: 0, past: 0, ahead: 0, this: 0, ago: 0, in: 0, later: 0, within: 0, by: 0, before: 0, after: 0, starting: 0,
+  start: 0, middle: 0, end: 0, half: 0, halfMonth: 0, halfYear: 0, to: 0, from: 0, and: 0, since: 0, until: 0, am: 0, pm: 0,
+  hourMark: 0, hours: 0, minutesPast: 0, minutesTo: 0, nthWorkday: 0, quarterMark: 0, at: 0, on: 0, filler: 0,
+} satisfies Record<keyof LocaleWords, 0>);
+const UNITS = Object.keys({
+  minute: 0, hour: 0, day: 0, workday: 0, week: 0, weekend: 0, month: 0, quarter: 0, year: 0,
+} satisfies Record<Unit, 0>);
+const DAY_PARTS = Object.keys({
+  morning: 0, noon: 0, afternoon: 0, evening: 0, night: 0, midnight: 0, endOfDay: 0,
+} satisfies Record<DayPart, 0>);
+
 /** A mistake in a list of words is hard to notice otherwise, since nothing but these words stops working. */
-function checkLocale({ months, weekdays, phrases = [], rangePhrases = [], continuations = {} }: LocaleDefinition): void {
+function checkLocale(definition: LocaleDefinition): void {
+  const { months, weekdays, phrases = [], rangePhrases = [], continuations = {} } = definition;
+  const checkList = (name: string, list: unknown) => {
+    if (list !== undefined && !(Array.isArray(list) && list.every((word) => typeof word === 'string'))) {
+      throw new TypeError(`${name}: expected a list of texts.`);
+    }
+  };
+  for (const [name, known] of [['words', WORDS], ['units', UNITS], ['dayParts', DAY_PARTS]] as const) {
+    for (const [key, list] of Object.entries(definition[name] ?? {})) {
+      if (!known.includes(key)) throw new TypeError(`${name}: "${key}" is not one of ${known.join(', ')}.`);
+      checkList(`${name}.${key}`, list);
+    }
+  }
+  for (const name of ['months', 'weekdays', 'numbers', 'ordinals'] as const) {
+    const lists: unknown = definition[name];
+    if (lists !== undefined && !Array.isArray(lists)) throw new TypeError(`${name}: expected a list of lists.`);
+    for (const [i, list] of ((lists ?? []) as unknown[]).entries()) checkList(`${name}[${i}]`, list);
+  }
+  for (const [key, list] of Object.entries(continuations)) checkList(`continuations.${key}`, list);
+  for (const name of ['phrases', 'rangePhrases', 'ordinalSuffixes'] as const) checkList(name, definition[name]);
   if (months && months.length !== 12) throw new TypeError(`months: there are ${months.length} of them, not 12.`);
   if (weekdays && weekdays.length !== 7) throw new TypeError(`weekdays: there are ${weekdays.length} of them, not 7.`);
   for (const [name, list] of Object.entries({ phrases, rangePhrases, continuations: Object.values(continuations).flat() })) {

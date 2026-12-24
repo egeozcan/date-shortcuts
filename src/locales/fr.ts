@@ -1,6 +1,9 @@
 import { defineLocale } from '../locale';
 import { largerNumbers } from './numbers';
 
+/** "in the last week" is about seven days, and not about the calendar. */
+const rolling = ['au cours de la dernière', 'au cours du dernier', 'au cours des dernières', 'au cours des derniers', 'durant la dernière', 'durant le dernier'];
+
 /** French. */
 export const fr = defineLocale({
   tag: 'fr',
@@ -36,11 +39,12 @@ export const fr = defineLocale({
     dayBeforeYesterday: ['avant-hier'],
     next: ['prochain', 'prochaine', 'prochains', 'prochaines', 'suivant', 'suivante', 'qui vient'],
     beforeLast: ['avant-dernier', 'avant-dernière'],
-    last: ['dernier', 'dernière', 'derniers', 'dernières', 'passé', 'passée', 'précédent', 'précédente'],
+    last: ['dernier', 'dernière', 'derniers', 'dernières', 'passé', 'passée', 'précédent', 'précédente', ...rolling],
+    past: rolling,
     this: ['ce', 'cet', 'cette', 'ces', 'courant', 'en cours', 'actuel', 'actuelle'],
     ago: ['il y a', 'plus tôt', 'auparavant'],
-    in: ['dans', 'sous', "d'ici"],
-    within: ['sous', "d'ici"],
+    in: ['dans', 'sous', "d'ici", "d'ici à", "d'ici au", "d'ici la", "d'ici le"],
+    within: ['sous', "d'ici", "d'ici à", "d'ici au", "d'ici la", "d'ici le"],
     later: ['plus tard', 'après'],
     before: ['avant'],
     after: ['après'],
@@ -55,7 +59,7 @@ export const fr = defineLocale({
     from: ['de', 'du', 'entre'],
     and: ['et'],
     since: ['depuis'],
-    until: ["jusqu'au", "jusqu'à", "jusqu'en"],
+    until: ["d'ici", "d'ici à", "d'ici au", "d'ici la", "d'ici le", "jusqu'au", "jusqu'à", "jusqu'en"],
     hourMark: ['h', 'heure', 'heures'],
     quarterMark: ['t'],
     at: ['à', 'vers'],
@@ -88,7 +92,7 @@ export const fr = defineLocale({
     'reste de la semaine': 'auj - eow', 'reste du mois': 'auj - eom', 'reste du trimestre': 'auj - eoq',
     "reste de l'année": 'auj - eoy', 'reste de la journée': 'maintenant - eod',
     "quart d'heure": '15 minutes', "un quart d'heure": '15 minutes', "trois quarts d'heure": '45 minutes',
-    'demi-heure': '30 minutes', 'une demi-heure': '30 minutes', 'en huit': '+1s', 'en 8': '+1s', 'en quinze': '+2s', 'en huit jours': 'dans 8 jours', 'en 8 jours': 'dans 8 jours',
+    'demi-heure': '30 minutes', 'une demi-heure': '30 minutes', 'en huit': '+1s', 'en 8': '+1s', 'en quinze': '+2s', 'en 15': '+2s', 'en huit jours': 'dans 8 jours', 'en 8 jours': 'dans 8 jours',
     'en quinze jours': 'dans 15 jours', 'une quinzaine': '15 jours',
     'une quinzaine de jours': '15 jours', 'la nuit dernière': 'hier nuit', 'nuit dernière': 'hier nuit', 'ce mois-ci': 'ce mois', 'cette semaine-ci': 'cette semaine',
   },
@@ -102,7 +106,7 @@ export const fr = defineLocale({
     'ce soir', 'maintenant', 'dans {n} {heure|heures}', 'dans {n} {minute|minutes}', '{n} {minute|minutes}',
     'après-demain', 'fin de la semaine', 'fin de la semaine prochaine', 'fin du mois prochain', 'fin du trimestre',
     "fin de l'année", 'prochain jour ouvré', 'week-end prochain', 'trimestre prochain', 'année prochaine', 'hier',
-    '{weekday} dernier', 'semaine dernière', 'mois dernier', 'année dernière', 'il y a {n} {jour|jours}',
+    '{weekday} en huit', '{weekday} dernier', 'semaine dernière', 'mois dernier', 'année dernière', 'il y a {n} {jour|jours}',
     'il y a {n} {semaine|semaines}', 'il y a {n} mois', 'il y a {n} {an|ans}', 'ce {weekday}',
     '{weekday} de la semaine prochaine', 'ce week-end', 'avant-hier', 'début du mois', 'début du mois prochain',
     'début du trimestre', 'début du trimestre prochain', "début de l'année", "début de l'année prochaine",
@@ -133,6 +137,12 @@ export const fr = defineLocale({
     'dernière semaine du mois', 'semaine du {d} {month}',
   ],
   continuations: {
+    "d'ici": ['demain', '{weekday}', '{n} {jour|jours}', '{n} {semaine|semaines}', '{n} mois', 'la fin du mois', 'la semaine prochaine', 'la fin de la semaine', "la fin de l'année"],
+    'au cours de la dernière': ['semaine', 'année', 'heure'],
+    'au cours du dernier': ['mois', 'trimestre'],
+    'au cours des dernières': ['{n} {semaine|semaines}', '{n} {année|années}', '{n} {heure|heures}'],
+    'au cours des derniers': ['{n} {jour|jours}', '{n} mois'],
+    'au cours': ['de la dernière semaine', 'du dernier mois', 'de la dernière année', 'des derniers mois', 'du dernier trimestre'],
     'dans les': [
       '{n} {prochain jour|prochains jours}', '{n} {dernier jour|derniers jours}', '{n} {prochaine semaine|prochaines semaines}',
       '{n} {dernière semaine|dernières semaines}', '{n} {prochain mois|prochains mois}', '{n} {dernier mois|derniers mois}',

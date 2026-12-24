@@ -190,6 +190,20 @@ describe('locales of your own', () => {
     expect(() => defineLocale({ tag: 'sv', rangePhrases: ['{weekday:7}'] })).toThrow(/^rangePhrases: "\{weekday:7\}"/);
     expect(() => defineLocale({ tag: 'sv', months: [['januari']] })).toThrow(/^months: .* not 12/);
     expect(() => defineLocale({ tag: 'sv', weekdays: [] })).toThrow(/^weekdays: .* not 7/);
+    const define = (given: object) => () => defineLocale({ tag: 'sv', ...given });
+    expect(define({ words: { todai: ['idag'] } })).toThrow(/^words: "todai" is not one of now, today/);
+    expect(define({ words: { today: 'idag' } })).toThrow(/^words\.today: expected a list of texts/);
+    expect(define({ units: { days: ['dag'] } })).toThrow(/^units: "days" is not one of/);
+    expect(define({ dayParts: { morning: 'morgon' } })).toThrow(/^dayParts\.morning: /);
+    expect(define({ numbers: ['ett', 'två'] })).toThrow(/^numbers\[0\]: /);
+    expect(define({ words: { today: undefined } })).not.toThrow();
+  });
+
+  it('can leave out the number one', () => {
+    const cs = defineLocale({ tag: 'cs', units: { day: ['den', 'dny', 'dní'], week: ['týden', 'týdny'], month: ['měsíc'] }, words: { in: ['za'] }, phrases: ['za týden'] });
+    const dates = engine({ locale: cs });
+    expect([read(dates, 'za týden'), read(dates, 'za měsíc'), read(dates, 'za 2 týdny')]).toEqual(['2024-05-22', '2024-06-15', '2024-05-29']);
+    expect(dates.suggest('za t').map(({ text }) => text)).toEqual(['za týden']);
   });
 
   const sv = defineLocale({

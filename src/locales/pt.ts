@@ -1,6 +1,9 @@
 import { defineLocale } from '../locale';
 import { largerNumbers } from './numbers';
 
+/** "in the last week" is about seven days, and not about the calendar. */
+const rolling = ['na última', 'no último', 'nas últimas', 'nos últimos', 'durante a última', 'durante o último', 'durante os últimos', 'durante as últimas'];
+
 /** "2ª" is Monday, and "2a" where there is no ª on the keyboard. */
 const numbered = (n: number): string[] => [`${n}ª`, `${n}ª-feira`, `${n}ª feira`, `${n}a`, `${n}a-feira`, `${n}a feira`];
 
@@ -42,7 +45,9 @@ export const pt = defineLocale({
     next: ['próximo', 'próxima', 'próximos', 'próximas', 'que vem', 'seguinte'],
     last: [
       'último', 'última', 'últimos', 'últimas', 'passado', 'passada', 'passados', 'passadas', 'anterior',
+      ...rolling,
     ],
+    past: rolling,
     this: [
       'este', 'esta', 'estes', 'estas', 'esse', 'essa', 'neste', 'nesta', 'nesse', 'nessa', 'deste', 'desta',
       'desse', 'dessa', 'atual', 'corrente',
@@ -73,7 +78,7 @@ export const pt = defineLocale({
     later: ['depois', 'mais tarde'],
     on: ['no dia'],
     filler: [
-      'o', 'a', 'os', 'as', 'de', 'do', 'da', 'dos', 'ao', 'no', 'na', 'nos', 'nas', 'pela',
+      'em ponto', 'o', 'a', 'os', 'as', 'de', 'do', 'da', 'dos', 'ao', 'no', 'na', 'nos', 'nas', 'pela',
     ],
   },
   dayParts: {
@@ -88,7 +93,7 @@ export const pt = defineLocale({
     '10 para as': -10, 'quinze para as': -15, '15 para as': -15, 'vinte para as': -20, '20 para as': -20,
   },
   numbers: [
-    ['um', 'uma'], ['dois', 'duas'], ['três'], ['quatro'], ['cinco'], ['seis'], ['sete'], ['oito'], ['nove'],
+    ['um', 'uma'], ['dois', 'duas', 'um par de'], ['três'], ['quatro'], ['cinco'], ['seis'], ['sete'], ['oito'], ['nove'],
     ['dez'], ['onze'], ['doze'], ['treze'], ['catorze', 'quatorze'], ['quinze'], ['dezesseis', 'dezasseis'],
     ['dezessete', 'dezassete'], ['dezoito'], ['dezenove', 'dezanove'], ['vinte'],
     ['vinte e um', 'vinte e uma'], ['vinte e dois'], ['vinte e três'], ['vinte e quatro'], ['vinte e cinco'], ['vinte e seis'],
@@ -155,6 +160,10 @@ export const pt = defineLocale({
     'nas últimas': ['{n} {semana|semanas}', '{n} {hora|horas}'],
     'nos próximos': ['{n} {dia|dias}', '{n} {mês|meses}', '{n} {ano|anos}', '{n} {minuto|minutos}'],
     'nas próximas': ['{n} {semana|semanas}', '{n} {hora|horas}'],
+    'na última': ['semana', 'semana de {month}', 'hora', 'sexta-feira do mês'],
+    'no último': ['mês', 'ano', 'trimestre', 'fim de semana', 'dia do mês'],
+    'nos': ['últimos 7 dias', 'próximos 7 dias', '{último|últimos} {n} {dia|dias}', '{próximo|próximos} {n} {dia|dias}', '{último|últimos} {n} {mês|meses}', 'últimos 30 dias'],
+    'nas': ['{última|últimas} {n} {semana|semanas}', '{próxima|próximas} {n} {semana|semanas}', '{última|últimas} {n} {hora|horas}'],
     'até o dia': ['{d} de {month}', '{d}', '1 de {month}'],
     'à': ['tarde', 'noite'],
     'há': [

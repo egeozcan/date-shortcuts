@@ -37,12 +37,12 @@ export type Meaning =
   | { type: 'now' }
   /**
    * 2 is the one after the next. `coming` is the closest one ahead for days, and the next one for everything else.
-   * A `rolling` one ends now: "past month".
+   * A `rolling` one ends or begins now: "past month", "within the next month".
    */
   | { type: 'relative'; value: Relative; coming?: true; rolling?: true }
   | { type: 'ago' }
   /** `suffix` words only come after an amount: "3 days later". `later` ones do not say "from now". */
-  | { type: 'in'; suffix?: true; later?: true; within?: true }
+  | { type: 'in'; suffix?: true; later?: true; within?: true; until?: true }
   | { type: 'before' }
   /** "2 weeks starting Monday". */
   | { type: 'starting' }
@@ -71,7 +71,8 @@ export type Meaning =
   | { type: 'from' }
   | { type: 'and' }
   | { type: 'since' }
-  | { type: 'until' }
+  /** `at` is set if only a time can follow: "hasta las". */
+  | { type: 'until'; at?: true; by?: true }
   /**
    * `at` marks words that a time follows, `on` those that a day follows, and `and` those that only join amounts:
    * "1 year and 2 months". `to` is set if the same word also connects a range, such as the French "à".
@@ -179,11 +180,13 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   }
   add([...(words.quarterMark ?? []), 'q'], { type: 'quarterMark' });
   add(words.nthWorkday, { type: 'nthWorkday' });
+  // "in the last month" is up to now, but "in the last week of June" is not.
+  add(words.past, { type: 'relative', value: -1, rolling: true });
+  add(words.ahead, { type: 'relative', value: 1, rolling: true });
   add(words.next, { type: 'relative', value: 1 });
   add(words.coming, { type: 'relative', value: 1, coming: true });
   add(words.afterNext, { type: 'relative', value: 2 });
   add(words.last, { type: 'relative', value: -1 });
-  add(words.past, { type: 'relative', value: -1, rolling: true });
   add(words.beforeLast, { type: 'relative', value: -2 });
   add(words.this, { type: 'relative', value: 0 });
   // Several languages have one word for "ago" and "before". "Before" needs something to follow, so try it first.
@@ -193,7 +196,8 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.starting, { type: 'starting' });
   add(words.ago, { type: 'ago' });
   const withins = folded(words.within);
-  add(words.in, (form) => ({ type: 'in', ...(withins.has(form) && { within: true }) }));
+  const untils = folded(words.until);
+  add(words.in, (form) => ({ type: 'in', ...(withins.has(form) && { within: true }), ...(untils.has(form) && { until: true }) }));
   const nows = [...folded(words.now)];
   add(words.later, (form) => ({
     type: 'in', suffix: true, ...(withins.has(form) && { within: true }), ...(!nows.some((now) => form.split(' ').includes(now)) && { later: true }),
@@ -217,15 +221,18 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   }
   for (const [phrase, value] of Object.entries(locale.minutes)) add([phrase], { type: 'minutes', value });
   add(words.since, { type: 'since' });
-  add(words.until, { type: 'until' });
+  add(words.until, (form) => ({ type: 'until', ...(ats.has(form) && { at: true }) }));
   add(words.from, { type: 'from' });
   const ands = words.and && [...words.and, '&'];
   add(ands, { type: 'and' });
   add(words.to, (form) => ({ type: 'to', ...(form.startsWith("'") && { isEnding: true }) }));
   const tos = folded(words.to);
-  add(words.at, (form) => ({ type: 'filler', at: true, ...(tos.has(form) && { to: true }) }));
+  // "hasta las 18" is never just at six.
+  add(words.at?.filter((word) => !untils.has(fold(word))), (form) => ({ type: 'filler', at: true, ...(tos.has(form) && { to: true }) }));
   add(words.on, { type: 'filler', on: true });
   add(ands, { type: 'filler', and: true });
+  add(words.by, (form) => ({ type: 'until', by: true, ...(ats.has(form) && { at: true }) }));
+  add(words.by?.filter((word) => !ats.has(fold(word))), { type: 'filler' });
   const ons = folded(words.on);
   add(words.filler?.filter((word) => !ons.has(fold(word))), { type: 'filler' });
   for (const [word, meaning] of Object.entries(UNIVERSAL)) add([word], meaning);

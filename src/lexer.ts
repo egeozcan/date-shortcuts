@@ -31,7 +31,9 @@ const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})t(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?
 /** Logs and databases write a space instead of the "T". */
 const ISO_UTC = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(z)(?![\d\p{L}])/u;
 const ISO_WEEK = /^(\d{4})-?w(\d{2})(?:-?([1-7]))?(?![\d\p{L}])/u;
-const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/;
+/** The same without separators, as in calendar files: "20240515T100000Z". */
+const ISO_BASIC = /^(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})(\d{2})?(z?)(?![\d\p{L}])/u;
+const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?![\d:])/;
 const YEAR_FIRST = /^(\d{4})([./-])(\d{1,2})\2(\d{1,2})(?!\d)/;
 /** "2024. 5. 17.", as in Hungarian and Korean. */
 const SPACED_YEAR_FIRST = /^(\d{4})\. (\d{1,2})\. (\d{1,2})(?!\d)/;
@@ -62,6 +64,8 @@ const DECIMAL = /^(\d{1,3})[.,](\d{1,2})(?= ?\p{L})/u;
 const GROUPED = /^(\d{1,3})([., ])(\d{3})(?= ?\p{L})/u;
 /** "in .5 hours". */
 const FRACTION = /^\.\d{1,2}(?= ?\p{L})/u;
+/** "2 1/2 hours" and "3/4 hour". */
+const HALVES = /^(?:(\d{1,3}) )?([13])\/([24])(?= ?\p{L})/u;
 
 function number(digits: string): Meaning {
   return { type: 'number', value: Number(digits), digits };
@@ -116,6 +120,11 @@ export function isPlausibleYear(year: number): boolean {
 /** Matches everything that starts with a digit. */
 function readDigits(rest: string, vocabulary: Vocabulary): { length: number; readings: Meaning[][] } {
   const { order, shortOrder } = vocabulary;
+  const basic = ISO_BASIC.exec(rest);
+  if (basic) {
+    const [text, year, month, day, hour, minute, second = '00', zone] = basic;
+    return { ...readDigits(`${year}-${month}-${day}t${hour}:${minute}:${second}${zone}`, vocabulary), length: text.length };
+  }
   let match = ISO_DATE_TIME.exec(rest) ?? ISO_UTC.exec(rest);
   if (match) {
     const [text, date, hour, minute, second = '00', offset] = match;
@@ -187,6 +196,11 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
       ],
     };
   }
+  match = HALVES.exec(rest);
+  if (match && isUnit(wordAfter(rest, match[0].length), vocabulary)) {
+    const [text, whole = '0', above, below] = match;
+    return { length: text.length, readings: [[{ type: 'number', value: Number(whole) + Number(above) / Number(below), digits: '' }]] };
+  }
   match = FIRST_DAY.exec(rest);
   if (match && (match[2] ? match[2] === vocabulary.separator : isOrdinalSuffix(match[3]!, vocabulary))) {
     return { length: match[1]!.length, readings: [[number(match[1]!)]] };
@@ -212,7 +226,7 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
   // The comma in "dec 25,5pm" only separates.
   const split = (match: RegExpExecArray): Meaning[] => [number(match[1]!), number(match[2]!)];
   match = GROUPED.exec(rest);
-  if (match && isUnit(/^ ?(\p{L}+)/u.exec(rest.slice(match[0].length))![1]!, vocabulary)) {
+  if (match && isUnit(wordAfter(rest, match[0].length), vocabulary)) {
     const [text, thousands, separator, hundreds] = match as unknown as [string, string, string, string];
     if (separator === ' ' ? vocabulary.decimal === ',' : true) {
       const value = Number(separator === vocabulary.decimal ? `${thousands}.${hundreds}` : thousands + hundreds);
@@ -246,6 +260,11 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
   return { length: digits.length === 4 ? yearDot(digits) : digits.length, readings: [[number(digits)]] };
 }
 
+/** The word at a position, or after a space there. */
+function wordAfter(text: string, position: number): string {
+  return /^ ?(\p{L}+)/u.exec(text.slice(position))?.[1] ?? '';
+}
+
 function isOrdinalSuffix(word: string, vocabulary: Vocabulary): boolean {
   return vocabulary.ordinalSuffixes.includes(word) && !isUnit(word, vocabulary);
 }
@@ -271,6 +290,8 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
   const lexemes: Lexeme[] = [];
   /** Dashes with no space around them, which may only hold a date together: "17-May-2024". */
   const hyphens: number[] = [];
+  /** The same for "24/May/2024". */
+  const slashes: number[] = [];
   let position = 0;
   let spaced = false;
 
@@ -341,28 +362,32 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     } else if ((spaced || lexemes.length === 0) && FRACTION.test(rest)) {
       const [digits] = FRACTION.exec(rest)!;
       push(digits.length, [[{ type: 'number', value: Number(digits), digits: '' }]]);
+    } else if (char === '/' && !spaced && lexemes.length > 0 && /^\/[\p{L}\d]/u.test(rest)) {
+      push(1, [[{ type: 'filler' }]]);
+      slashes.push(lexemes.length - 1);
+    } else if (char === "'" && !spaced && lexemes.length > 0 && !/^'[\p{L}\d]/u.test(rest)) {
+      // The Italian "venerdi'", where the keyboard has no accents.
+      push(1, [[{ type: 'filler' }]]);
     } else if (SNAP.test(rest)) {
       push(1, [[{ type: 'snap' }]]);
     } else if (char === '.' || COMMAS.includes(char)) {
       push(1, [[{ type: 'filler' }]]);
     } else {
       const word = /^\p{L}+/u.exec(rest)?.[0] ?? char;
-      const start = map[position]!;
-      const end = map[position + word.length]!;
-      throw new DateShortcutError(
-        'unknown_word',
-        `"${input.slice(start, end)}" is not part of a date.`,
-        input,
-        start,
-        end - start,
-      );
+      throw unknown(map[position]!, map[position + word.length]!);
     }
   }
+  const stray = slashes.find((i) => !joins(lexemes[i - 1], lexemes[i + 1]));
+  if (stray !== undefined) throw unknown(lexemes[stray]!.start, lexemes[stray]!.end);
   for (const i of hyphens) {
     if (joins(lexemes[i - 1], lexemes[i + 1])) lexemes[i]!.readings.push([{ type: 'filler' }]);
   }
   sortMonths(lexemes);
   return lexemes;
+
+  function unknown(start: number, end: number): DateShortcutError {
+    return new DateShortcutError('unknown_word', `"${input.slice(start, end)}" is not part of a date.`, input, start, end - start);
+  }
 
   function expandShortcut(name: string, shortcut: Shortcut, length: number): void {
     if (depth >= MAX_SHORTCUT_DEPTH) {
