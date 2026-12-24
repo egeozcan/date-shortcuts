@@ -1,0 +1,314 @@
+/** Splits input into lexemes. Every lexeme has one or more readings; the grammar decides between them. */
+
+import { isValidDate } from './calendar';
+import { DateShortcutError } from './errors';
+import type { DateOrder } from './locale';
+import { foldWithMap, isDigit, isLetter } from './text';
+import type { Meaning, Shortcut, Vocabulary } from './vocabulary';
+
+export interface Token {
+  meaning: Meaning;
+  /** Position in the original input. */
+  start: number;
+  end: number;
+  /** Whether white space comes before the token. */
+  spaced: boolean;
+}
+
+export interface Lexeme {
+  readings: Meaning[][];
+  start: number;
+  end: number;
+  spaced: boolean;
+  /** A separator that can only stand between the halves of a range: ".." or a dash. */
+  separator?: boolean;
+}
+
+export const MAX_INPUT_LENGTH = 200;
+const MAX_SHORTCUT_DEPTH = 8;
+
+const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})t(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(z|[+-]\d{2}(?::?\d{2})?)?(?![\d\p{L}])/u;
+const ISO_WEEK = /^(\d{4})-?w(\d{2})(?:-?([1-7]))?(?![\d\p{L}])/u;
+const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/;
+const YEAR_FIRST = /^(\d{4})([./-])(\d{1,2})\2(\d{1,2})(?!\d)/;
+const YEAR_MONTH = /^(\d{4})-(\d{2})(?![\d])/;
+const MONTH_YEAR = /^(\d{1,2})[./](\d{4})(?!\d)/;
+const FULL_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/;
+const DOTTED_DATE = /^(\d{1,2})\. ?(\d{1,2})\. ?(\d{4})(?!\d)/;
+const SHORT_DATE = /^(\d{1,2})([./-])(\d{1,2})(?!\d)/;
+/** In "23.3." the last dot belongs to the date, unless it starts the ".." of a range. */
+const CLOSING_DOT = /^\.(?!\.\s*\S)/;
+/** ".." and the dashes that word processors write; "/" only in ISO 8601 intervals. */
+const SEPARATOR = /^(?:\.\.|[\u2026\u2013\u2014\u2192]|\/ ?\d{4}-)/;
+/** The dot that moves to a workday stands at the end, or at the end of the first half of a range. */
+const SNAP = /^\. ?(?:$|\.\.|[\u2026\u2013\u2014\u2192])/;
+const DECIMAL = /^(\d{1,3})[.,](\d{1,2})(?= ?\p{L})/u;
+
+function number(digits: string): Meaning {
+  return { type: 'number', value: Number(digits), digits };
+}
+
+function shortDate(first: string, second: string, order: DateOrder, year?: string): Meaning {
+  const dayFirst = order === 'dmy';
+  const meaning: Meaning = {
+    type: 'date',
+    day: Number(dayFirst ? first : second),
+    month: Number(dayFirst ? second : first),
+  };
+  if (year !== undefined) {
+    meaning.year = Number(year);
+    if (year.length === 2) meaning.twoDigitYear = true;
+  }
+  return meaning;
+}
+
+function clock(hour: string, minute: string, second = '0'): Meaning & { type: 'clock' } {
+  return { type: 'clock', hour: Number(hour), minute: Number(minute), second: Number(second), padded: hour[0] === '0' };
+}
+
+/** Reads "HHMM" and "HMM" as a time. */
+export function compactClock(digits: string): Meaning {
+  return clock(digits.slice(0, -2), digits.slice(-2));
+}
+
+/** Reads dates typed without separators: 2512, 251224, 25122024 and 20241225, in the order of the locale. */
+export function compactDates(digits: string, order: DateOrder): Meaning[] {
+  if (digits.length === 4) return [shortDate(digits.slice(0, 2), digits.slice(2), order)];
+  if (digits.length === 6) {
+    const [a, b, c] = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)];
+    return [order === 'ymd' ? shortDate(b, c, 'mdy', a) : shortDate(a, b, order, c)];
+  }
+  if (digits.length !== 8) return [];
+  const yearLast = shortDate(digits.slice(0, 2), digits.slice(2, 4), order, digits.slice(4));
+  const yearFirst = shortDate(digits.slice(4, 6), digits.slice(6), 'mdy', digits.slice(0, 4));
+  return (order === 'ymd' ? [yearFirst, yearLast] : [yearLast, yearFirst]).filter(
+    (date) =>
+      date.type === 'date' &&
+      isPlausibleYear(date.year!) &&
+      isValidDate(date.year!, date.month, date.day!),
+  );
+}
+
+/** Four digits on their own only count as a year in this span. */
+export function isPlausibleYear(year: number): boolean {
+  return year >= 1900 && year <= 2199;
+}
+
+/** Matches everything that starts with a digit. */
+function readDigits(rest: string, vocabulary: Vocabulary): { length: number; readings: Meaning[][] } {
+  const { order } = vocabulary;
+  let match = ISO_DATE_TIME.exec(rest);
+  if (match) {
+    const [text, date, hour, minute, second = '00', offset] = match;
+    // ISO 8601 has no am and pm, so this is as unmistakable as a leading zero.
+    const time = { ...clock(hour!, minute!, second), padded: true };
+    const [year, month, day] = date!.split('-').map(Number) as [number, number, number];
+    if (offset === undefined || !isValidDate(year, month, day) || time.hour > 23) {
+      return { length: text.length, readings: [[{ type: 'date', year, month, day }, time]] };
+    }
+    const zone = offset === 'z' ? 'Z' : offset.replace(/^(...):?(\d\d)?$/, (_, h, m = '00') => `${h}:${m}`);
+    const instant = Date.parse(`${date}T${hour}:${minute}:${second}${zone}`);
+    return { length: text.length, readings: [[{ type: 'instant', instant }]] };
+  }
+  match = ISO_WEEK.exec(rest);
+  if (match) {
+    const meaning: Meaning = { type: 'isoWeek', year: Number(match[1]), week: Number(match[2]) };
+    if (match[3]) meaning.weekday = Number(match[3]) % 7;
+    return { length: match[0].length, readings: [[meaning]] };
+  }
+  match = CLOCK.exec(rest);
+  if (match) {
+    const [text, hour, minute, second] = match;
+    return { length: text.length, readings: [[clock(hour!, minute!, second)]] };
+  }
+  match = YEAR_FIRST.exec(rest);
+  if (match) return { length: match[0].length, readings: [[shortDate(match[3]!, match[4]!, 'mdy', match[1])]] };
+  match = YEAR_MONTH.exec(rest);
+  if (match) {
+    return {
+      length: match[0].length,
+      readings: [[{ type: 'date', year: Number(match[1]), month: Number(match[2]) }]],
+    };
+  }
+  match = DOTTED_DATE.exec(rest);
+  if (match) {
+    return { length: match[0].length, readings: [[shortDate(match[1]!, match[2]!, order, match[3])]] };
+  }
+  match = FULL_DATE.exec(rest);
+  if (match) {
+    const [text, a, , b, c] = match;
+    if (order === 'ymd' && c!.length === 2) {
+      return { length: text.length, readings: [[shortDate(b!, c!, 'mdy', a!.padStart(2, '0'))]] };
+    }
+    // With a four-digit year last, no order puts the year first; day before month is the usual one then.
+    return { length: text.length, readings: [[shortDate(a!, b!, order === 'ymd' ? 'dmy' : order, c)]] };
+  }
+  match = MONTH_YEAR.exec(rest);
+  if (match) {
+    return {
+      length: match[0].length,
+      readings: [[{ type: 'date', year: Number(match[2]), month: Number(match[1]) }]],
+    };
+  }
+  match = SHORT_DATE.exec(rest);
+  if (match) {
+    const [text, a, separator, b] = match;
+    const dotted = separator === '.' && CLOSING_DOT.test(rest.slice(text.length));
+    const readings: Meaning[][] = [[shortDate(a!, b!, order)]];
+    if (separator === '-') readings.push([number(a!), { type: 'sign', value: -1 }, number(b!)]);
+    if (separator === '.' && !dotted) {
+      if (b!.length === 2) readings.push([compactClock(a! + b)]);
+      readings.push([{ type: 'number', value: Number(`${a}.${b}`), digits: '' }]);
+    }
+    return { length: text.length + (dotted ? 1 : 0), readings };
+  }
+  match = DECIMAL.exec(rest);
+  if (match) {
+    const value = Number(`${match[1]}.${match[2]}`);
+    return { length: match[0].length, readings: [[{ type: 'number', value, digits: '' }]] };
+  }
+
+  const digits = /^\d+/.exec(rest)![0];
+  const after = rest.slice(digits.length);
+  if (digits.length <= 2) {
+    const suffix = vocabulary.ordinalSuffixes.find((s) => after.startsWith(s) && !isLetter(after[s.length]));
+    const ordinal: Meaning = { type: 'ordinal', value: Number(digits) };
+    // "2d" is two days in Portuguese and "2e" an ordinal in French: units win over ordinal endings.
+    if (suffix !== undefined && !isUnit(suffix, vocabulary)) {
+      return { length: digits.length + suffix.length, readings: [[ordinal]] };
+    }
+    if (vocabulary.ordinalDot && CLOSING_DOT.test(after)) {
+      return { length: digits.length + 1, readings: [[ordinal]] };
+    }
+  }
+  return { length: digits.length, readings: [[number(digits)]] };
+}
+
+function isUnit(word: string, vocabulary: Vocabulary): boolean {
+  return vocabulary.phrases.get(word)?.some((meaning) => meaning.type === 'unit') ?? false;
+}
+
+export interface LexOptions {
+  vocabulary: Vocabulary;
+  /** Today's date in ISO form, for shortcuts that are functions. */
+  today: () => string;
+}
+
+export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
+  if (input.length > MAX_INPUT_LENGTH) {
+    throw new DateShortcutError('syntax', `A date shortcut has at most ${MAX_INPUT_LENGTH} characters.`, input);
+  }
+  const { vocabulary } = options;
+  const { text, map } = foldWithMap(input);
+  const lexemes: Lexeme[] = [];
+  let position = 0;
+  let spaced = false;
+
+  const push = (length: number, readings: Meaning[][], separator?: boolean) => {
+    const lexeme: Lexeme = { readings, start: map[position]!, end: map[position + length]!, spaced };
+    if (separator) lexeme.separator = true;
+    lexemes.push(lexeme);
+    position += length;
+    spaced = false;
+  };
+
+  while (position < text.length) {
+    const char = text[position]!;
+    if (char === ' ') {
+      position++;
+      spaced = true;
+      continue;
+    }
+
+    // Longest phrase first, so "day after tomorrow" is not three words.
+    let length = Math.min(vocabulary.longest, text.length - position);
+    let found = false;
+    for (; length > 0; length--) {
+      const phrase = text.slice(position, position + length);
+      const last = phrase[length - 1]!;
+      const next = text[position + length];
+      if (isLetter(last) && isLetter(next)) continue;
+      if (isDigit(last) && isDigit(next)) continue;
+      // In "Mo..Fr" the first dot belongs to the range, not to the abbreviation.
+      if (last === '.' && !CLOSING_DOT.test(text.slice(position + length - 1))) continue;
+      const shortcut = vocabulary.shortcuts.get(phrase);
+      if (shortcut !== undefined) {
+        expandShortcut(phrase, shortcut, length);
+        found = true;
+        break;
+      }
+      const meanings = vocabulary.phrases.get(phrase);
+      if (meanings) {
+        push(length, meanings.map((meaning) => [meaning]));
+        found = true;
+        break;
+      }
+    }
+    if (found) continue;
+
+    const rest = text.slice(position);
+    if (isDigit(char)) {
+      const { length: digits, readings } = readDigits(rest, vocabulary);
+      push(digits, readings);
+    } else if (char === '+') {
+      push(1, [[{ type: 'sign', value: 1 }]]);
+    } else if (char === '-') {
+      push(1, [[{ type: 'sign', value: -1 }]]);
+    } else if (SEPARATOR.test(rest)) {
+      push(/^\.*/.exec(rest)![0].length || 1, [[{ type: 'to' }]], true);
+    } else if (SNAP.test(rest)) {
+      push(1, [[{ type: 'snap' }]]);
+    } else if (char === '.' || char === ',') {
+      push(1, [[{ type: 'filler' }]]);
+    } else {
+      const word = /^\p{L}+/u.exec(rest)?.[0] ?? char;
+      const start = map[position]!;
+      const end = map[position + word.length]!;
+      throw new DateShortcutError(
+        'unknown_word',
+        `"${input.slice(start, end)}" is not part of a date.`,
+        input,
+        start,
+        end - start,
+      );
+    }
+  }
+  return lexemes;
+
+  function expandShortcut(name: string, shortcut: Shortcut, length: number): void {
+    if (depth >= MAX_SHORTCUT_DEPTH) {
+      throw new RangeError(`The shortcut "${name}" refers to itself.`);
+    }
+    const expansion = typeof shortcut === 'function' ? shortcut({ today: options.today() }) : shortcut;
+    let inner: Lexeme[];
+    try {
+      inner = lex(String(expansion), options, depth + 1);
+    } catch (error) {
+      if (!(error instanceof DateShortcutError)) throw error;
+      throw new RangeError(`The shortcut "${name}" stands for "${expansion}": ${error.message}`);
+    }
+    const start = map[position]!;
+    const end = map[position + length]!;
+    inner.forEach((lexeme, i) => lexemes.push({ ...lexeme, start, end, spaced: i === 0 ? spaced : true }));
+    position += length;
+    spaced = false;
+  }
+}
+
+/** Upper bound for the readings that are tried, so ambiguous words cannot make parsing slow. */
+const MAX_READINGS = 256;
+
+/** All ways to pick one reading per lexeme, starting with the most likely one of each. */
+export function* tokenizations(lexemes: readonly Lexeme[]): Generator<Token[]> {
+  const choice = lexemes.map(() => 0);
+  for (let count = 0; count < MAX_READINGS; count++) {
+    yield lexemes.flatMap(({ readings, start, end, spaced }, i) =>
+      readings[choice[i]!]!.map((meaning, j) => ({ meaning, start, end, spaced: spaced && j === 0 })),
+    );
+    let i = lexemes.length - 1;
+    while (i >= 0 && choice[i] === lexemes[i]!.readings.length - 1) choice[i--] = 0;
+    if (i < 0) return;
+    choice[i]!++;
+  }
+}
+

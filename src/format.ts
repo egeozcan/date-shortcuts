@@ -1,0 +1,104 @@
+/** Formatting through Intl, in a form that the parser reads back. */
+
+import { fromEpochDay, isoDate, pad, toEpochDay, type EpochDay } from './calendar';
+import type { Point, Precision } from './evaluate';
+import type { Locale } from './locale';
+import type { DateResult, FormatOptions, RangeResult } from './types';
+import { DAY_MS } from './zone';
+
+export function isoTime(seconds: number): string {
+  const time = `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}`;
+  return seconds % 60 === 0 ? time : `${time}:${pad(seconds % 60)}`;
+}
+
+export function toDateResult(point: Point, precision: Precision, timeZone: string): DateResult {
+  const time = point.seconds === null ? null : isoTime(point.seconds);
+  const date = isoDate(point.day);
+  return {
+    kind: 'date',
+    date: new Date(point.instant),
+    iso: time === null ? date : `${date}T${time}`,
+    ...fromEpochDay(point.day),
+    time,
+    precision,
+    timeZone,
+  };
+}
+
+function epochDayOf(value: DateResult): EpochDay {
+  return toEpochDay(value.year, value.month, value.day);
+}
+
+/** Formats wall clock values, so the time zone of the result does not matter here. */
+export class Formatter {
+  private readonly cache = new Map<string, Intl.DateTimeFormat>();
+  private relativeFormat: Intl.RelativeTimeFormat | undefined;
+
+  constructor(private readonly locale: Locale) {}
+
+  private write(value: DateResult, style: 'short' | 'long', parts: 'date' | 'monthAndDay' | 'time'): string {
+    if (value.time !== null && value.time.length > 5 && !this.locale.hour12) {
+      // Canadian French writes seconds as "17 h 30 min 05 s", which is hard to type and to read.
+      if (parts === 'time') return value.time;
+      return `${this.write({ ...value, iso: value.iso.slice(0, 10), time: null }, style, parts)}, ${value.time}`;
+    }
+    const key = `${style} ${parts} ${value.time?.length}`;
+    let formatter = this.cache.get(key);
+    if (!formatter) {
+      const options: Intl.DateTimeFormatOptions = { timeZone: 'UTC', calendar: 'gregory', numberingSystem: 'latn' };
+      if (parts !== 'time') Object.assign(options, { weekday: style, month: style, day: 'numeric' });
+      if (parts === 'date') options.year = 'numeric';
+      if (value.time !== null) {
+        options.hour = 'numeric';
+        options.minute = '2-digit';
+        options.hourCycle = this.locale.hour12 ? 'h12' : 'h23';
+        if (value.time.length > 5) options.second = '2-digit';
+      }
+      formatter = new Intl.DateTimeFormat(this.locale.tag, options);
+      this.cache.set(key, formatter);
+    }
+    // Appending "Z" formats the wall clock as if it were UTC, in the UTC formatter.
+    return formatter.format(new Date(`${value.iso}${value.time === null ? 'T00:00' : ''}Z`));
+  }
+
+  date(value: DateResult, { style = 'short' }: FormatOptions = {}): string {
+    return this.write(value, style, 'date');
+  }
+
+  /** Leaves out what both ends have in common: the year, or the day if they are times of the same day. */
+  range({ start, end }: RangeResult, { style = 'short' }: FormatOptions = {}): string {
+    if (start.iso === end.iso) return this.write(start, style, 'date');
+    if (start.time !== null && end.time !== null && epochDayOf(start) === epochDayOf(end)) {
+      return `${this.write(start, style, 'date')} – ${this.write(end, style, 'time')}`;
+    }
+    const isSameYear = start.time === null && end.time === null && start.year === end.year;
+    return `${this.write(start, style, isSameYear ? 'monthAndDay' : 'date')} – ${this.write(end, style, 'date')}`;
+  }
+
+  /** The length of a range: "7 days", "2 hours". */
+  length({ start, end, until }: RangeResult): string {
+    const isTimed = start.time !== null && end.time !== null;
+    const minutes = (until.getTime() - start.date.getTime()) / 60_000;
+    if (isTimed && minutes < 1440) return minutes % 60 === 0 ? this.unit(minutes / 60, 'hour') : this.unit(minutes, 'minute');
+    return this.unit(isTimed ? Math.round(minutes / 1440) : epochDayOf(end) - epochDayOf(start) + 1, 'day');
+  }
+
+  private unit(value: number, unit: 'minute' | 'hour' | 'day'): string {
+    return new Intl.NumberFormat(this.locale.tag, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
+  }
+
+  distance(value: DateResult, today: EpochDay, now: number): string {
+    this.relativeFormat ??= new Intl.RelativeTimeFormat(this.locale.tag, { numeric: 'auto' });
+    const days = epochDayOf(value) - today;
+    if (value.time !== null && Math.abs(value.date.getTime() - now) < DAY_MS / 2) {
+      const minutes = Math.round((value.date.getTime() - now) / 60_000);
+      if (Math.abs(minutes) < 60) return this.relativeFormat.format(minutes, 'minute');
+      return this.relativeFormat.format(Math.round(minutes / 60), 'hour');
+    }
+    const distance = Math.abs(days);
+    if (distance < 14) return this.relativeFormat.format(days, 'day');
+    if (distance < 60) return this.relativeFormat.format(Math.round(days / 7), 'week');
+    if (distance < 540) return this.relativeFormat.format(Math.round(days / 30.44), 'month');
+    return this.relativeFormat.format(Math.round(days / 365.25), 'year');
+  }
+}

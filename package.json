@@ -1,7 +1,7 @@
 {
   "name": "date-shortcut-parser",
   "version": "1.0.3",
-  "description": "A lightweight and powerful TypeScript library for parsing human-readable date shortcuts into `Date` objects.",
+  "description": "Type \"next fri 5pm\", \"last 7 days\" or \"in 3 Tagen\": a date parser with real completion, for dates and ranges in eight languages, and an input element that uses it.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/egeozcan/date-shortcuts#readme",
@@ -31,16 +31,59 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./core": {
+      "import": {
+        "types": "./dist/core.d.ts",
+        "default": "./dist/core.js"
+      },
+      "require": {
+        "types": "./dist/core.d.cts",
+        "default": "./dist/core.cjs"
+      }
+    },
+    "./element": {
+      "import": {
+        "types": "./dist/element.d.ts",
+        "default": "./dist/element.js"
+      },
+      "require": {
+        "types": "./dist/element.d.cts",
+        "default": "./dist/element.cjs"
+      }
+    },
+    "./locales/*": {
+      "import": {
+        "types": "./dist/locales/*.d.ts",
+        "default": "./dist/locales/*.js"
+      },
+      "require": {
+        "types": "./dist/locales/*.d.cts",
+        "default": "./dist/locales/*.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
+  "sideEffects": [
+    "./dist/element.js",
+    "./dist/element.cjs",
+    "./src/element.ts"
+  ],
   "keywords": [
     "date",
     "time",
+    "datetime",
+    "date range",
     "parser",
     "shortcut",
-    "datetime",
     "natural language",
-    "date-parsing",
+    "autocomplete",
+    "completion",
+    "suggestions",
+    "date input",
+    "date picker",
+    "web component",
+    "custom element",
+    "i18n",
     "typescript"
   ],
   "engines": {
@@ -53,8 +96,10 @@
     "build": "tsdown",
     "prepublishOnly": "npm run build",
     "dev": "tsdown --watch",
-    "test": "vitest run",
-    "test:watch": "vitest watch",
+    "demo": "vite demo",
+    "test": "vitest run --project unit",
+    "test:watch": "vitest watch --project unit",
+    "test:browser": "vitest run --project browser",
     "test:dist": "node scripts/smoke-test.mjs",
     "typecheck": "tsc --noEmit",
     "release": "bumpp && npm publish"
@@ -62,8 +107,10 @@
   "devDependencies": {
     "@types/node": "^22.15.17",
     "bumpp": "^10.1.0",
+    "playwright-core": "1.63",
     "tsdown": "^0.11.9",
     "typescript": "^5.8.3",
+    "vite": "^7.3.8",
     "vitest": "^3.1.3"
   }
 }

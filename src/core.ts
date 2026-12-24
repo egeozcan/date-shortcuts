@@ -1,0 +1,333 @@
+/** The engine: options, limits and the public methods. */
+
+import {
+  MAX_DAY, fromEpochDay, isoDate, parseIsoDate, type EpochDay, type SnapDirection, type WorkCalendar,
+} from './calendar';
+import { DateShortcutError } from './errors';
+import type { Context, Point, Prefer } from './evaluate';
+import { Formatter, toDateResult } from './format';
+import { MAX_STEPS } from './grammar';
+import { lex, type Lexeme } from './lexer';
+import { regionalize, type DayPart, type Locale } from './locale';
+import { readDate, readRange, type RangeReading, type ReadOptions } from './read';
+import { Suggester, type Session } from './suggest';
+import type {
+  DateResult, DateShortcuts, DateShortcutsOptions, FormatOptions, ParseResult, RangeResult, SuggestOptions, Suggestion,
+} from './types';
+import { createVocabulary, type Times, type Vocabulary } from './vocabulary';
+import { resolveTimeZone, toInstant, toWallClock } from './zone';
+
+const DAY_PARTS: Record<DayPart, string> = {
+  morning: '09:00',
+  noon: '12:00',
+  afternoon: '15:00',
+  evening: '18:00',
+  night: '20:00',
+  midnight: '00:00',
+  endOfDay: '23:59',
+};
+
+type LocaleResolver = (locale: string | Locale | undefined) => Locale;
+
+function parseTimeOption(name: string, value: string): number {
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+  const [hour, minute, second] = [Number(match?.[1]), Number(match?.[2]), Number(match?.[3] ?? 0)];
+  if (!match || hour > 23 || minute > 59 || second > 59) {
+    throw new RangeError(`${name}: "${value}" is not a time such as "09:00".`);
+  }
+  return hour * 3600 + minute * 60 + second;
+}
+
+function oneOf<T extends string>(name: string, value: T | undefined, allowed: readonly T[]): T {
+  if (value === undefined) return allowed[0]!;
+  if (!allowed.includes(value)) throw new RangeError(`${name}: "${value}" is not one of ${allowed.join(', ')}.`);
+  return value;
+}
+
+function createCalendar({ weekend = [6, 0], holidays }: DateShortcutsOptions): WorkCalendar {
+  const days = new Set(weekend);
+  if ([...days].some((day) => !Number.isInteger(day) || day < 0 || day > 6) || days.size > 6) {
+    throw new RangeError('weekend: expected up to six days of the week, 0 (Sunday) to 6 (Saturday).');
+  }
+  if (holidays === undefined) return { weekend: days, isHoliday: null };
+  if (typeof holidays === 'function') {
+    return { weekend: days, isHoliday: (day) => holidays(isoDate(day)) };
+  }
+  const dates = new Set<EpochDay>();
+  for (const holiday of holidays) {
+    const day = parseIsoDate(holiday);
+    if (day === null) throw new RangeError(`holidays: "${holiday}" is not a date such as "2024-12-25".`);
+    dates.add(day);
+  }
+  return { weekend: days, isHoliday: (day) => dates.has(day) };
+}
+
+class Engine implements DateShortcuts {
+  readonly locale: Locale;
+  readonly timeZone: string;
+  private readonly vocabulary: Vocabulary;
+  private readonly calendar: WorkCalendar;
+  private readonly prefer: Prefer;
+  private readonly snap: SnapDirection;
+  private readonly weekStart: number;
+  private readonly defaultTime: number | null;
+  private readonly endOfDay: number;
+  private readonly allowTime: boolean;
+  private readonly formatter: Formatter;
+  private readonly suggester: Suggester;
+
+  private limits: { now: number; min: Point | null; max: Point | null } | undefined;
+
+  constructor(
+    private readonly options: DateShortcutsOptions,
+    private readonly resolveLocale: LocaleResolver,
+  ) {
+    const locale = resolveLocale(options.locale);
+    const { defaultTime, weekStart = locale.weekStart, shortcuts = {}, dayParts = {} } = options;
+    const times = {} as Times;
+    for (const part of Object.keys(DAY_PARTS) as DayPart[]) {
+      times[part] = parseTimeOption(`dayParts.${part}`, dayParts[part] ?? DAY_PARTS[part]);
+    }
+    if (!Number.isInteger(weekStart) || weekStart < 0 || weekStart > 6) {
+      throw new RangeError('weekStart: expected 0 (Sunday) to 6 (Saturday).');
+    }
+    this.locale = locale;
+    this.timeZone = resolveTimeZone(options.timeZone);
+    this.calendar = createCalendar(options);
+    this.prefer = oneOf('prefer', options.prefer, ['future', 'past', 'nearest', 'current']);
+    this.snap = oneOf('snap', options.snap, ['nearest', 'next', 'previous']);
+    this.weekStart = weekStart;
+    this.defaultTime = defaultTime ? parseTimeOption('defaultTime', defaultTime) : null;
+    this.endOfDay = times.endOfDay;
+    this.allowTime = options.allowTime ?? true;
+    if (!this.allowTime && this.defaultTime !== null) {
+      throw new RangeError('defaultTime: has no use when allowTime is false.');
+    }
+    this.vocabulary = createVocabulary(locale, shortcuts, times);
+    this.formatter = new Formatter(locale);
+    this.suggester = new Suggester(locale, this.vocabulary, Object.keys(shortcuts));
+
+    // Mistakes in the options should surface here, not when the first user types something.
+    const context = this.context();
+    for (const [name, value] of Object.entries(shortcuts)) {
+      if (typeof value !== 'string') continue;
+      const reading = readRange(this.lex(name, context), context, this.readOptions(name, true));
+      if (reading instanceof DateShortcutError) {
+        throw new RangeError(`shortcuts: "${name}" stands for "${value}", which is not a date: ${reading.message}`);
+      }
+    }
+    this.limitsAt(context);
+  }
+
+  private context(): Context {
+    const { now = Date.now } = this.options;
+    const current = Number(typeof now === 'function' ? now() : now);
+    if (!Number.isFinite(current)) throw new RangeError('now: this is not a valid date.');
+    const instant = Math.floor(current / 60_000) * 60_000;
+    const wall = toWallClock(instant, this.timeZone);
+    return {
+      now: instant,
+      today: wall.day,
+      nowSeconds: wall.seconds,
+      timeZone: this.timeZone,
+      weekStart: this.weekStart,
+      calendar: this.calendar,
+      snap: this.snap,
+      prefer: this.prefer,
+      defaultTime: this.defaultTime,
+      endOfDay: this.endOfDay,
+    };
+  }
+
+  private readOptions(input: string, allowTime = this.allowTime): ReadOptions {
+    const { order, hour12 } = this.locale;
+    return { input, order, hour12, allowTime, budget: { steps: MAX_STEPS } };
+  }
+
+  private lex(input: string, context: Context): Lexeme[] {
+    const lexemes = lex(input, { vocabulary: this.vocabulary, today: () => isoDate(context.today) });
+    if (lexemes.length === 0) throw new DateShortcutError('empty', 'Nothing was typed.', input);
+    return lexemes;
+  }
+
+  /** Resolves `min` or `max`. Relative limits move along with the current time. */
+  private limit(name: 'min' | 'max', context: Context): Point | null {
+    const value = this.options[name];
+    if (value === undefined || value === '') return null;
+    let reading: RangeReading | DateShortcutError;
+    try {
+      reading = readRange(this.lex(value, context), { ...context, defaultTime: null }, this.readOptions(value, true));
+    } catch (error) {
+      if (!(error instanceof DateShortcutError)) throw error;
+      reading = error;
+    }
+    if (reading instanceof DateShortcutError) {
+      throw new RangeError(`${name}: "${value}" is not a date: ${reading.message}`);
+    }
+    return name === 'min' ? reading.start : reading.end;
+  }
+
+  private limitsAt(context: Context): { min: Point | null; max: Point | null } {
+    if (this.limits?.now !== context.now) {
+      this.limits = { now: context.now, min: this.limit('min', context), max: this.limit('max', context) };
+    }
+    return this.limits;
+  }
+
+  private checkLimits({ start, end }: RangeReading, context: Context, input: string): void {
+    const below = (point: Point, limit: Point) =>
+      limit.seconds === null ? point.day < limit.day : endInstant(point, context) < limit.instant;
+    const above = (point: Point, limit: Point) =>
+      limit.seconds === null ? point.day > limit.day : point.instant > limit.instant;
+    const { min, max } = this.limitsAt(context);
+    if (min && below(start, min)) {
+      const limit = this.format(toDateResult(min, 'day', this.timeZone));
+      throw new DateShortcutError('too_early', `The earliest date is ${limit}.`, input, 0, input.length, limit);
+    }
+    if (max && above(end, max)) {
+      const limit = this.format(toDateResult(max, 'day', this.timeZone));
+      throw new DateShortcutError('too_late', `The latest date is ${limit}.`, input, 0, input.length, limit);
+    }
+  }
+
+  parse(input: string): DateResult {
+    const context = this.context();
+    try {
+      return this.dateAt(input, context);
+    } catch (error) {
+      // "mon - fri" is not nonsense, it is just not a single date.
+      if (error instanceof DateShortcutError && error.code === 'syntax' && attempt(() => this.rangeAt(input, context)).ok) {
+        throw unexpectedRange(input);
+      }
+      throw error;
+    }
+  }
+
+  parseRange(input: string): RangeResult {
+    return this.rangeAt(input, this.context());
+  }
+
+  private dateAt(input: string, context: Context): DateResult {
+    const reading = readDate(this.lex(input, context), { context }, this.readOptions(input));
+    if (reading instanceof DateShortcutError) throw reading;
+    if (reading.isSpan) throw unexpectedRange(input);
+    this.checkLimits({ start: reading.start, end: reading.start }, context, input);
+    return toDateResult(reading.start, reading.precision, this.timeZone);
+  }
+
+  private rangeAt(input: string, context: Context): RangeResult {
+    // A default time is meant for appointments; a range of days covers them from start to end.
+    const reading = readRange(this.lex(input, context), { ...context, defaultTime: null }, this.readOptions(input));
+    if (reading instanceof DateShortcutError) throw reading;
+    this.checkLimits(reading, context, input);
+    const precision = (point: Point) => (point.seconds === null ? 'day' : 'minute');
+    const start = toDateResult(reading.start, precision(reading.start), this.timeZone);
+    const end = toDateResult(reading.end, precision(reading.end), this.timeZone);
+    return {
+      kind: 'range',
+      start,
+      end,
+      until: new Date(endInstant(reading.end, context)),
+      iso: `${start.iso}/${end.iso}`,
+      timeZone: this.timeZone,
+    };
+  }
+
+  safeParse(input: string): ParseResult<DateResult> {
+    return attempt(() => this.parse(input));
+  }
+
+  safeParseRange(input: string): ParseResult<RangeResult> {
+    return attempt(() => this.parseRange(input));
+  }
+
+  suggest(input: string, options?: SuggestOptions): Suggestion<DateResult>[] {
+    return this.suggester.suggest(input, 'date', this.session(), options);
+  }
+
+  suggestRange(input: string, options?: SuggestOptions): Suggestion<RangeResult>[] {
+    return this.suggester.suggest(input, 'range', this.session(), options);
+  }
+
+  /** Everything a list of suggestions needs, tied to one moment so that all of them agree on "today". */
+  private session(): Session {
+    const context = this.context();
+    const { year, month } = fromEpochDay(context.today);
+    const cache = new Map<string, DateResult | RangeResult | null>();
+    return {
+      today: context.today,
+      month,
+      year,
+      read: (text, mode) => {
+        const key = `${mode} ${text}`;
+        let result = cache.get(key);
+        if (result === undefined) {
+          const parsed = attempt(() => (mode === 'range' ? this.rangeAt(text, context) : this.dateAt(text, context)));
+          result = parsed.ok ? parsed.value : null;
+          cache.set(key, result);
+        }
+        return result;
+      },
+      format: (result) => this.format(result),
+      hint: (result) => this.hintAt(result, context),
+    };
+  }
+
+  format(value: DateResult | RangeResult, options?: FormatOptions): string {
+    return value.kind === 'range' ? this.formatter.range(value, options) : this.formatter.date(value, options);
+  }
+
+  hint(value: DateResult | RangeResult): string {
+    return this.hintAt(value, this.context());
+  }
+
+  private hintAt(value: DateResult | RangeResult, { today, now }: Context): string {
+    if (value.kind === 'date') return this.formatter.distance(value, today, now);
+    const isMoment = value.until.getTime() === value.start.date.getTime();
+    return isMoment ? this.formatter.distance(value.start, today, now) : this.formatter.length(value);
+  }
+
+  with(options: DateShortcutsOptions): DateShortcuts {
+    return new Engine({ ...this.options, ...options }, this.resolveLocale);
+  }
+}
+
+/** The first moment after a point: the next midnight for a day, the moment itself for a time. */
+function endInstant(point: Point, context: Context): number {
+  if (point.seconds !== null) return point.instant;
+  return toInstant({ day: Math.min(point.day, MAX_DAY) + 1, seconds: 0 }, context.timeZone);
+}
+
+function unexpectedRange(input: string): DateShortcutError {
+  return new DateShortcutError('unexpected_range', 'This is a range, not a single date.', input);
+}
+
+function attempt<T>(run: () => T): ParseResult<T> {
+  try {
+    return { ok: true, value: run() };
+  } catch (error) {
+    if (error instanceof DateShortcutError) return { ok: false, error };
+    throw error;
+  }
+}
+
+/** Creates the function `createDateShortcuts` for a set of languages. The first one is the default. */
+export function createFactory(...locales: Locale[]): (options?: DateShortcutsOptions) => DateShortcuts {
+  const resolve: LocaleResolver = (locale) => {
+    if (typeof locale === 'object') return locale;
+    if (locale === undefined) return locales[0]!;
+    let language: string;
+    try {
+      language = new Intl.Locale(locale).language;
+    } catch {
+      throw new RangeError(`locale: "${locale}" is not a language tag such as "en-GB".`);
+    }
+    const base = locales.find((candidate) => new Intl.Locale(candidate.tag).language === language);
+    if (!base) {
+      const known = locales.map(({ tag }) => tag).join(', ');
+      throw new RangeError(`locale: there is no vocabulary for "${locale}", only for ${known}. See defineLocale.`);
+    }
+    return regionalize(base, locale);
+  };
+  return (options = {}) => new Engine(options, resolve);
+}
