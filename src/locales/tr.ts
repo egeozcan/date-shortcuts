@@ -69,6 +69,7 @@ export const tr = defineLocale({
     dayBeforeYesterday: ['evvelsi gün', 'evvelki gün', 'önceki gün'],
     next: ['gelecek', 'bir sonraki', 'sonraki'],
     coming: ['önümüzdeki'],
+    afterNext: ['öbür'],
     last: ['geçen', 'son', 'önceki', 'bir önceki', 'geçtiğimiz'],
     this: ['bu'],
     ago: ['önce', 'evvel'],
@@ -121,7 +122,7 @@ export const tr = defineLocale({
     'yılın geri kalanı': 'bugün - eoy', 'günün geri kalanı': 'şimdi - eod',
     ...ablatives(), ...hourForms(), haftaya: 'gelecek hafta', 'gelecek haftaya': 'gelecek hafta', 'bu gece': 'bugün gece', 'bu sabah': 'bugün sabah', 'yarım saat': '30 dakika',
     'çeyrek saat': '15 dakika', başından: 'başı dan', sonundan: 'sonu dan', ortasından: 'ortası dan', 'haftaya bugün': '7 gün sonra',
-    seneye: 'gelecek yıl', 'öbür hafta': '2 hafta sonra',
+    seneye: 'gelecek yıl',
   },
   phrases: [
     'bugün', 'yarın', '{weekday}', 'gelecek {weekday}', 'gelecek hafta', 'gelecek ay', 'ay sonu',
@@ -138,7 +139,7 @@ export const tr = defineLocale({
     'gelecek ayın ilk iş günü', 'önceki iş günü', 'geçen hafta sonu', 'geçen çeyrek',
     'ayın son günü', 'gelecek ayın ilk günü', 'önümüzdeki {weekday}', 'önümüzdeki hafta', 'bir gün sonra',
     'bir hafta sonra', 'bir ay sonra', 'bir yıl sonra', 'bir saat sonra', 'yarım saat sonra', 'bir gün', 'bir hafta',
-    'bir ay', 'bir yıl', 'bir gün önce', 'bir hafta önce', 'bir ay önce', 'bir yıl önce', 'bir saat önce', 'haftaya {weekday}', 'haftaya bugün',
+    'bir ay', 'bir yıl', 'bir gün önce', 'bir hafta önce', 'bir ay önce', 'bir yıl önce', 'bir saat önce', '{n} saat önce', '{n} dakika önce', 'haftaya {weekday}', 'haftaya bugün',
   ],
   rangePhrases: [
     'bu hafta', 'son 7 gün', 'bu ay', 'son {n} gün', 'geçen hafta', 'geçen ay', 'son 30 gün', 'gelecek hafta',

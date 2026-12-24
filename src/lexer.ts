@@ -329,7 +329,9 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
       // In "Mo..Fr" the first dot belongs to the range, not to the abbreviation.
       if (last === '.' && !CLOSING_DOT.test(text.slice(position + length - 1))) continue;
       const shortcut = vocabulary.shortcuts.get(phrase);
-      if (shortcut !== undefined) {
+      // In "1 hora y media", the "hora y media" is no word of its own.
+      const isCounted = typeof shortcut === 'string' && /^\d/.test(shortcut) && lexemes.at(-1)?.readings.some(([first]) => first?.type === 'number');
+      if (shortcut !== undefined && !isCounted) {
         expandShortcut(phrase, shortcut, length);
         found = true;
         break;

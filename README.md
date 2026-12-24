@@ -185,7 +185,7 @@ Some phrases have no single right meaning. These are the choices made here:
 - **`2 weeks starting monday`** is a range. Where a single date is expected, it is the day after its end.
 - **`the 2 weeks before june 5`** are a range of 14 days up to June 4, and `2 weeks before june 5` is a single day.
 - **`july 4th weekend`** is the weekend closest to July 4, and `weekend of dec 25` works the same way. `june 1st weekend` and `may 3rd weekend` are the first and the third one of the month.
-- **`monday 2 weeks ago`** is the Monday closest to that day, and so is `friday in 3 months`. `friday in 2 weeks` counts from the coming Friday, as `2 weeks from friday` does. `may 10 a year ago` is about last year.
+- **`monday 2 weeks ago`** is the Monday closest to that day, and so are `friday in 3 months` and `friday in 10 days`. `friday in 2 weeks` counts from the coming Friday, as `2 weeks from friday` does. `may 10 a year ago` is about last year.
 - **`m` means months**, except next to a time: `+3m`, but `+1h30m`, `5pm +30m`, `now-15m` and `9am for 45m`. `min` always means minutes.
 - **Four digits are a day** if they can be one: `0930` is September 30, `1730` is a time, and so is `mon 0930`. Completion offers `09:30` as well.
 - **Hours without am or pm** are in the afternoon from 1 to 6 where people use am and pm: `tomorrow at 5` is 17:00. `05:00` and `5am` are in the morning, and other locales always count to 24.
@@ -201,6 +201,7 @@ Some phrases have no single right meaning. These are the choices made here:
 - **The first half of a month** ends on the 15th, and `mid june` is that day too. `middle of the week` is Wednesday, or whatever is in the middle of the workdays.
 - **Amounts in a range** count from its start: `jun 1 .. +2w`. If the start is an amount too, both count from today: `-7d .. +7d`.
 - **A time without a day** is today, even if it has passed.
+- **`2 hours` counts from now**, like `in 2 hours`, so `2 hours tomorrow` is an error. `tomorrow at 2` is a time.
 - **`12 in the morning` is noon**, and so are its translations, such as `12 de la mañana`. `12am` is midnight.
 - **Midnight is where a day begins**: `friday midnight` is the first moment of Friday.
 - **A number after a month and a day** is a year if it has two digits: `may 17 24`. `may 17 at 10` is an hour.
@@ -226,7 +227,7 @@ It takes a few milliseconds on a desktop computer, so there is no need to delay 
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 87 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 90 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -263,7 +264,7 @@ Attributes have a property of the same name, such as `timeZone` for `time-zone` 
 
 The field never takes a date that nobody asked for. While you type, a suggestion is only highlighted if it continues your text. A corrected typing mistake is offered in the list, but it has to be chosen: with a click, with the arrow keys, or with Enter twice. Clicking elsewhere takes what the arrow keys have highlighted, or else the text exactly as it is. If that is not a date, or not an allowed one, it stays in the field, with a message in the language of the locale.
 
-A date in the field can be edited in place. Changing the 24 in `Fri, May 24, 2024` to 25 is enough; the field corrects the weekday, which it wrote itself.
+A date in the field can be edited in place. Changing the 24 in `Fri, May 24, 2024` to 25 is enough; the field corrects the weekday, which it wrote itself. If the year is deleted on the way, as in `Fri, May 25`, it stays the same, unless the date would be over by now and was not before.
 
 Style it with the custom properties `--date-shortcut-accent`, `-accent-text`, `-background`, `-text`, `-muted`, `-border`, `-error` and `-radius`, and with `::part()`: `field`, `input`, `ghost`, `hint`, `list`, `option`, `option-text`, `option-typed`, `option-label`, `option-hint`, `message`. The completion behind the text, `ghost`, takes its font and padding from `input`. By default it follows the font and the color scheme of the page.
 
@@ -388,7 +389,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 77 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 59 kB for one:
+`createDateShortcuts` contains all languages, about 78 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 61 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';

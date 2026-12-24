@@ -11,6 +11,7 @@ import { createDateShortcuts } from './index';
 import { DateShortcutError, type DateShortcutErrorCode } from './errors';
 import { styles } from './element-styles';
 import { fold } from './text';
+import { DAY_MS } from './zone';
 import type { DateResult, DateShortcuts, DateShortcutsOptions, RangeResult, Suggestion } from './types';
 
 export type DateShortcutInputMode = 'date' | 'datetime' | 'range' | 'datetime-range';
@@ -64,7 +65,8 @@ function isMismatch(result: unknown): boolean {
 
 /** How many engines are kept for the fields that need the same one, as in a table with a date in every row. */
 const MAX_ENGINES = 20;
-const engines = new Map<string, DateShortcuts>();
+/** With the errors of options that nothing can be made of, because that takes as long to find out. */
+const engines = new Map<string, DateShortcuts | { error: unknown }>();
 
 /** Engines keep nothing about a field, so all that have the same options can share one, and its words with others. */
 function engineFor({ min, max, ...options }: DateShortcutsOptions): DateShortcuts {
@@ -73,19 +75,37 @@ function engineFor({ min, max, ...options }: DateShortcutsOptions): DateShortcut
 }
 
 function engineWithoutLimits(options: DateShortcutsOptions): DateShortcuts {
-  let isPlain = true;
-  const key = JSON.stringify(options, (_, value: unknown) => {
-    if (typeof value === 'function' || (typeof value === 'object' && value !== null && !isPlainObject(value))) isPlain = false;
-    return value;
-  });
-  if (!isPlain) return createDateShortcuts(options);
+  const key = keyOf(options);
+  if (key === null) return createDateShortcuts(options);
   let engine = engines.get(key);
   if (!engine) {
-    engine = createDateShortcuts(options);
+    try {
+      engine = createDateShortcuts(options);
+    } catch (error) {
+      engine = { error };
+    }
     if (engines.size >= MAX_ENGINES) engines.clear();
     engines.set(key, engine);
   }
+  if ('error' in engine) throw engine.error;
   return engine;
+}
+
+const functionIds = new WeakMap<object, number>();
+let lastId = 0;
+
+/** The same text for options that mean the same, and null where nothing can tell. */
+function keyOf(options: DateShortcutsOptions): string | null {
+  let isPlain = true;
+  const key = JSON.stringify(options, (_, value: unknown) => {
+    if (typeof value === 'function') {
+      if (!functionIds.has(value)) functionIds.set(value, ++lastId);
+      return `\0${functionIds.get(value)}`;
+    }
+    if (typeof value === 'object' && value !== null && !isPlainObject(value)) isPlain = false;
+    return value;
+  });
+  return isPlain ? key : null;
 }
 
 function isPlainObject(value: object): boolean {
@@ -129,8 +149,29 @@ function isInEnglish({ locale }: DateShortcutsOptions): boolean {
   return /^en\b/i.test((typeof locale === 'string' ? locale : locale?.tag) ?? '');
 }
 
-/** Turns an English text into a function that returns its current date, or null if it says nothing in English either. */
-function translate(text: string, wanted: 'min' | 'max' | DateShortcutInputMode, options: DateShortcutsOptions): (() => string) | null {
+type Wanted = 'min' | 'max' | DateShortcutInputMode;
+
+const MAX_TRANSLATIONS = 200;
+const translations = new Map<string, (() => string) | null>();
+
+/**
+ * Turns an English text into a function that returns its current date, or null if it says nothing in English either.
+ * It is the same function for the same text, so that fields with the same options still share an engine.
+ */
+function translate(text: string, wanted: Wanted, options: DateShortcutsOptions): (() => string) | null {
+  const key = keyOf(options);
+  if (key === null) return translationOf(text, wanted, options);
+  const name = `${wanted} ${text} ${key}`;
+  let result = translations.get(name);
+  if (result === undefined) {
+    result = translationOf(text, wanted, options);
+    if (translations.size >= MAX_TRANSLATIONS) translations.clear();
+    translations.set(name, result);
+  }
+  return result;
+}
+
+function translationOf(text: string, wanted: Wanted, options: DateShortcutsOptions): (() => string) | null {
   const english = inEnglish({ ...options, allowTime: true });
   if (wanted.startsWith('date') && !wanted.endsWith('range') && english.safeParse(text).ok) return () => english.parse(text).iso;
   if (!english.safeParseRange(text).ok) return null;
@@ -151,6 +192,26 @@ function isAmbiguous(text: string, options: DateShortcutsOptions): boolean {
   return Boolean(own?.ok && english?.ok && own.value.iso !== english.value.iso);
 }
 
+const wrappers = new WeakMap<object, Map<string, () => string>>();
+
+/** What a function returns is read in English as well, like the texts in the options. */
+function translateFunction<T extends unknown[]>(get: (...args: T) => string, wanted: Wanted, options: DateShortcutsOptions, isPageLocale: boolean): (...args: T) => string {
+  const key = keyOf(options);
+  const known = wrappers.get(get) ?? new Map<string, () => string>();
+  const name = `${wanted} ${isPageLocale} ${key}`;
+  const result = key === null ? undefined : (known.get(name) as ((...args: T) => string) | undefined);
+  if (result) return result;
+  const plain = { ...options, min: undefined, max: undefined, allowTime: true, defaultTime: undefined };
+  const wrapper = (...args: T): string => {
+    const text = get(...args);
+    if (!text) return text;
+    const isKnown = engineFor({ ...plain, shortcuts: undefined }).safeParseRange(text).ok && !(isPageLocale && isAmbiguous(text, plain));
+    return isKnown ? text : (translate(text, wanted, options)?.() ?? text);
+  };
+  wrappers.set(get, known.set(name, wrapper as () => string));
+  return wrapper;
+}
+
 /** The text of a label without the parts that are hidden from screen readers. The label itself may be hidden. */
 function visibleText(element: Element): string {
   return [...element.childNodes].map((node) => {
@@ -166,7 +227,22 @@ const POINTER_EVENTS = [...PRESSES, 'pointerup', 'pointercancel', 'mouseup'];
 // Lets the module load where there is no DOM, as in server-side rendering.
 const BaseElement = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
 
-let sheet: CSSStyleSheet | undefined;
+const sheets = new WeakMap<Document, CSSStyleSheet>();
+
+/** A document only takes style sheets that were made for it. */
+function addStyles(root: ShadowRoot): void {
+  const { ownerDocument } = root;
+  const { defaultView } = ownerDocument;
+  // Nothing shows a document without a window.
+  if (!defaultView) return;
+  let sheet = sheets.get(ownerDocument);
+  if (!sheet) {
+    sheet = new defaultView.CSSStyleSheet();
+    sheet.replaceSync(styles);
+    sheets.set(ownerDocument, sheet);
+  }
+  root.adoptedStyleSheets = [sheet];
+}
 
 function part<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -257,6 +333,7 @@ export class DateShortcutInputElement extends BaseElement {
   /** The same engine for values that a script or the page gives, and without a check of the weekday. */
   #english: DateShortcuts | undefined;
   #lenient: DateShortcuts | undefined;
+  #yearly: { year: number; readers: readonly DateShortcuts[] } | undefined;
   /** The options that both are made of, which may be fewer than those given. */
   #used: DateShortcutsOptions = {};
   #result: Result | null = null;
@@ -311,11 +388,7 @@ export class DateShortcutInputElement extends BaseElement {
     super();
     this.#internals = this.attachInternals();
     const root = this.attachShadow({ mode: 'open', delegatesFocus: true });
-    if (!sheet) {
-      sheet = new CSSStyleSheet();
-      sheet.replaceSync(styles);
-    }
-    root.adoptedStyleSheets = [sheet];
+    addStyles(root);
 
     this.#field = part('div', 'field');
     this.#ghost = part('div', 'ghost', { 'aria-hidden': 'true' });
@@ -420,6 +493,10 @@ export class DateShortcutInputElement extends BaseElement {
     DateShortcutInputElement.#connected.add(this);
     DateShortcutInputElement.#watchLanguage();
     this.#watchHosts();
+  }
+
+  adoptedCallback(): void {
+    addStyles(this.shadowRoot!);
   }
 
   disconnectedCallback(): void {
@@ -638,7 +715,7 @@ export class DateShortcutInputElement extends BaseElement {
   get dates(): DateShortcuts {
     if (!this.#dates) {
       this.#dates = this.#createEngine();
-      this.#english = this.#lenient = undefined;
+      this.#english = this.#lenient = this.#yearly = undefined;
       // Screen readers and hyphenation go by the language of the words, which may not be that of the page.
       const { tag } = this.#dates.locale;
       const dir = isRightToLeft(tag) ? 'rtl' : 'ltr';
@@ -790,7 +867,7 @@ export class DateShortcutInputElement extends BaseElement {
 
   #preferEnglish(options: DateShortcutsOptions): void {
     if (isInEnglish(options)) return;
-    const read = (text: unknown, wanted: 'min' | 'max' | DateShortcutInputMode) => {
+    const read = (text: unknown, wanted: Wanted) => {
       try {
         return typeof text === 'string' && isAmbiguous(text, options) ? translate(text, wanted, options) : null;
       } catch {
@@ -807,13 +884,8 @@ export class DateShortcutInputElement extends BaseElement {
   /** What a function returns is read in English as well, like the texts in the options. */
   #translateFunctions(options: DateShortcutsOptions, isPageLocale: boolean): void {
     if (isInEnglish(options)) return;
-    const plain = { ...options, min: undefined, max: undefined, allowTime: true, defaultTime: undefined };
-    const wrap = <T extends unknown[]>(get: (...args: T) => string, wanted: 'min' | 'max' | DateShortcutInputMode) => (...args: T): string => {
-      const text = get(...args);
-      if (!text) return text;
-      const isKnown = engineFor({ ...plain, shortcuts: undefined }).safeParseRange(text).ok && !(isPageLocale && isAmbiguous(text, plain));
-      return isKnown ? text : (translate(text, wanted, options)?.() ?? text);
-    };
+    const given = { ...options };
+    const wrap = <T extends unknown[]>(get: (...args: T) => string, wanted: Wanted) => translateFunction(get, wanted, given, isPageLocale);
     for (const name of ['min', 'max'] as const) {
       const limit = options[name];
       if (typeof limit === 'function') options[name] = wrap(limit, name);
@@ -845,19 +917,56 @@ export class DateShortcutInputElement extends BaseElement {
   #read(text: string): Result | DateShortcutError {
     // What the field wrote itself says less than the value does: which of two hours at the end of summer time it is, or which century.
     if (this.#last && text === this.dates.format(this.#last) && !(this.#readWith(this.dates, this.#last.iso) instanceof DateShortcutError)) return this.#last;
-    const result = this.#readWith(this.#readerFor(text), text);
+    const result = this.#readEdited(text) ?? this.#readWith(this.#readerFor(text), text);
     return this.#hasMovedStart(text, result) ? new DateShortcutError('reversed_range', 'The range ends before it starts.', text) : result;
   }
 
   /**
    * True if someone changed "Mon, May 20 – Fri, May 24, 2024" to end on May 17, which only makes sense if the start is
-   * a year earlier. Nobody asked for that.
+   * a year earlier or the end a year later. Nobody asked for that.
    */
   #hasMovedStart(text: string, result: Result | DateShortcutError): boolean {
     const last = this.#last;
     if (last?.kind !== 'range' || result instanceof DateShortcutError || result.kind !== 'range') return false;
     const [start = ''] = /^.*?\s[-–—]\s/.exec(this.dates.format(last)) ?? [];
-    return start !== '' && text.startsWith(start) && result.end.iso < last.start.iso && result.start.year !== result.end.year;
+    if (start === '' || !text.startsWith(start) || result.start.year === result.end.year) return false;
+    const length = ({ start: from, end }: RangeResult) => end.date.getTime() - from.date.getTime();
+    const isStretched = length(result) > 330 * DAY_MS && length(last) < 330 * DAY_MS && !/\d{4}/.test(text);
+    return result.end.iso < last.start.iso || isStretched;
+  }
+
+  /**
+   * What is left of a text that the field wrote: "Fri, May 23" where it was "Fri, May 24, 2024". The weekdays say nothing
+   * anymore, and the year is still the same. Null for everything else, and where that year makes no sense.
+   */
+  #readEdited(text: string): Result | DateShortcutError | null {
+    const last = this.#last;
+    if (!last || !this.#keepsWeekdays(text)) return null;
+    // Only what does not depend on the day of the year is a date without its year, unlike "next week".
+    const [result, other] = this.#readersIn((last.kind === 'range' ? last.start : last).year).map((dates) => this.#readWith(dates, text));
+    if (!result || !other || result instanceof DateShortcutError || other instanceof DateShortcutError || result.iso !== other.iso) return null;
+    const { now = Date.now, prefer = 'future' } = this.#used;
+    const today = Number(typeof now === 'function' ? now() : now);
+    const isOver = (value: Result) => (value.kind === 'range' ? value.end : value).date.getTime() + DAY_MS <= today;
+    const isAhead = (value: Result) => (value.kind === 'range' ? value.start : value).date.getTime() > today;
+    // From December to "Jan 3" is a step into the next year.
+    if (prefer === 'future' && isOver(result) && !isOver(last)) return null;
+    if (prefer === 'past' && isAhead(result) && !isAhead(last)) return null;
+    return this.#readWith(this.dates, result.iso);
+  }
+
+  /** Two engines that take a date without a year for one of this year, whatever today is. */
+  #readersIn(year: number): readonly DateShortcuts[] {
+    const { dates } = this;
+    if (this.#yearly?.year !== year) {
+      const readers = [1, 7].map((month) => {
+        const now = new Date(Date.UTC(2000, month, 15, 12));
+        now.setUTCFullYear(year);
+        return dates.with({ now, prefer: 'current', checkWeekday: false, min: undefined, max: undefined });
+      });
+      this.#yearly = { year, readers };
+    }
+    return this.#yearly.readers;
   }
 
   /**
@@ -865,11 +974,7 @@ export class DateShortcutInputElement extends BaseElement {
    * also be right in another year: "Thu, Dec 25 – Mon, Dec 28, 2026" is not about the Christmas of 2025.
    */
   #readerFor(text: string): DateShortcuts {
-    if (!this.#last || !this.#keepsWeekdays(text)) return this.dates;
-    if (isMismatch(this.#readWith(this.dates, text))) return this.#withoutWeekdays;
-    const shape = (value: string) => value.replace(/[\p{L}\p{M}]+/gu, 'a').replace(/\d+/g, '0');
-    const written = this.dates.format(this.#last);
-    if (text === written || shape(text) !== shape(written)) return this.dates;
+    if (!this.#last || !this.#keepsWeekdays(text) || text === this.dates.format(this.#last)) return this.dates;
     return this.#readWith(this.#withoutWeekdays, text) instanceof DateShortcutError ? this.dates : this.#withoutWeekdays;
   }
 
@@ -884,9 +989,14 @@ export class DateShortcutInputElement extends BaseElement {
    */
   #keepsWeekdays(text: string): boolean {
     if (!this.#last) return false;
-    const names = new Set(this.dates.locale.weekdays.flat().map(fold));
+    const { weekdays, months } = this.dates.locale;
+    const [names, others] = [weekdays, months].map((lists) => new Set(lists.flat().map(fold))) as [Set<string>, Set<string>];
     // With the comma or the period that the field puts after it: "Fri, " is what is left of its own text, "fri" is not.
-    const list = (value: string) => (value.match(/[\p{L}\p{M}]+[^\p{L}\p{M}\d\s]*/gu) ?? []).filter((word) => names.has(fold(word.replace(/[^\p{L}\p{M}]+$/u, ''))));
+    const list = (value: string) => [...value.matchAll(/([\p{L}\p{M}]+)[^\p{L}\p{M}\d\s]*/gu)].flatMap(([word, name = ''], i, words) => {
+      // The Italian "mar" is March as well as Tuesday: "mar 5 mar 2024".
+      const isMonth = others.has(fold(name)) && /\d\.?\s+(?:de\s+)?$/.test(value.slice(0, words[i]!.index));
+      return names.has(fold(name)) && !isMonth ? [word] : [];
+    });
     const own = list(this.dates.format(this.#last));
     const typed = list(text);
     return typed.length > 0 && typed.every((word) => own.includes(word) && own.splice(0, own.indexOf(word) + 1).length > 0);
@@ -895,7 +1005,18 @@ export class DateShortcutInputElement extends BaseElement {
   #suggest(text: string): Suggestion[] {
     // Next to a wrong weekday, the date itself is still worth an offer.
     const dates = text && isMismatch(this.#readWith(this.dates, text)) ? this.#withoutWeekdays : this.#readerFor(text);
-    return this.#isRange ? dates.suggestRange(text).filter((found) => !this.#hasMovedStart(found.text, found.result)) : dates.suggest(text);
+    const found: Suggestion[] = this.#isRange ? dates.suggestRange(text) : dates.suggest(text);
+    const edited = this.#readEdited(text);
+    if (edited && !(edited instanceof DateShortcutError)) found.unshift({ text, completion: '', label: '', hint: '', result: edited });
+    const seen = new Set<string>();
+    return found.flatMap((suggestion) => {
+      const result = edited && this.#readEdited(suggestion.text);
+      if (result instanceof DateShortcutError) return [];
+      if (result) suggestion = { ...suggestion, label: dates.format(result), hint: dates.hint(result), result };
+      if (seen.has(suggestion.result.iso) || this.#hasMovedStart(suggestion.text, suggestion.result)) return [];
+      seen.add(suggestion.result.iso);
+      return [suggestion];
+    });
   }
 
   /** Sets the value from a script, without events. */

@@ -116,7 +116,7 @@ export const it = defineLocale({
     'dopodomani', 'fine della settimana', 'fine della prossima settimana', 'fine del prossimo mese',
     'fine trimestre', 'fine anno', 'prossimo giorno lavorativo', 'prossimo weekend', 'prossimo trimestre',
     'prossimo anno', 'ieri', '{weekday:1,2,3,4,5,6} scorso', '{weekday:0} scorsa', 'settimana scorsa', 'mese scorso', 'anno scorso',
-    '{n} {giorno|giorni} fa', '{n} {settimana|settimane} fa', '{n} {mese|mesi} fa', '{n} {anno|anni} fa',
+    '{n} {giorno|giorni} fa', '{n} {settimana|settimane} fa', '{n} {mese|mesi} fa', '{n} {anno|anni} fa', '{n} {ora|ore} fa',
     'questo {weekday:1,2,3,4,5,6}', 'questa {weekday:0}', '{weekday} della prossima settimana', 'questo weekend', "l'altro ieri", 'inizio mese',
     'inizio del prossimo mese', 'inizio trimestre', 'inizio del prossimo trimestre', 'inizio anno',
     'inizio del prossimo anno', 'fine del mese scorso', 'fine {month}', 'metà {month}', 'metà mese', 'primo {weekday:1,2,3,4,5,6} del prossimo mese',
@@ -150,6 +150,7 @@ export const it = defineLocale({
   continuations: {
     entro: ['{weekday}', 'domani', 'fine mese', '{n} {giorno|giorni}', '{n} {settimana|settimane}', '{n} {mese|mesi}', 'fine anno', 'una settimana', 'un mese', '{month}', 'oggi', 'dopodomani'],
     'entro il': ['{d} {month}', 'prossimo mese', 'prossimo {weekday:1,2,3,4,5,6}', 'prossimo anno', 'prossimo trimestre'],
+    'entro la': ['fine del mese', 'fine della settimana', "fine dell'anno", 'prossima settimana'],
     'negli ultimi': ['{n} {giorno|giorni}', '{n} {mese|mesi}', '{n} {anno|anni}', '{n} {minuto|minuti}'],
     'nelle ultime': ['{n} {settimana|settimane}', '{n} {ora|ore}'],
     'nei prossimi': ['{n} {giorno|giorni}', '{n} {mese|mesi}', '{n} {anno|anni}', '{n} {minuto|minuti}'],

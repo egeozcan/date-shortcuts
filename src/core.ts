@@ -63,7 +63,7 @@ function createCalendar({ weekend = [6, 0], holidays }: DateShortcutsOptions): W
 }
 
 /** Options that change neither the words nor the way dates are written. */
-const LIGHT: ReadonlySet<string> = new Set<keyof DateShortcutsOptions>(['min', 'max', 'allowTime', 'checkWeekday']);
+const LIGHT: ReadonlySet<string> = new Set<keyof DateShortcutsOptions>(['min', 'max', 'allowTime', 'checkWeekday', 'now', 'prefer']);
 
 /** All options that there are; the compiler complains about a missing one. */
 const OPTIONS = Object.keys({

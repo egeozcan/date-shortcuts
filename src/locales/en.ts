@@ -92,6 +92,11 @@ export const en = defineLocale({
     'half past': 30, half: 30, 'and a half': 30, 'five past': 5, '5 past': 5, 'ten past': 10, '10 past': 10,
     'twenty past': 20, '20 past': 20, 'twenty-five past': 25, '25 past': 25, 'quarter past': 15, 'a quarter past': 15,
     'quarter after': 15, 'quarter to': -15, 'a quarter to': -15,
+    // "10 to 5" are hours, but nobody works from a length of time to an hour.
+    ...Object.fromEntries(
+      Object.entries({ five: 5, ten: 10, twenty: 20, 'twenty-five': 25 }).flatMap(([word, value]) =>
+        [word, String(value)].flatMap((n) => ['minutes', 'mins', 'min'].flatMap((unit) => [[`${n} ${unit} to`, -value], [`${n} ${unit} past`, value]]))),
+    ),
   },
   numbers: [
     ['one', 'a', 'an'], ['two', 'a couple of', 'couple of', 'a couple', 'couple'], ['three', 'a few', 'few'], ['four'], ['five'],
@@ -141,7 +146,7 @@ export const en = defineLocale({
     'in a day', 'in a week', 'in a month', 'in a year',
     'in an hour', 'week after next', 'last night', 'next business day', '{n} {business day|business days}',
     'in {n} {business day|business days}', 'a week from now', 'a week from {weekday}', '{n} {week|weeks} from {weekday}',
-    '{n} {day|days} from now', '{n} {week|weeks} from now', '{n} {month|months} from now', 'second to last {weekday} of the month',
+    '{n} {day|days} from now', '{n} {week|weeks} from now', '{n} {month|months} from now', '{n} {hour|hours} ago', '{n} {hour|hours} from now', '{n} {minute|minutes} ago', 'second to last {weekday} of the month',
     'q1', 'q2', 'q3', 'q4', 'middle of the month', 'middle of the week', 'middle of the year', 'coming {weekday}', 'upcoming {weekday}', 'weekend of {month} {d}',
     'in a couple of days', 'in a couple of weeks', 'a day', 'a week', 'a month', 'a year', 'close of business', 'end of business',
   ],
@@ -156,7 +161,7 @@ export const en = defineLocale({
     'from {weekday} to {until}', 'between {weekday} and {until}', 'since {weekday}', 'until {weekday}', 'q1', 'q2', 'q3',
     'q4', '{month}', 'year to date', 'month to date', 'past week', 'past month', 'past year', 'past {n} {day|days}', 'past {n} {week|weeks}',
     'past {n} {month|months}', 'past {n} {hour|hours}', 'rest of the week', 'rest of the month', 'rest of the year',
-    'rest of the day', 'quarter to date',
+    'rest of the day', 'quarter to date', 'last hour', 'past hour', 'next hour', 'next {n} {hour|hours}',
   ],
   messages: {
     invalid: 'This is not a date.',

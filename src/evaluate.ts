@@ -8,6 +8,7 @@ import {
 import type { DateShortcutErrorCode } from './errors';
 import type { Container, Expression, Operation } from './grammar';
 import type { Unit } from './locale';
+import type { Relative } from './vocabulary';
 import { toInstant, toWallClock } from './zone';
 
 /** Which date is meant when the input leaves it open, such as "Friday", "3/15" or "15". */
@@ -139,11 +140,14 @@ function fromToday(e: Expression, { today }: Context): Expression {
   const { year, month } = fromEpochDay(today);
   if (isUnitOf(unit)) checkRange(shiftPeriod(unit, today, amount));
   if (e.weekday !== undefined && e.day === undefined && e.month === undefined) {
-    if (e.weekdayRelative !== undefined || !(unit === 'month' || unit === 'year' || (unit === 'week' && amount < 0))) return e;
-    const target = shiftPeriod(unit, today, amount);
+    // "Friday in 10 days" is a Friday, too.
+    const isAbout = unit === 'month' || unit === 'year' || (unit === 'week' && amount < 0) || (unit === 'day' && amount % 7 !== 0);
+    if (e.weekdayRelative !== undefined || !isAbout) return e;
+    const target = unit === 'day' ? today + amount : shiftPeriod(unit, today, amount);
     const { weekday, ...rest } = plain;
-    // The closest one, which is at most three days away.
-    return { ...rest, relativeDay: target + mod(weekday! - weekdayOf(target) + 3, 7) - 3 - today };
+    // The closest one, which is at most three days away, but never on the wrong side of today.
+    const days = target + mod(weekday! - weekdayOf(target) + 3, 7) - 3 - today;
+    return { ...rest, relativeDay: days * Math.sign(amount) > 0 ? days : days + 7 * Math.sign(amount) };
   }
   if (e.month !== undefined || e.quarter !== undefined) return unit === 'year' ? { ...plain, year: year + amount } : e;
   if (e.day !== undefined && e.weekday === undefined && (unit === 'month' || unit === 'year')) {
@@ -162,7 +166,7 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
       operation.type === 'shift' && operation.isShort ? { type: 'shift', unit: 'minute', amount: operation.amount } : operation;
     e = { ...e, deferred: e.deferred.map(inMinutes), ...(e.lasting && { lasting: e.lasting.map(inMinutes) }) };
   }
-  if (context.ignoresWeekday && e.day !== undefined && e.month !== undefined) {
+  if (context.ignoresWeekday && ((e.day !== undefined && e.month !== undefined) || e.relativeDay !== undefined)) {
     const { weekday, weekdayRelative, ...date } = e;
     e = date;
   }
@@ -175,6 +179,14 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
   const isNamed = (e.day !== undefined && e.month === undefined) || (e.period?.unit === 'year' && (e.week !== undefined || e.quarter !== undefined));
   if (e.period?.bare && !isNamed && !e.slice && !e.half && !e.operations.some(refersToPeriod)) return null;
 
+  if (e.isElapsed && (e.time?.part || (!e.time && signature !== '' && signature !== 'n'))) return null;
+  if (!e.time && signature !== '' && signature !== 'n') {
+    if (e.isFromToday && e.operations.some((operation) => operation.type === 'shift' && (operation.unit === 'hour' || operation.unit === 'minute'))) {
+      // "today in 2 hours" counts from now, and "tomorrow in 2 hours" says nothing.
+      const { relativeDay, ...others } = e;
+      return signature === 'o' && relativeDay === 0 ? evaluateFrom(others, context) : null;
+    }
+  }
   if (e.instant !== undefined) return evaluateInstant(e, context);
 
   // "June 1 - +2w" counts from June 1, but "June 1 - 2 days ago" from today.
@@ -193,6 +205,8 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
 
   if (e.half) {
     const isWhole = e.operations.length + e.deferred.length === 0 && !e.time && !e.endOfDay && !e.slice && !e.weekOf && !e.lasting;
+    if (e.half.relative !== undefined && signature === '') return isWhole ? evaluateNearHalf(e.half.unit, e.half.relative, base.day, context) : null;
+    if (e.half.relative !== undefined && e.half.relative !== -1) return null;
     const unit = signature === '' ? e.half.unit : base.unit;
     if (!isWhole || !unit || unit === 'weekend' || base.exact || (e.half.unit && e.half.unit !== unit)) return null;
     const half = evaluateHalf(e.half.isFirst, unit, base.day, context);
@@ -359,6 +373,14 @@ function evaluateHalf(isFirst: boolean, unit: Container, day: EpochDay, context:
   const second = unit === 'year' ? addMonths(first, 6) : unit === 'month' ? first + 15 : Math.ceil((first + last) / 2);
   const [start, end] = (isFirst ? [first, second - 1] : [second, last]).map((point) => pointOn(point, null, context)) as [Point, Point];
   return { start, end, precision: unit, isSpan: true };
+}
+
+/** "last semester" and "this half-year": like "last quarter", they count from today. */
+function evaluateNearHalf(unit: 'month' | 'year' | undefined, offset: Relative, today: EpochDay, context: Context): Evaluation | null {
+  if (!unit) return null;
+  const { month, day } = fromEpochDay(today);
+  const half = (unit === 'year' ? month > 6 : day > 15) ? 1 + offset : offset;
+  return evaluateHalf(mod(half, 2) === 0, unit, shiftPeriod(unit, today, Math.floor(half / 2)), context);
 }
 
 /** "week of May 20". */
@@ -622,10 +644,17 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
   const { prefer } = context;
   const { weekend } = calendar;
 
+  if (e.relativeDay !== undefined && e.weekday !== undefined) {
+    // "tomorrow, Thursday" and "tomorrow, Thursday May 16".
+    const { weekday, ...others } = e;
+    const base = resolveBase(others, signature.replace('w', ''), context);
+    if (base && weekdayOf(base.day) !== weekday) throw new EvaluationError('weekday_mismatch', `This is another day than ${isoDate(base.day)}.`);
+    return base;
+  }
   if ((e.day !== undefined || e.month !== undefined) && (e.relativeDay !== undefined || e.weekdayRelative !== undefined)) {
     // "tomorrow, May 16" and "next Friday, May 24" say the same thing twice, which has to match.
     const isRelative = e.relativeDay !== undefined;
-    if (e.day === undefined || (isRelative && e.weekday !== undefined)) return null;
+    if (e.day === undefined) return null;
     const { day } = resolveBase({ ...e, day: undefined, month: undefined }, isRelative ? 'o' : 'w', context)!;
     const date = fromEpochDay(day);
     const matches =

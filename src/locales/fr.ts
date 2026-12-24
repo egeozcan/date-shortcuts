@@ -94,7 +94,7 @@ export const fr = defineLocale({
     'reste de la semaine': 'auj - eow', 'reste du mois': 'auj - eom', 'reste du trimestre': 'auj - eoq',
     "reste de l'année": 'auj - eoy', 'reste de la journée': 'maintenant - eod',
     "quart d'heure": '15 minutes', "un quart d'heure": '15 minutes', "trois quarts d'heure": '45 minutes',
-    'demi-heure': '30 minutes', 'une demi-heure': '30 minutes', 'en huit': '+1s', 'en 8': '+1s', 'en quinze': '+2s', 'en 15': '+2s', 'en huit jours': 'dans 8 jours', 'en 8 jours': 'dans 8 jours',
+    'demi-heure': '30 minutes', 'une demi-heure': '30 minutes', 'demi heure': '30 minutes', 'une demi heure': '30 minutes', 'en huit': '+1s', 'en 8': '+1s', 'en quinze': '+2s', 'en 15': '+2s', 'en huit jours': 'dans 8 jours', 'en 8 jours': 'dans 8 jours',
     'en quinze jours': 'dans 15 jours', 'une quinzaine': '15 jours',
     'une quinzaine de jours': '15 jours', 'la nuit dernière': 'hier nuit', 'nuit dernière': 'hier nuit', 'ce mois-ci': 'ce mois', 'cette semaine-ci': 'cette semaine',
   },
@@ -140,6 +140,8 @@ export const fr = defineLocale({
     'dernière semaine du mois', 'semaine du {d} {month}', 'reste de la semaine', 'reste du mois', "reste de l'année", 'reste de la journée', 'reste du trimestre', 'au cours des 7 derniers jours', 'au cours des 30 derniers jours',
   ],
   continuations: {
+    'après': ['demain', '{weekday}', 'le {d} {month}', "aujourd'hui", 'la semaine prochaine', '{weekday} prochain', 'la fin du mois', 'le mois prochain'],
+    avant: ['demain', '{weekday}', 'le {d} {month}', 'la fin du mois', 'la semaine prochaine', '{weekday} prochain', 'le mois prochain', "la fin de l'année"],
     "d'ici": ['demain', '{weekday}', '{n} {jour|jours}', '{n} {semaine|semaines}', '{n} mois', 'la fin du mois', 'la semaine prochaine', 'la fin de la semaine', "la fin de l'année"],
     'au cours de la dernière': ['semaine', 'année', 'heure'],
     'au cours du dernier': ['mois', 'trimestre'],

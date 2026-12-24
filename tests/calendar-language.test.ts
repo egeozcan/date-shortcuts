@@ -188,14 +188,58 @@ const PERIODS: Cases = {
   },
 };
 
+/** A weekday next to something that counts days, and hours that pass next to a day. */
+const COUNTED: Cases = {
+  en: {
+    'friday in 8 days': '2024-05-24', 'friday in 10 days': '2024-05-24', 'monday in 2 weeks': '2024-06-03', 'monday 2 weeks ago': '2024-04-29',
+    'wednesday in 2 days': '2024-05-22', 'tomorrow, thursday': '2024-05-16', 'tomorrow, friday': 'weekday_mismatch', 'today in 2 hours': '2024-05-15T12:00',
+    'tomorrow in 2 hours': 'syntax', '2 hours tomorrow': 'syntax', '2 hours': '2024-05-15T12:00', '12 Wed, June 5': '2024-06-05T12:00',
+    '10 minutes to 5': '2024-05-15T16:50', '10 minutes past 5': '2024-05-15T17:10', 'tomorrow at 5 min to 9': '2024-05-16T08:55',
+    'quarter to noon': '2024-05-15T11:45', 'ten minutes to midnight': '2024-05-15T23:50', 'five past midnight': '2024-05-15T00:05', '10 minutes ten past': 'syntax',
+  },
+  de: {
+    'Freitag in 8 Tagen': '2024-05-24', 'Montag in 14 Tagen': '2024-06-03', 'morgen, Donnerstag': '2024-05-16', 'morgen Freitag': 'weekday_mismatch',
+    'morgen 9 9:00': 'syntax', 'heute Morgen': '2024-05-15T09:00', 'am Morgen': '2024-05-15T09:00', 'am Morgen des 3. Juni': '2024-06-03T09:00',
+  },
+  es: { 'viernes en 15 días': '2024-05-31', '1 hora y media': '2024-05-15T11:30', 'en 1 hora y media': '2024-05-15T11:30', 'ahora mismo': '2024-05-15T10:00' },
+  fr: { 'vendredi en huit': '2024-05-24', 'vendredi dans 15 jours': '2024-05-31', 'dans une demi heure': '2024-05-15T10:30' },
+  it: { 'venerdì tra 15 giorni': '2024-05-31', '2 ore domani': 'syntax', '3 ore fa': '2024-05-15T07:00' },
+  nl: { 'morgen half 9': '2024-05-16T08:30', 'halverwege juni': '2024-06-15', '3 uur geleden': '2024-05-15T07:00' },
+  pt: { 'sexta em 15 dias': '2024-05-31' },
+  tr: { 'öbür gün': '2024-05-17', '2 saat yarın': 'syntax', 'cumadan 3 gün önce': '2024-05-14' },
+};
+
+/** Halves of years without a number, weekdays and hours next to one of two dates, and what lies between two moments ago. */
+const STRETCHES: Cases = {
+  en: {
+    'last half year': '2023-07-01/2023-12-31', 'this half year': '2024-01-01/2024-06-30', 'next half year': '2024-07-01/2024-12-31',
+    '30 days ago to 7 days ago': '2024-04-15/2024-05-08', 'last hour': '2024-05-15T09:00/2024-05-15T10:00', 'next 3 hours': '2024-05-15T10:00/2024-05-15T13:00',
+    'June 3 - Fri June 7': '2024-06-03/2024-06-07', 'May 13 - Fri May 17': '2024-05-13/2024-05-17', 'Fri 5 - Sun 7 July': '2024-07-05/2024-07-07', 'Mon 13 - Fri 17': '2024-05-13/2024-05-17',
+    '2-3pm June 3': '2024-06-03T14:00/2024-06-03T15:00', '9:30-12 Wed June 5': '2024-06-05T09:30/2024-06-05T12:00',
+    'between 2 and 3pm June 3': '2024-06-03T14:00/2024-06-03T15:00', 'between 9 and 10 May 20': '2024-05-20T09:00/2024-05-20T10:00',
+    // Nobody writes a year with one digit.
+    '14-16 june 3': '2024-06-03T14:00/2024-06-03T16:00', '14-16 june 24': '2024-06-14/2024-06-16',
+  },
+  de: { 'letztes Halbjahr': '2023-07-01/2023-12-31', 'nächstes Halbjahr': '2024-07-01/2024-12-31', 'vor 30 Tagen bis vor 7 Tagen': '2024-04-15/2024-05-08', 'die letzten beiden Wochen': '2024-05-02/2024-05-15' },
+  es: {
+    'semestre pasado': '2023-07-01/2023-12-31', 'próximo semestre': '2024-07-01/2024-12-31',
+    '30 días atrás a 7 días atrás': '2024-04-15/2024-05-08', 'hace 30 días a hace 7 días': '2024-04-15/2024-05-08',
+  },
+  fr: { 'semestre dernier': '2023-07-01/2023-12-31', 'il y a 30 jours à il y a 7 jours': '2024-04-15/2024-05-08' },
+  it: { 'semestre scorso': '2023-07-01/2023-12-31', '30 giorni fa a 7 giorni fa': '2024-04-15/2024-05-08' },
+  nl: { 'vorig halfjaar': '2023-07-01/2023-12-31' },
+  pt: { 'semestre passado': '2023-07-01/2023-12-31', '30 dias atrás a 7 dias atrás': '2024-04-15/2024-05-08' },
+  tr: { 'geçen yarıyıl': '2023-07-01/2023-12-31', 'öbür hafta': '2024-05-27/2024-06-02', 'öbür ay': '2024-07-01/2024-07-31' },
+};
+
 const rows = (cases: Cases) => Object.entries(cases).flatMap(([locale, list]) => Object.entries(list).map(([input, expected]) => [locale, input, expected] as const));
 
 describe('the language of invitations', () => {
-  it.each([...rows(DATES), ...rows(PLANS)])('has dates in %s: "%s"', (locale, input, expected) => {
+  it.each([...rows(DATES), ...rows(PLANS), ...rows(COUNTED)])('has dates in %s: "%s"', (locale, input, expected) => {
     expect(read(engine({ locale }), input)).toBe(expected);
   });
 
-  it.each([...rows(RANGES), ...rows(PERIODS)])('has ranges in %s: "%s"', (locale, input, expected) => {
+  it.each([...rows(RANGES), ...rows(PERIODS), ...rows(STRETCHES)])('has ranges in %s: "%s"', (locale, input, expected) => {
     expect(readRange(engine({ locale }), input)).toBe(expected);
   });
 

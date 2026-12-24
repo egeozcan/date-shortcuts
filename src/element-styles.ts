@@ -53,7 +53,7 @@ export const styles = /* css */ `
     text-align: start; padding: 0.5em 0.65em; border: 0; margin: 0; white-space: pre;
   }
   [part=input] {
-    position: relative; flex: 1; min-inline-size: 0; inline-size: 100%; background: none; color: inherit; outline: none;
+    position: relative; flex: 1; min-inline-size: 0; inline-size: 0; background: none; color: inherit; outline: none;
   }
   [part=input]::placeholder { color: var(--_muted); opacity: 1; }
   [part=ghost] {

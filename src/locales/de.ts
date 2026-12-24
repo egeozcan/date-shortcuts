@@ -124,6 +124,8 @@ export const de = defineLocale({
     vorwoche: 'letzte Woche', vormonat: 'letzter Monat', vorjahr: 'letztes Jahr', 'H1': '1. Halbjahr', 'H2': '2. Halbjahr',
     'Rest der Woche': 'heute - eow', 'Rest des Monats': 'heute - eom', 'Rest des Quartals': 'heute - eoq',
     'Rest des Jahres': 'heute - eoy', 'Rest des Tages': 'jetzt - eod', heuer: 'dieses Jahr',
+    // Only "morgen" alone is tomorrow.
+    'am morgen': 'vormittags', 'die letzten beiden': 'die letzten 2', 'die nächsten beiden': 'die nächsten 2',
     ...compounds(),
     'halbe stunde': '30 minuten', 'halben stunde': '30 minuten', 'einer halben stunde': '30 minuten',
     'anderthalb monate': '1 monat 15 tage', 'anderthalb monaten': '1 monat 15 tage', 'eineinhalb monaten': '1 monat 15 tage',
@@ -223,6 +225,7 @@ export const de = defineLocale({
       'übermorgen', 'Ende nächster Woche', 'am {d}. {month}', 'am {weekday}', 'Ende des Monats', 'Ende {month}', 'Jahresende',
     ],
     'spätestens am': ['{weekday}', '{d}. {month}', 'nächsten {weekday}'],
+    'ab dem': ['{d}. {month}'],
   },
   messages: {
     invalid: 'Das ist kein Datum.',

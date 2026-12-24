@@ -242,6 +242,66 @@ describe('editing a date in place', () => {
     expect(await time()).toBe('2024-11-03T06:30:00.000Z');
   });
 
+  it('keeps the year if it is deleted with the end', async () => {
+    const retype = async (end: string, text: string, key = 'Enter') => {
+      const old = await field().inputValue();
+      expect(old.endsWith(end)).toBe(true);
+      await field().fill(old.slice(0, -end.length) + text);
+      await page.keyboard.press(key);
+      return value();
+    };
+    await open('<date-shortcut-input value="2024-05-24"></date-shortcut-input>');
+    // May 23 is a Friday in 2025, and May 30 is one too.
+    await change('24, 2024', '23');
+    expect(await options().first().textContent()).toContain('Thu, May 23, 2024');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-23');
+    expect(await retype('23, 2024', '30', 'Tab')).toBe('2024-05-30');
+    await set({ value: '2022-03-10' });
+    expect(await retype('10, 2022', '11')).toBe('2022-03-11');
+    // What is over by now comes next year, like everything that someone types, unless the date was over before.
+    await set({ value: '2024-12-27' });
+    expect(await retype('Dec 27, 2024', 'Jan 3')).toBe('2025-01-03');
+    await set({ mode: 'range', value: '2024-06-03/2024-06-14' });
+    expect(await retype('14, 2024', '13')).toBe('2024-06-03/2024-06-13');
+    // The start is not touched, and stays where it is.
+    await set({ value: '2024-01-10/2024-01-28' });
+    expect(await retype('28, 2024', '16')).toBe('2024-01-10/2024-01-16');
+    // Nobody asked for a year between the two.
+    await set({ value: '2024-06-03/2024-06-14' });
+    expect(await retype('14, 2024', '1')).toBe('');
+  });
+
+  it('keeps the year if the date is written in another way', async () => {
+    await open('<date-shortcut-input locale="de" mode="range" value="2026-01-18/2026-09-01"></date-shortcut-input>');
+    await change('Jan.', 'Mai');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2026-05-18/2026-09-01');
+    await set({ locale: 'en', mode: 'date', value: '2026-01-02' });
+    await change('Jan 2', '2 May');
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('2026-05-02');
+  });
+
+  it('knows a month that is written like a weekday', async () => {
+    await open('<date-shortcut-input locale="es" value="2024-05-24"></date-shortcut-input>');
+    await change('may', 'mar');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-03-24');
+    // But not a weekday that someone wrote.
+    await change('dom', 'mar');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('');
+    await set({ locale: 'it', mode: 'range', value: '2026-08-02/2026-12-29' });
+    expect(await field().inputValue()).toBe('dom 2 ago – mar 29 dic 2026');
+    await change('ago', 'mar');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2026-03-02/2026-12-29');
+    await change('mar 29', 'mer 29');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('');
+  });
+
   it('does not look for a year in which the old weekday is right', async () => {
     await open('<date-shortcut-input mode="range" value="2026-12-24/2026-12-28"></date-shortcut-input>');
     await page.clock.setFixedTime(new Date('2026-12-20T10:00:00Z'));
@@ -1386,6 +1446,18 @@ describe('the list', () => {
 });
 
 describe('a page that changes around the field', () => {
+  it('is styled in another document', async () => {
+    await open('<date-shortcut-input value="2024-05-24"></date-shortcut-input><iframe></iframe>');
+    const styles = await host().evaluate((element) => {
+      const count = () => element.shadowRoot!.adoptedStyleSheets.length;
+      document.querySelector('iframe')!.contentDocument!.body.append(element);
+      const moved = [count(), getComputedStyle(element).display];
+      document.body.append(element);
+      return [...moved, count()];
+    });
+    expect(styles).toEqual([1, 'inline-grid', 1]);
+  });
+
   it('tells the page when a rejected text becomes a value', async () => {
     await open('<date-shortcut-input id="a" min="2024-05-20"></date-shortcut-input>');
     await field().fill('5/17/2024');
@@ -1693,6 +1765,15 @@ describe('the width', () => {
     await open(layouts.join(''), { viewport: { width: 375, height: 700 } });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
     for (const width of await widths('date-shortcut-input')) expect(width).toBeGreaterThan(280);
+  });
+
+  it('does not depend on what the field says next to the text', async () => {
+    await open('<date-shortcut-input style="font-size: 16px"></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type('quarter after next');
+    expect(await widths('date-shortcut-input')).toEqual([320]);
+    await page.keyboard.press('Enter');
+    expect(await widths('date-shortcut-input')).toEqual([320]);
   });
 
   it('is set like that of any other element', async () => {

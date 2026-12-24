@@ -58,7 +58,8 @@ export type Meaning =
   /** An edge and its period in one word: "eom". */
   | { type: 'periodEdge'; edge: Edge; unit: Unit }
   /** `part` is set for the parts of the day that an hour can go with: "9 in the evening". Noon and midnight are `twelve`. */
-  | { type: 'time'; seconds: number; part?: true; twelve?: true }
+  /** `isDay` where the word means a day as well, like the Spanish "mañana". */
+  | { type: 'time'; seconds: number; part?: true; twelve?: true; isDay?: true }
   /** Minutes after or before a full hour: "half past", "y cuarto". */
   | { type: 'minutes'; value: number }
   /** What stands behind the hour and the minutes in Turkish: "5'i 10 geçe", "5'e 10 var". */
@@ -239,7 +240,8 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.minutesPast, { type: 'minuteMark', value: 1 });
   add(words.minutesTo, { type: 'minuteMark', value: -1 });
   for (const [part, names] of Object.entries(locale.dayParts) as [DayPart, string[]][]) {
-    add(names, { type: 'time', seconds: times[part], ...(PARTS.has(part) ? { part: true } : { twelve: true }) });
+    const days = folded(words.tomorrow);
+    add(names, (form) => ({ type: 'time', seconds: times[part], ...(PARTS.has(part) ? { part: true } : { twelve: true }), ...(days.has(form) && { isDay: true }) }));
   }
   for (const [phrase, value] of Object.entries(locale.minutes)) add([phrase], { type: 'minutes', value });
   const openly = folded(words.sinceOrFrom);

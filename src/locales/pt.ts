@@ -66,7 +66,7 @@ export const pt = defineLocale({
     half: ['metade'],
     halfMonth: ['quinzena'],
     halfYear: ['semestre', 's'],
-    to: ['a', 'às', 'à', 'ao', 'até', 'até o', 'até as', 'até às'],
+    to: ['a', 'às', 'à', 'ao', 'até', 'até o', 'até às', 'até as'],
     from: ['de', 'do', 'da', 'das', 'desde', 'desde as', 'entre', 'entre as'],
     and: ['e'],
     since: ['desde', 'desde as', 'desde o'],
@@ -76,7 +76,7 @@ export const pt = defineLocale({
     am: ['da madrugada'],
     quarterMark: ['t'],
     // Not "à": without its accent, it is the "a" in "dia 17 a 19".
-    at: ['às', 'das', 'até as', 'até às', 'desde as', 'entre as', 'pelas'],
+    at: ['às', 'das', 'até às', 'até as', 'desde as', 'entre as', 'pelas'],
     later: ['depois', 'mais tarde'],
     on: ['no dia'],
     filler: [

@@ -31,7 +31,7 @@ export const es = defineLocale({
     year: ['a', 'año', 'años'],
   },
   words: {
-    now: ['ahora'],
+    now: ['ahora', 'ahora mismo'],
     today: ['hoy'],
     tomorrow: ['mañana'],
     yesterday: ['ayer'],
@@ -192,6 +192,10 @@ export const es = defineLocale({
     ],
     'a partir de': ['mañana', 'hoy', '{month}', 'la próxima semana'],
     'a partir del': ['{weekday}', '{d} de {month}', 'próximo {weekday}', 'próximo mes'],
+    'antes de': ['mañana', 'fin de mes', '{month}', 'la próxima semana', 'fin de año'],
+    'antes del': ['{weekday}', '{d} de {month}', 'próximo {weekday}', 'fin de semana'],
+    'después de': ['mañana', 'hoy', '{month}', 'la próxima semana', 'fin de mes'],
+    'después del': ['{weekday}', '{d} de {month}', 'próximo {weekday}', 'fin de semana'],
   },
   messages: {
     invalid: 'Esto no es una fecha.',

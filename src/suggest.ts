@@ -584,7 +584,9 @@ export class Suggester {
               if (candidate.month) candidate.accept = (value) => !isLong(value) && this.keepsStart(start, session)(value);
             }
             const isNamed = !hasTime(begin) && begin.precision === 'day' && /\d/.test(start) && words(start).some((word) => this.has(word, 'month') || /\d[./-]\d/.test(start));
-            if (isNamed && !tail && !isForHours) ends.push(...this.daysFrom(begin).map((text, i) => ({ text: head + text, cost: i / 100 - 0.01 })));
+            if (isNamed && !isForHours && !fuzzy) {
+              ends.push(...this.daysFrom(begin).filter((text) => fold(text).startsWith(fold(tail))).map((text, i) => ({ text: head + continueWith(tail, text), cost: i / 100 - 0.01 })));
+            }
           }
           if (!fuzzy) this.fromNumbers(head, tail, session, ends);
           // In "from 9 to", the 9 is more likely an hour than a day.
@@ -742,14 +744,18 @@ export class Suggester {
     if (mode === 'range') {
       // "mon-f", "mon..f" and "mon -", where nothing separates the dash from the second half yet.
       const glued = /^(.*[^\s\-–—.])(\s*)(-|–|—|\.\.)([^\s\-–—.]*)$/u.exec(typed) ?? /^(.*\d\.)(\s*)(-|–|—)([^\s\-–—.]*)$/u.exec(typed);
-      if (glued) {
+      // "2024-05-" is on its way to a day, and not to another month.
+      if (glued && !(glued[2] === '' && glued[3] === '-' && /(?:^|\s)\d{4}(?:-\d{1,2})?$/.test(glued[1]!) && !/\D/.test(glued[4]!))) {
         const [, first, space, dash, tail] = glued as unknown as [string, string, string, string, string];
         const head = first + space + dash + (tail ? '' : space);
         const start = this.asHour(this.withoutFrom(first), session);
         const others = result.splice(0);
         this.fromPhrases(head, tail, 'date', session, tail && !fuzzy ? 'prefix' : fuzzy, result, this.contextOfStart(start, session));
         this.dropUnusual(head, tail, start, result);
-        this.fromEndTimes(head, tail, start, session, result);
+        const times: Candidate[] = [];
+        const isHour = /^\d{1,2}$/.test(start.trim()) && Number(start) <= 23;
+        this.fromEndTimes(head, tail, isHour ? `${start.trim()}:00` : start, session, times);
+        result.push(...(isHour ? times.sort((a, b) => a.cost - b.cost).slice(0, 3).map((time) => ({ ...time, accept: isRange })) : times));
         const accept = this.keepsStart(start, session);
         for (const candidate of result) candidate.accept ??= accept;
         result.push(...others);
@@ -1094,7 +1100,8 @@ export class Suggester {
     if (first && separator && isShown(separator) && !(separator === '.' && this.locale.ordinalDot)) {
       const value = Number(first);
       const isMonthFirst = this.vocabulary.shortOrder === 'mdy';
-      for (let i = 0; i < 5; i++) {
+      // In "5/20 - 5/", most days are before the first one.
+      for (let i = 0; i < (head ? 31 : 5); i++) {
         if (isMonthFirst) push(`${tail}${(value === month ? today + 1 : 1) + i}`, i);
         else push(`${tail}${mod(month - 1 + i + (value < today ? 1 : 0), 12) + 1}`, i);
       }
@@ -1306,7 +1313,8 @@ export class Suggester {
       if (text.endsWith(` ${key}`) && [...SMALL_WORDS, 'starting', 'filler', 'in', 'edge'].some((type) => this.has(key, type as Meaning['type']))) return phrases;
       // "3 Tage vor dem ", and "Tage vor " decides about the case as well.
       const list = key.split(' ');
-      if (text.endsWith(` ${key}`) && list.length > 1 && list.some((word) => this.has(word, 'before') || this.has(word, 'after'))) return phrases;
+      const decides = list.length > 1 || (!this.has(key, 'ago') && !this.has(key, 'in'));
+      if (text.endsWith(` ${key}`) && decides && [key, ...list].some((word) => this.has(word, 'before') || this.has(word, 'after'))) return phrases;
     }
     return null;
   }
@@ -1695,7 +1703,9 @@ export class Suggester {
     // "dia 4" is a day, unlike the Turkish "cuma günü 4".
     const last = this.vocabulary.phrases.get(words(head).at(-1) ?? '') ?? [];
     const isDay = last.some((meaning) => meaning.type === 'unit' && meaning.unit === 'day' && !meaning.short) && !last.some(({ type }) => type === 'filler');
-    if (AFTER_ARTICLE.test(head) || (tail && isDay)) return;
+    // In "2 ore", the Italian "ore" stands for hours, and not for "at".
+    const isAmount = !tail && /^\d{1,2} \S+ $/.test(head) && last.some((meaning) => meaning.type === 'unit' && meaning.unit === 'hour');
+    if (AFTER_ARTICLE.test(head) || (tail && isDay) || isAmount) return;
     const { hour12, words: vocabulary } = this.locale;
     const [am, pm] = [this.meridiem('am'), this.meridiem('pm')];
     const push = (times: string[]) => {

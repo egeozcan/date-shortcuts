@@ -9,6 +9,9 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['en', 'prev ', ['prev Friday', 'prev week', 'prev month']], ['en', 'half p', ['half past 11', 'half past 12', 'half past 1']],
   ['en', 'quarter to ', ['quarter to 11']], ['en', 'friday j', ['friday june 7', 'friday july 5']], ['nl', 'een week g', ['een week geleden']],
   ['tr', 'bir hafta ö', ['bir hafta önce']],
+  // Hours that pass count from now, and have no day next to them.
+  ['en', '3 hours ', ['3 hours from now', '3 hours ago']], ['it', '3 ore ', ['3 ore fa']], ['tr', '3 saat ', ['3 saat sonra', '3 saat önce']],
+  ['fr', 'une demi ', ['une demi heure']], ['it', 'entro la ', ['entro la fine del mese']], ['en', '2024-05-', ['2024-05-15', '2024-05-16']],
   // An article.
   ['en', 'end of the', ['end of the month', 'end of the week', 'end of the quarter', 'end of the year']],
   ['en', 'end of the m', ['end of the month']], ['en', 'on the 2', ['on the 2nd']], ['de', 'Ende des ', ['Ende des Monats']],
@@ -77,6 +80,8 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
 ];
 
 const RANGES: typeof DATES = [
+  ['en', 'last ho', ['last hour', 'last 3 hours']], ['en', 'next 3 h', ['next 3 hours']], ['en', '9-', ['9-5pm']], ['en', '5/20 - 5/', ['5/20 - 5/21', '5/20 - 5/24']],
+  ['en', 'from june 3 to j', ['from june 3 to june 7']], ['nl', 'de afgelopen ', ['de afgelopen 2 dagen', 'de afgelopen week']],
   ['es', 'del 3 al 7 de ', ['del 3 al 7 de mayo', 'del 3 al 7 de junio']], ['es', 'del 3 de junio al 7 de ', ['del 3 de junio al 7 de junio']],
   ['es', 'hasta el 1 de ', ['hasta el 1 de junio']], ['pt', 'de 3 de junho a 7 de ', ['de 3 de junho a 7 de junho']], ['pt', 'até 1 de ', ['até 1 de junho']],
   ['en', '9am to 1', ['9am to 1pm', '9am to 12pm']], ['it', 'dalle 9 alle 1', ['dalle 9 alle 17:00', 'dalle 9 alle 12:00']], ['it', 'negli ul', ['negli ultimi 7 giorni']],
@@ -139,6 +144,7 @@ describe('completions', () => {
 
   it.each([
     ['it', 'il d', /domani/], ['it', 'entro la ', /^entro la (?:settimana scorsa|prossimo)/], ['es', 'la ', /la (?:mes|próximo|\d)/], ['es', 'lunes y ', /y (?:de|del|desde|entre) /], ['it', 'da ', /da (?:da|tra) /],
+    ['en', '3 hours ', /today|friday/i], ['tr', '3 saat ', /bugün|cuma/i], ['en', '2024-05-', /today|friday/i], ['de', '3 Tage vor ', /vor 2/],
     ['en', 'tomorrow at 5', /days|weeks/], ['en', 'in 3 d', /december/], ['en', 'last 7 d', /december/], ['en', 'on the 2', /the 2 days/],
     ['en', 'end of the m', /march|may/], ['en', 'may 13 - ', / in \d| ago/], ['en', 'may 13-', /-in \d| ago/], ['en', 'today u', /until$/],
     ['en', 'week of m', /mid/], ['de', 'seit d', /diese[rs]? /], ['de', 'vor ei', /ein Tag|eine Woche/], ['es', 'desde el ', /\d:/],
