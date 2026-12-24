@@ -28,13 +28,19 @@ export const MAX_INPUT_LENGTH = 200;
 const MAX_SHORTCUT_DEPTH = 8;
 
 const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})t(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(z|[+-]\d{2}(?::?\d{2})?)?(?![\d\p{L}])/u;
+/** Logs and databases write a space instead of the "T". */
+const ISO_UTC = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(z)(?![\d\p{L}])/u;
 const ISO_WEEK = /^(\d{4})-?w(\d{2})(?:-?([1-7]))?(?![\d\p{L}])/u;
 const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/;
 const YEAR_FIRST = /^(\d{4})([./-])(\d{1,2})\2(\d{1,2})(?!\d)/;
+/** "2024. 5. 17.", as in Hungarian and Korean. */
+const SPACED_YEAR_FIRST = /^(\d{4})\. (\d{1,2})\. (\d{1,2})(?!\d)/;
 const YEAR_MONTH = /^(\d{4})-(\d{1,2})(?!\d)/;
 const MONTH_YEAR = /^(\d{1,2})[./](\d{4})(?!\d)/;
 const FULL_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/;
 const DOTTED_DATE = /^(\d{1,2})\. ?(\d{1,2})\. ?(\d{4})(?!\d)/;
+/** "17. 5." and "1. 6." */
+const SPACED_DATE = /^(\d{1,2})\. (\d{1,2})(?=\.(?!\d))/;
 /** In "9-10:30" the 10 belongs to the time. */
 const SHORT_DATE = /^(\d{1,2})([./-])(\d{1,2})(?!\d|:\d)/;
 const SHORT_YEAR = /^'(\d{2})(?!\d)/;
@@ -44,6 +50,10 @@ const CLOSING_DOT = /^\.(?!\.\s*\S)/;
 const SEPARATOR = /^(?:\.\.|[\u2026\u2013\u2014\u2192]|\/ ?\d{4}-)/;
 /** The dot that moves to a workday stands at the end, or at the end of the first half of a range. */
 const SNAP = /^\. ?(?:$|\.\.|[\u2026\u2013\u2014\u2192])/;
+/** "17,30", as some write the time in Italian. */
+const COMMA_CLOCK = /^(\d{1,2}),([0-5]\d)(?![\d,])/;
+/** Commas of several scripts, and the brackets around weekdays. */
+const COMMAS = ',\u060c\u3001\uff0c\u1363()';
 const DECIMAL = /^(\d{1,3})[.,](\d{1,2})(?= ?\p{L})/u;
 
 function number(digits: string): Meaning {
@@ -99,7 +109,7 @@ export function isPlausibleYear(year: number): boolean {
 /** Matches everything that starts with a digit. */
 function readDigits(rest: string, vocabulary: Vocabulary): { length: number; readings: Meaning[][] } {
   const { order, shortOrder } = vocabulary;
-  let match = ISO_DATE_TIME.exec(rest);
+  let match = ISO_DATE_TIME.exec(rest) ?? ISO_UTC.exec(rest);
   if (match) {
     const [text, date, hour, minute, second = '00', offset] = match;
     // ISO 8601 has no am and pm, so this is as unmistakable as a leading zero.
@@ -123,8 +133,16 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     const [text, hour, minute, second] = match;
     return { length: text.length, readings: [[clock(hour!, minute!, second)]] };
   }
+  // "1.6.2024." is written like that in some languages, and says nothing about workdays there.
+  const yearDot = (text: string) =>
+    vocabulary.yearDot && !/[/-]/.test(text) && CLOSING_DOT.test(rest.slice(text.length)) ? text.length + 1 : text.length;
   match = YEAR_FIRST.exec(rest);
-  if (match) return { length: match[0].length, readings: [[shortDate(match[3]!, match[4]!, 'mdy', match[1])]] };
+  if (match) return { length: yearDot(match[0]), readings: [[shortDate(match[3]!, match[4]!, 'mdy', match[1])]] };
+  match = SPACED_YEAR_FIRST.exec(rest);
+  if (match) {
+    const length = match[0].length + (CLOSING_DOT.test(rest.slice(match[0].length)) ? 1 : 0);
+    return { length, readings: [[shortDate(match[2]!, match[3]!, 'mdy', match[1])]] };
+  }
   match = YEAR_MONTH.exec(rest);
   if (match) {
     return {
@@ -134,7 +152,11 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
   }
   match = DOTTED_DATE.exec(rest);
   if (match) {
-    return { length: match[0].length, readings: [[shortDate(match[1]!, match[2]!, shortOrder, match[3])]] };
+    return { length: yearDot(match[0]), readings: [[shortDate(match[1]!, match[2]!, shortOrder, match[3])]] };
+  }
+  match = vocabulary.separator === '.' ? SPACED_DATE.exec(rest) : null;
+  if (match && CLOSING_DOT.test(rest.slice(match[0].length))) {
+    return { length: match[0].length + 1, readings: [[shortDate(match[1]!, match[2]!, shortOrder)]] };
   }
   match = FULL_DATE.exec(rest);
   if (match) {
@@ -142,7 +164,7 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     if (order === 'ymd' && c!.length === 2) {
       return { length: text.length, readings: [[shortDate(b!, c!, 'mdy', a!.padStart(2, '0'))]] };
     }
-    return { length: text.length, readings: [[shortDate(a!, b!, shortOrder, c)]] };
+    return { length: yearDot(text), readings: [[shortDate(a!, b!, shortOrder, c)]] };
   }
   match = MONTH_YEAR.exec(rest);
   if (match) {
@@ -160,7 +182,12 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     const [text, a, separator, b] = match;
     const dotted = separator === '.' && CLOSING_DOT.test(rest.slice(text.length));
     const date = shortDate(a!, b!, shortOrder) as Extract<Meaning, { type: 'date' }>;
-    const readings: Meaning[][] = [[separator === '.' && !dotted ? { ...date, dotted: true } : date]];
+    // Where dates are written like that, there is nothing else that it could be.
+    const isUsual = separator === vocabulary.separator;
+    if (separator === '.' && !dotted) date.dotted = true;
+    if (separator === '-') date.dashed = true;
+    if (!isUsual && !dotted && separator !== '/') date.unusual = true;
+    const readings: Meaning[][] = [[date]];
     if (separator === '-') readings.push([number(a!), { type: 'sign', value: -1 }, number(b!)]);
     if (separator === '.' && !dotted) {
       if (b!.length === 2) readings.push([compactClock(a! + b)]);
@@ -168,15 +195,16 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     }
     return { length: text.length + (dotted ? 1 : 0), readings };
   }
+  // The comma in "dec 25,5pm" only separates.
+  const split = (match: RegExpExecArray): Meaning[] => [number(match[1]!), number(match[2]!)];
   match = DECIMAL.exec(rest);
+  const time = COMMA_CLOCK.exec(rest);
+  const clocks: Meaning[][] = time ? [[{ ...clock(time[1]!, time[2]!), comma: true }]] : [];
   if (match) {
     const value = Number(`${match[1]}.${match[2]}`);
-    return {
-      length: match[0].length,
-      // The comma in "dec 25,5pm" only separates.
-      readings: [[{ type: 'number', value, digits: '' }], [number(match[1]!), number(match[2]!)]],
-    };
+    return { length: match[0].length, readings: [...clocks, [{ type: 'number', value, digits: '' }], split(match)] };
   }
+  if (time) return { length: time[0].length, readings: [...clocks, split(time)] };
 
   const digits = /^\d+/.exec(rest)![0];
   const after = rest.slice(digits.length);
@@ -191,7 +219,7 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
       return { length: digits.length + 1, readings: [[ordinal]] };
     }
   }
-  return { length: digits.length, readings: [[number(digits)]] };
+  return { length: digits.length === 4 ? yearDot(digits) : digits.length, readings: [[number(digits)]] };
 }
 
 function isUnit(word: string, vocabulary: Vocabulary): boolean {
@@ -274,7 +302,7 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
       push(/^\.*/.exec(rest)![0].length || 1, [[{ type: 'to' }]], true);
     } else if (SNAP.test(rest)) {
       push(1, [[{ type: 'snap' }]]);
-    } else if (char === '.' || char === ',') {
+    } else if (char === '.' || COMMAS.includes(char)) {
       push(1, [[{ type: 'filler' }]]);
     } else {
       const word = /^\p{L}+/u.exec(rest)?.[0] ?? char;
@@ -292,11 +320,12 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
   for (const i of hyphens) {
     if (joins(lexemes[i - 1], lexemes[i + 1])) lexemes[i]!.readings.push([{ type: 'filler' }]);
   }
+  sortMonths(lexemes);
   return lexemes;
 
   function expandShortcut(name: string, shortcut: Shortcut, length: number): void {
     if (depth >= MAX_SHORTCUT_DEPTH) {
-      throw new RangeError(`The shortcut "${name}" refers to itself.`);
+      throw new DateShortcutError('syntax', `The shortcut "${name}" refers to itself.`, input);
     }
     const expansion = typeof shortcut === 'function' ? shortcut({ today: options.today() }) : shortcut;
     let inner: Lexeme[];
@@ -304,7 +333,8 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
       inner = lex(String(expansion), options, depth + 1);
     } catch (error) {
       if (!(error instanceof DateShortcutError)) throw error;
-      throw new RangeError(`The shortcut "${name}" stands for "${expansion}": ${error.message}`);
+      // The position in the expansion means nothing in the input.
+      throw new DateShortcutError(error.code, `The shortcut "${name}" stands for "${expansion}": ${error.message}`, input);
     }
     const start = map[position]!;
     const end = map[position + length]!;
@@ -314,18 +344,49 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
   }
 }
 
+/**
+ * "mar" is Tuesday and March in Spanish and Italian. Tuesday comes first, except where something next to it goes
+ * with a month: "15 mar", "mar 2024", "ene-mar", "fin de mar".
+ */
+function sortMonths(lexemes: Lexeme[]): void {
+  const has = (lexeme: Lexeme | undefined, ...types: Meaning['type'][]) =>
+    lexeme?.readings.some(([first]) => types.includes(first!.type)) ?? false;
+  const step = (i: number, by: 1 | -1): number => {
+    do i += by;
+    while (has(lexemes[i], 'filler') && !has(lexemes[i], 'to', 'and', 'until'));
+    return i;
+  };
+  lexemes.forEach((lexeme, i) => {
+    if (!has(lexeme, 'weekday') || !has(lexeme, 'month')) return;
+    const [previous, next] = [step(i, -1), step(i, 1)];
+    const isMonth = (j: number) => has(lexemes[j], 'month') && !has(lexemes[j], 'weekday');
+    const isYear = lexemes[next]?.readings.some(
+      ([first]) => first!.type === 'shortYear' || (first!.type === 'number' && isPlausibleYear(first!.value)),
+    );
+    const connects = (j: number) => lexemes[j]?.separator || has(lexemes[j], 'to', 'and', 'until', 'sign');
+    const isAmongMonths =
+      !has(lexemes[next], 'number', 'ordinal') &&
+      ((connects(previous) && isMonth(step(previous, -1))) || (connects(next) && isMonth(step(next, 1))));
+    if (isYear || isAmongMonths || has(lexemes[previous], 'number', 'ordinal', 'edge', 'in')) {
+      lexeme.readings.sort(([a], [b]) => Number(b!.type === 'month') - Number(a!.type === 'month'));
+    }
+  });
+}
+
 /** True for the hyphens in "17-May-2024", "2024-Q3" and "W12-2024", but not for the one in "Mon-Fri". */
 function joins(before: Lexeme | undefined, after: Lexeme | undefined): boolean {
   const is = (lexeme: Lexeme | undefined, test: (meaning: Meaning) => boolean) =>
     lexeme?.readings.some(([first]) => test(first!)) ?? false;
   const isNumber = (meaning: Meaning) => meaning.type === 'number' || meaning.type === 'ordinal';
+  // "2020-2023" is a range.
+  const isShort = (meaning: Meaning) => isNumber(meaning) && !(meaning.type === 'number' && meaning.digits.length > 2);
   const isYear = (meaning: Meaning) => meaning.type === 'number' && meaning.digits.length === 4;
   const isMonth = (meaning: Meaning) => meaning.type === 'month';
   const isMark = (meaning: Meaning) =>
     meaning.type === 'quarterMark' || (meaning.type === 'unit' && (meaning.unit === 'week' || meaning.unit === 'quarter'));
   return (
     (is(before, isNumber) && is(after, isMonth)) || (is(before, isMonth) && is(after, isNumber)) ||
-    (is(before, isYear) && is(after, isMark)) || (is(before, isNumber) && is(after, isYear))
+    (is(before, isYear) && is(after, isMark)) || (is(before, isShort) && is(after, isYear))
   );
 }
 

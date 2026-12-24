@@ -33,7 +33,7 @@ export const pt = defineLocale({
     tomorrow: ['amanhã'],
     yesterday: ['ontem'],
     dayAfterTomorrow: ['depois de amanhã'],
-    dayBeforeYesterday: ['anteontem'],
+    dayBeforeYesterday: ['anteontem', 'antes de ontem'],
     next: ['próximo', 'próxima', 'próximos', 'próximas', 'que vem', 'seguinte'],
     last: [
       'último', 'última', 'últimos', 'últimas', 'passado', 'passada', 'passados', 'passadas', 'anterior',
@@ -46,14 +46,16 @@ export const pt = defineLocale({
     start: ['início', 'começo'],
     middle: ['meados', 'meio'],
     end: ['fim', 'final'],
-    to: ['a', 'à', 'às', 'ao', 'até', 'até as', 'até às'],
-    from: ['de', 'do', 'da', 'das', 'desde', 'entre', 'entre as'],
+    to: ['a', 'à', 'às', 'ao', 'até', 'até o', 'até as', 'até às'],
+    from: ['de', 'do', 'da', 'das', 'desde', 'desde as', 'entre', 'entre as'],
     and: ['e'],
-    since: ['desde'],
-    until: ['até'],
+    since: ['desde', 'desde as', 'desde o'],
+    until: ['até', 'até o', 'até as', 'até às'],
     hourMark: ['h', 'hs'],
     quarterMark: ['t'],
-    at: ['às', 'à', 'das', 'pelas'],
+    at: ['às', 'à', 'das', 'até as', 'até às', 'desde as', 'entre as', 'pelas'],
+    later: ['depois', 'mais tarde'],
+    on: ['no dia'],
     filler: [
       'o', 'a', 'os', 'as', 'de', 'do', 'da', 'dos', 'ao', 'no', 'na', 'nos', 'nas', 'pela',
     ],
@@ -68,7 +70,8 @@ export const pt = defineLocale({
   minutes: { 'e meia': 30, 'e quinze': 15, 'e trinta': 30 },
   numbers: [
     ['um', 'uma'], ['dois', 'duas'], ['três'], ['quatro'], ['cinco'], ['seis'], ['sete'], ['oito'], ['nove'],
-    ['dez'], ['onze'], ['doze'],
+    ['dez'], ['onze'], ['doze'], ['treze'], ['catorze', 'quatorze'], ['quinze'], ['dezesseis', 'dezasseis'],
+    ['dezessete', 'dezassete'], ['dezoito'], ['dezenove', 'dezanove'], ['vinte'],
   ],
   ordinals: [
     ['primeiro', 'primeira'], ['segundo', 'segunda'], ['terceiro', 'terceira'], ['quarto', 'quarta'],
@@ -76,7 +79,7 @@ export const pt = defineLocale({
   ],
   ordinalSuffixes: ['o', 'a'],
   shortcuts: {
-    'meia hora': '30 minutos', 'uma hora e meia': '90 minutos', 'quinze dias': '15 dias', 'esta noite': 'hoje noite',
+    'meia hora': '30 minutos', 'uma hora e meia': '90 minutos', 'esta noite': 'hoje noite',
     'hoje à noite': 'hoje noite',
   },
   phrases: [
@@ -95,6 +98,11 @@ export const pt = defineLocale({
     'última {weekday:1,2,3,4,5} do mês', 'último {weekday:0,6} do mês', 'último dia útil do mês',
     'último dia útil do próximo mês', 'primeiro dia útil do próximo mês', 'último dia útil',
     'fim de semana passado', 'trimestre passado',
+    'último dia do mês', 'primeiro dia do próximo mês', 'na {weekday:1,2,3,4,5}', 'no {weekday:0,6}',
+    'na próxima {weekday:1,2,3,4,5}', 'no próximo {weekday:0,6}', 'na próxima semana', 'no próximo mês',
+    'no próximo ano', 'no fim do mês', 'no dia {d}', 'no dia {d} de {month}', 'semana que vem', 'mês que vem',
+    'ano que vem', 'a semana que vem', 'o mês que vem', 'em um dia', 'em uma semana', 'em um mês', 'em um ano',
+    'em uma hora', 'em meia hora', 'um dia', 'uma semana', 'um mês', 'um ano', 'uma hora',
   ],
   rangePhrases: [
     'esta semana', 'últimos 7 dias', 'este mês', '{último|últimos} {n} {dia|dias}', 'semana passada', 'mês passado',
@@ -107,6 +115,9 @@ export const pt = defineLocale({
   ],
   messages: {
     invalid: 'Isto não é uma data.',
+    impossible: 'Esta data não existe.',
+    noTime: 'Informe uma data sem hora.',
+    noRange: 'Informe uma única data.',
     required: 'Informe uma data.',
     tooEarly: 'A primeira data possível é {limit}.',
     tooLate: 'A última data possível é {limit}.',

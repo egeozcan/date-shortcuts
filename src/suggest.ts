@@ -3,7 +3,7 @@
  * numbers, and then every one of them has to pass the parser. That is why no suggestion can ever be invalid.
  */
 
-import { mod, weekdayOf, type EpochDay } from './calendar';
+import { isoDate, mod, weekdayOf, type EpochDay } from './calendar';
 import type { Locale, Unit } from './locale';
 import { editDistance, fold } from './text';
 import type { DateResult, RangeResult, Suggestion, SuggestOptions } from './types';
@@ -17,6 +17,8 @@ type Result = DateResult | RangeResult;
 /** One consistent view of the engine: all candidates of a call are read at the same "now". */
 export interface Session {
   today: EpochDay;
+  /** Whether a date is more likely to be in the past, as a date of birth is. */
+  isPast: boolean;
   /** The month of today, 1 to 12, and its year. */
   month: number;
   year: number;
@@ -45,6 +47,9 @@ interface Phrase {
   isShorthand?: boolean;
 }
 
+/** What the finished part of the input ends with, which says what is likely to come next. */
+type Context = 'number' | 'month' | 'week' | 'small' | 'other';
+
 interface Amount {
   value: number;
   /** As it was typed: "3" or "three". */
@@ -66,6 +71,10 @@ const MAX_LENGTH = 80;
 const MAX_TAIL_WORDS = 8;
 /** Upper bound for the candidates that are parsed in one call. */
 const MAX_READS = 120;
+/** "5000 days" is allowed, but nobody needs to have it completed. */
+const MAX_AMOUNT = 999;
+/** An end that moves the start further than this belongs to another range: "May 20 - " is no "May 20 to today". */
+const MAX_MOVE = 100 * DAY_MS;
 
 const SHIFT_UNITS: readonly Unit[] = ['day', 'week', 'month', 'year', 'workday', 'hour', 'minute'];
 
@@ -102,7 +111,7 @@ export class Suggester {
 
     const toSuggestion = (text: string, result: Result): Suggestion<T> => ({
       text,
-      completion: typed && text.startsWith(typed) ? text.slice(typed.length) : '',
+      completion: typed ? text.slice(prefixLength(typed, text) ?? text.length) : '',
       label: session.format(result),
       hint: session.hint(result),
       result: result as T,
@@ -112,8 +121,8 @@ export class Suggester {
       if (seen.has(result.iso)) {
         // "fri" is complete, but "friday" is the better way to say the same.
         const [first] = suggestions;
-        const isWordCompleted = text.startsWith(typed) && /^\S+$/.test(text.slice(typed.length));
-        if (first?.text === complete && isWordCompleted && isSame(first.result, result)) {
+        const isWordCompleted = /^\S+$/.test(text.slice(prefixLength(typed, text) ?? text.length));
+        if (first?.text === complete && isWordCompleted && isSame(first.result, result) && this.meansSame(typed, text)) {
           suggestions[0] = toSuggestion(text, result);
         }
         return false;
@@ -167,6 +176,7 @@ export class Suggester {
     // In a range, a dash with a space before it waits for the other half, and nothing is subtracted.
     if (mode === 'date' || !/[+-]\s|\s-(?!\d)/.test(typed)) this.fromSigns(typed, session, result);
     this.fromTimes('', typed, -0.041, result);
+    this.fromDayParts('', typed, 0.09, result);
     this.fromYears(typed, session, result);
 
     // Everything before a space can be a finished part that is only waiting for its continuation.
@@ -174,20 +184,35 @@ export class Suggester {
       const head = typed.slice(0, index + space.length);
       const tail = typed.slice(head.length);
       if (mode === 'range' && this.endsWithConnector(head)) {
-        this.fromPhrases(head, tail, 'date', session, fuzzy, result);
-        this.fromEndTimes(head, tail, head.replace(/\s*\S+\s*$/, ''), session, result);
+        const start = head.replace(/\s*\S+\s*$/, '');
+        const ends: Candidate[] = [];
+        // "from " waits for both halves.
+        if (start.trim()) {
+          this.fromPhrases(head, tail, 'date', session, fuzzy, ends);
+          this.fromEndTimes(head, tail, start, session, ends);
+        } else {
+          this.fromPhrases(head, tail, 'range', session, fuzzy, ends);
+          for (const candidate of ends) candidate.cost += COST.continuation;
+        }
+        const accept = this.keepsStart(start, session);
+        for (const candidate of ends) candidate.accept ??= accept;
+        result.push(...ends);
       } else {
         const before = session.read(head.trimEnd(), mode);
+        const context = this.contextOf(head);
         if (before) {
           const isDay = before.kind === 'range' ? before.start.iso === before.end.iso : before.precision === 'day';
-          if (tail || isDay) this.fromTimes(head, tail, 0, result);
-          this.fromDayParts(head, tail, result);
+          if (tail || (isDay && context !== 'small')) this.fromTimes(head, tail, 0, result);
+          // "17 ma" is on its way to March or May, and not to the morning.
+          this.fromDayParts(head, tail, context === 'number' || context === 'small' ? COST.inside + 0.2 : 0, result);
+          if (context === 'number' && tail && !fuzzy) this.fromMonths(head, tail, session, result);
         }
         // "next week f" and "first Monday of j". After a full date, only "in 14 da" makes sense.
         const isFull = !this.isFiller(words(head).at(-1) ?? '') && (before?.kind === 'range'
           ? before.start.iso === before.end.iso
           : before?.precision === 'day' || before?.precision === 'minute');
-        if (!fuzzy && tail) this.fromPhrases(head, tail, 'date', session, isFull ? 'amount' : 'prefix', result);
+        const isListed = context === 'small' && this.isListed(head, mode);
+        if (!fuzzy && tail && !isListed) this.fromPhrases(head, tail, 'date', session, isFull ? 'amount' : 'prefix', result, context);
       }
     }
     if (mode === 'range') {
@@ -199,11 +224,19 @@ export class Suggester {
         const others = result.splice(0);
         this.fromPhrases(head, tail, 'date', session, tail && !fuzzy ? 'prefix' : fuzzy, result);
         this.fromEndTimes(head, tail, start, session, result);
-        for (const candidate of result) candidate.accept = isRange;
+        const accept = this.keepsStart(start, session);
+        for (const candidate of result) candidate.accept ??= accept;
         result.push(...others);
       }
       // A dash that ends up as a subtraction is not what "5pm - 7" is waiting for.
       for (const candidate of result) if (/\s-\s/.test(candidate.text)) candidate.accept ??= isRange;
+    }
+
+    if (!typed && session.isPast) {
+      const today = isoDate(session.today);
+      for (const candidate of result) {
+        candidate.accept = (value) => (value.kind === 'range' ? value.start : value).iso.slice(0, 10) <= today;
+      }
     }
 
     // Something complete can still be made more precise.
@@ -220,11 +253,72 @@ export class Suggester {
   /** The time that a range ends at. If it starts at one, that is the most likely end. */
   private fromEndTimes(head: string, tail: string, start: string, session: Session, result: Candidate[]): void {
     const begin = session.read(start, 'date');
-    const isTimed = begin?.kind === 'date' && begin.time !== null;
+    if (begin?.kind !== 'date' || begin.time === null) {
+      this.fromTimes(head, tail, 0.03, result);
+      return;
+    }
     const times: Candidate[] = [];
-    this.fromTimes(head, tail, isTimed ? -0.1 : 0.03, times);
-    if (isTimed) for (const candidate of times) candidate.accept = isRange;
+    if (tail) {
+      this.fromTimes(head, tail, -0.1, times);
+    } else {
+      // "2pm - " is likely to end an hour or two later, and "9am - " with the working day.
+      const [hour, minute] = begin.time.split(':').map(Number) as [number, number];
+      const hours = [...(hour <= 10 ? [17 - minute / 60, 12 - minute / 60] : []), hour + 1, hour + 2, hour + 3];
+      [...new Set(hours)].filter((end) => end > hour && end < 24).forEach((end, i) => {
+        const minutes = Math.round(end * 60) + minute;
+        times.push({ text: head + this.writeTime(Math.floor(minutes / 60), minutes % 60), cost: i / 100 - 0.05 });
+      });
+    }
+    // The night is only meant if someone says so: "10pm - 6am".
+    const isWritten = /\p{L}/u.test(tail);
+    for (const candidate of times) {
+      candidate.accept = (value) =>
+        isRange(value) && value.kind === 'range' && value.end.time !== null &&
+        (isWritten || value.end.iso.slice(0, 10) === value.start.iso.slice(0, 10));
+    }
     result.push(...times);
+  }
+
+  private writeTime(hour: number, minute: number): string {
+    const minutes = String(minute).padStart(2, '0');
+    if (!this.locale.hour12) return `${hour}:${minutes}`;
+    const { am = [], pm = [] } = this.locale.words;
+    return `${hour % 12 || 12}${minute ? `:${minutes}` : ''}${(hour < 12 ? am[0] : pm[0]) ?? (hour < 12 ? 'am' : 'pm')}`;
+  }
+
+  /** Accepts ranges that start about where the first half on its own says. */
+  private keepsStart(start: string, session: Session): (result: Result) => boolean {
+    const begin = session.read(start.trimEnd(), 'date');
+    return (value) => {
+      if (!isRange(value) || value.kind !== 'range') return false;
+      if (begin?.kind !== 'date') return true;
+      if (begin.time !== null) return value.start.iso === begin.iso;
+      return Math.abs(value.start.date.getTime() - begin.date.getTime()) <= MAX_MOVE;
+    };
+  }
+
+  private contextOf(head: string): Context {
+    const list = words(head);
+    while (list.length > 0 && this.isFiller(list.at(-1)!)) list.pop();
+    const last = list.at(-1);
+    if (last === undefined) return 'small';
+    if (/^\d{1,2}$/.test(last)) return 'number';
+    const meanings = this.vocabulary.phrases.get(last) ?? [];
+    if (meanings.some(({ type }) => type === 'month')) return 'month';
+    if (meanings.some((meaning) => meaning.type === 'unit' && meaning.unit === 'week')) return 'week';
+    return this.isFiller(words(head).at(-1)!) ? 'small' : 'other';
+  }
+
+  /** Whether the locale has phrases that begin with these small words, because the next word depends on them. */
+  private isListed(head: string, mode: Mode): boolean {
+    return this.phrases[mode].some(({ template }) => fold(template).startsWith(fold(head)));
+  }
+
+  /** True if the last word of the input and the one that completes it mean the same: "fri" and "friday". */
+  private meansSame(typed: string, text: string): boolean {
+    if (!/\p{L}$/u.test(typed)) return true;
+    const [a, b] = [typed, text].map((value) => (this.vocabulary.phrases.get(words(value).at(-1) ?? '') ?? []).map(essence));
+    return a!.some((meaning) => b!.includes(meaning));
   }
 
   private endsWithConnector(head: string): boolean {
@@ -242,6 +336,7 @@ export class Suggester {
     /** `prefix` only takes phrases that begin like the input, and `amount` only those of them with a number. */
     matching: boolean | 'prefix' | 'amount',
     result: Candidate[],
+    context: Context = 'other',
   ): void {
     // "+3" and "5/2" are not the beginning of a phrase, even though "3 days" has a 3 in it.
     if (/[+:/–—]|^\s*-|\d[.-]\d|\.\./.test(tail)) return;
@@ -255,14 +350,19 @@ export class Suggester {
       if (text === null || (matching === 'amount' && !phrase.template.includes('{n}'))) continue;
       const isInside = typeof matching === 'string';
       if (isInside && phrase.isShorthand) continue;
+      // After something that is complete already, an amount needs a word that connects it: "Friday in 2 weeks".
+      if (matching === 'amount' && phrase.template.startsWith('{n}')) continue;
+      // The number in "May 17" is a day.
+      if (context === 'month' && phrase.template.includes('{n}')) continue;
       let cost = this.match(tail, wanted, text, matching === true);
       if (cost === null || (isInside && cost >= COST.inexact)) continue;
-      if (isInside) cost += COST.inside;
+      const isExpected = context === 'week' && phrase.weekday !== undefined && phrase.template.startsWith('{weekday');
+      if (isInside && !isExpected) cost += COST.inside;
       let rank = phrase.index;
       // The weekday after tomorrow comes first, tomorrow itself last; months start with the current one.
       if (phrase.weekday !== undefined) rank += EXPANSION_STEP * mod(phrase.weekday - today - 2, 7);
       if (phrase.month !== undefined) rank += EXPANSION_STEP * mod(phrase.month - session.month, 12);
-      const candidate: Candidate = { text: head + (keepsAccents(tail, text) ? continueWith(tail, text) : text), cost: cost + rank / 1000 };
+      const candidate: Candidate = { text: head + continueWith(tail, text), cost: cost + rank / 1000 };
       if (/\{(?:weekday|month).*\} |. \{(?:weekday|month)/.test(phrase.template)) candidate.group = phrase.template;
       result.push(candidate);
     }
@@ -273,7 +373,10 @@ export class Suggester {
     for (const word of wanted) {
       if (/^\d+$/.test(word)) return { value: Number(word), text: word };
       const meaning = this.vocabulary.phrases.get(word)?.find(({ type }) => type === 'number');
-      if (meaning?.type === 'number') return { value: meaning.value, text: word };
+      // Words for "one" depend on the unit in many languages, so those are written out in the phrases.
+      const isInflected = meaning?.type === 'number' && meaning.value === 1 &&
+        this.locale.phrases.some((phrase) => words(phrase).includes(word));
+      if (meaning?.type === 'number' && !isInflected) return { value: meaning.value, text: word };
     }
     return null;
   }
@@ -288,7 +391,7 @@ export class Suggester {
     }
     if (text.includes('{n}')) {
       const { value, text: written } = amount;
-      if (value < 1) return null;
+      if (value < 1 || value > MAX_AMOUNT) return null;
       const one = this.plural.select(value) === 'one';
       text = text.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, one ? '$1' : '$2').replace('{n}', written);
     }
@@ -391,11 +494,23 @@ export class Suggester {
   }
 
   /** "tomorrow m" to "tomorrow morning". */
-  private fromDayParts(head: string, tail: string, result: Candidate[]): void {
+  private fromDayParts(head: string, tail: string, extra: number, result: Candidate[]): void {
     if (!tail) return;
     Object.values(this.locale.dayParts).forEach((names, i) => {
       const name = names?.find((candidate) => fold(candidate).startsWith(fold(tail)));
-      if (name) result.push({ text: head + continueWith(tail, name), cost: i / 100 });
+      if (name) result.push({ text: head + continueWith(tail, name), cost: extra + i / 100 });
+    });
+    // "tomorrow a" to "tomorrow at 9am".
+    const at = this.locale.words.at?.find((word) => fold(word).startsWith(fold(tail)));
+    if (at) this.fromTimes(`${head}${continueWith(tail, at)} `, '', extra + 0.05, result);
+  }
+
+  /** "Friday 17 ma" to "Friday 17 May". */
+  private fromMonths(head: string, tail: string, session: Session, result: Candidate[]): void {
+    this.months.forEach((name, i) => {
+      if (fold(name).startsWith(fold(tail)) && keepsAccents(tail, name)) {
+        result.push({ text: head + continueWith(tail, name), cost: mod(i + 1 - session.month, 12) / 100 });
+      }
     });
   }
 
@@ -404,6 +519,8 @@ export class Suggester {
     const numeric = /^(\d{1,2}([./-])\d{1,2})(?:\2(\d{0,3}))?$/.exec(typed);
     const named = /^(.*\s)(\d{1,3})$/u.exec(typed);
     if (!numeric && !named) return;
+    // "in 2" is about to become "in 2 days".
+    if (named && !session.read(named[1]!.trimEnd(), 'date') && !session.read(named[1]!.trimEnd(), 'range')) return;
     const head = numeric ? `${numeric[1]}${numeric[2]}` : named![1]!;
     const digits = (numeric ? numeric[3] : named![2]) ?? '';
     const isOpen = numeric !== null && numeric[3] === undefined;
@@ -411,13 +528,18 @@ export class Suggester {
   }
 
   private addYears(head: string, digits: string, extra: number, session: Session, result: Candidate[]): void {
-    [0, 1, -1, 2].forEach((offset, i) => {
-      const year = String(session.year + offset);
-      if (!year.startsWith(digits)) return;
+    const near = [0, 1, -1, 2].map((offset) => String(session.year + offset));
+    // The years of a decade are few enough to list them: "5/5/198".
+    const years = digits.length === 3 ? [...near, ...Array.from({ length: 10 }, (_, i) => `${digits}${i}`)] : near;
+    [...new Set(years)].filter((year) => year.startsWith(digits)).forEach((year, i) => {
       result.push({
         text: `${head}${year}`,
         cost: extra + i / 100,
-        accept: (value) => (value.kind === 'range' ? value.end : value).iso.startsWith(year),
+        // "Friday 2024" is no year but 20:24.
+        accept: (value) => {
+          const { iso, time } = value.kind === 'range' ? value.end : value;
+          return time === null && iso.startsWith(year);
+        },
       });
     });
   }
@@ -458,30 +580,48 @@ function isSame(a: Result, b: Result): boolean {
   return a.iso === b.iso && (a.kind === 'range' || b.kind === 'range' || a.precision === b.precision);
 }
 
+/** A meaning without the details that differ between a word and its abbreviation. */
+function essence(meaning: Meaning): string {
+  const { type } = meaning;
+  if (type === 'unit') return `${type} ${meaning.unit}`;
+  if (type === 'month') return `${type} ${meaning.month}`;
+  return JSON.stringify(meaning);
+}
+
 function words(text: string): string[] {
   return fold(text).match(/\d+|\p{L}+/gu) ?? [];
 }
 
 /** Accents may be left out, but where they are typed they count: "mä" is März and not Mai. */
 function keepsAccents(typed: string, text: string): boolean {
-  const plain = (value: string) => value.normalize('NFC').toLowerCase();
-  return plain(typed) === fold(typed) || plain(text).startsWith(plain(typed));
+  return lower(typed) === fold(typed) || lower(text).startsWith(lower(typed));
 }
 
 function squash(text: string): string {
   return fold(text).replace(/[^\d\p{L}]/gu, '');
 }
 
-/** Keeps what was typed when `text` continues it, so upper case and spelling do not change under the cursor. */
-function continueWith(typed: string, text: string): string {
-  if (!typed) return text;
+/** How much of `text` the input covers, not counting accents and case, or null if `text` does not continue it. */
+function prefixLength(typed: string, text: string): number | null {
+  if (text.startsWith(typed)) return typed.length;
   const folded = fold(typed);
-  if (!fold(text).startsWith(folded)) return text;
+  if (!fold(text).startsWith(folded)) return null;
   // Folding can change the length ("ß"), so look for the place where the typed part ends.
   for (let i = 1; i <= text.length; i++) {
-    if (fold(text.slice(0, i)) === folded) return typed + text.slice(i);
+    if (fold(text.slice(0, i)) === folded) return i;
   }
-  return text;
+  return null;
+}
+
+/** Keeps upper and lower case as typed, so that they do not change under the cursor. Missing accents are added. */
+function continueWith(typed: string, text: string): string {
+  if (!typed || !lower(text).startsWith(lower(typed))) return text;
+  const length = prefixLength(typed, text);
+  return length === null ? text : typed + text.slice(length);
+}
+
+function lower(text: string): string {
+  return text.normalize('NFC').toLowerCase();
 }
 
 /** Number of mistakes in a word, or null if there are too many for its length. */

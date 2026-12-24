@@ -71,7 +71,7 @@ function drawFacts(result: DateResult | RangeResult | null): void {
 function drawPhrases(): void {
   const { dates } = field;
   const options = { limit: 24 };
-  const suggestions = field.mode === 'range' ? dates.suggestRange('', options) : dates.suggest('', options);
+  const suggestions = field.mode.endsWith('range') ? dates.suggestRange('', options) : dates.suggest('', options);
   byId('phrases').replaceChildren(...suggestions.map(({ text, label }) => {
     const button = el('button', '', el('b', '', text), el('span', '', label)) as HTMLButtonElement;
     button.type = 'button';
@@ -101,7 +101,7 @@ language.addEventListener('change', () => {
 });
 document.querySelector('fieldset')!.addEventListener('change', (event) => {
   field.mode = (event.target as HTMLInputElement).value as DateShortcutInputMode;
-  if (!field.value) field.value = field.mode === 'range' ? 'eow - +2w' : '+3d';
+  if (!field.value) field.value = field.mode.endsWith('range') ? 'eow - +2w' : '+3d';
   drawPhrases();
   draw();
 });

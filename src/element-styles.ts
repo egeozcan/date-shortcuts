@@ -16,16 +16,14 @@ export const styles = /* css */ `
     color: var(--_text);
     font: inherit;
   }
-  :host([mode=range]), :host([mode=datetime]) { inline-size: 25em; }
+  :host([mode=range]), :host([mode^=datetime]) { inline-size: 25em; }
   :host([hidden]) { display: none; }
-  @supports (color: AccentColor) and (color: AccentColorText) {
-    :host {
-      --_accent: var(--date-shortcut-accent, AccentColor);
-      --_accent-text: var(--date-shortcut-accent-text, AccentColorText);
-    }
-  }
   @supports (color: light-dark(red, red)) {
-    :host { --_error: var(--date-shortcut-error, light-dark(#b3261e, #ffb4ab)); }
+    :host {
+      --_accent: var(--date-shortcut-accent, light-dark(#0b57d0, #a8c7fa));
+      --_accent-text: var(--date-shortcut-accent-text, light-dark(#fff, #062e6f));
+      --_error: var(--date-shortcut-error, light-dark(#b3261e, #ffb4ab));
+    }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -83,14 +81,15 @@ export const styles = /* css */ `
   [part=option-hint] { color: var(--_muted); font-size: 0.85em; text-align: end; }
   [part=option][aria-selected=true] [part=option-hint] { color: inherit; }
   /* Too narrow for three columns: the date goes below the text. */
-  @media (max-width: 30em) {
-    [part=list] { grid-template-columns: minmax(0, 1fr) auto; }
+  .narrow {
+    grid-template-columns: minmax(0, 1fr) auto;
     [part=option-text] { white-space: pre-wrap; }
     [part=option-label] { grid-row: 2; grid-column: 1 / -1; color: var(--_muted); font-size: 0.9em; }
     [part=option][aria-selected=true] [part=option-label] { color: inherit; }
     [part=option-hint] { grid-column: 2; }
   }
   @media (forced-colors: active) {
+    [part=ghost] { color: GrayText; }
     [part=option][aria-selected=true] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
   }
 `;

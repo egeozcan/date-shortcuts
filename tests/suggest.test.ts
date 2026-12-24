@@ -93,7 +93,9 @@ describe('suggest', () => {
     expect(first('de', 'morgen 17')).toBe('morgen 17:00');
     expect(first('fr', 'apr')).toBe('après-demain');
     expect(first('fr', 'dem')).toBe('demain');
-    expect(first('es', 'man')).toBe('manana');
+    expect(first('es', 'man')).toBe('mañana');
+    expect(first('de', 'ma')).toBe('mai');
+    expect(engine({ locale: 'es' }).suggest('mana')[0]!.completion).toBe('na');
     expect(first('it', 'dom')).toMatch(/^dom/);
     expect(first('nl', 'over 2 w')).toBe('over 2 weken');
     expect(first('pt', 'amanh')).toBe('amanhã');
@@ -102,7 +104,90 @@ describe('suggest', () => {
   });
 });
 
+describe('what comes first', () => {
+  const list = (locale: string, input: string) => texts(engine({ locale }).suggest(input));
+
+  it.each([
+    // Something that is complete stays as it is.
+    ['de', 'letzter Freitag im Monat', 'letzter Freitag im Monat'],
+    ['nl', 'laatste dag van de maand', 'laatste dag van de maand'],
+    ['tr', 'yarın', 'yarın'],
+    // After a day comes a month.
+    ['es', '17 de ma', '17 de mayo'],
+    ['fr', 'le 17 ma', 'le 17 mai'],
+    ['fr', 'vendredi 17 ma', 'vendredi 17 mai'],
+    ['it', '17 ma', '17 maggio'],
+    ['pt', '17 de ma', '17 de maio'],
+    ['nl', 'vrijdag 17 me', 'vrijdag 17 mei'],
+    // After a week comes a day of it.
+    ['de', 'nächste Woche Mon', 'nächste Woche Montag'],
+    ['fr', 'lundi de la s', 'lundi de la semaine prochaine'],
+    ['es', 'último día del m', 'último día del mes'],
+    ['pt', 'último dia do mê', 'último dia do mês'],
+    // Words that depend on the gender.
+    ['de', 'in einer', 'in einer Woche'],
+    ['es', 'en una', 'en una semana'],
+    ['fr', 'dans une', 'dans une semaine'],
+    ['it', 'tra una', 'tra una settimana'],
+    ['pt', 'em uma', 'em uma semana'],
+    ['it', 'la p', 'la prossima settimana'],
+    ['es', 'la p', 'la próxima semana'],
+    ['fr', 'la p', 'la semaine prochaine'],
+    // Small words on their own.
+    ['de', 'am', 'am Freitag'],
+    ['de', 'Ende des', 'Ende des Monats'],
+    ['de', 'übermorgen u', 'übermorgen um 9:00'],
+    ['fr', 'le', 'le vendredi'],
+    ['es', 'el', 'el viernes'],
+    ['it', 'domani all', 'domani alle 9:00'],
+    ['nl', 'over e', 'over een dag'],
+    ['pt', 'na', 'na sexta-feira'],
+    // Numbers.
+    ['en', 'in 2', 'in 2 days'],
+    ['en', 'in 20', 'in 20 days'],
+    ['en', '5/5/198', '5/5/1980'],
+    ['en', 'midn', 'midnight'],
+    ['fr', 'ce soir à 2', 'ce soir à 2:00'],
+  ])('in %s, "%s" leads to "%s"', (locale, input, text) => {
+    expect(list(locale, input)[0]).toBe(text);
+  });
+
+  it('spells what it completes', () => {
+    expect(list('de', '17. Ma')).toEqual(expect.arrayContaining(['17. Mai', '17. März']));
+    expect(list('fr', 'demain à')).toContain('demain après-midi');
+    expect(list('fr', 'deb')[0]).toBe('début du mois');
+  });
+
+  it('offers no times after an unfinished phrase', () => {
+    expect(list('en', 'first monday of ').join()).not.toMatch(/of \d/);
+    expect(list('en', 'may 17 ').join()).not.toMatch(/days|weeks/);
+  });
+
+  it('looks back where dates are in the past', () => {
+    const past = texts(engine({ prefer: 'past' }).suggest('', { limit: 30 }));
+    expect(past).toEqual(expect.arrayContaining(['today', 'yesterday', 'last week']));
+    expect(past).not.toContain('tomorrow');
+  });
+});
+
 describe('suggestRange', () => {
+  it.each([
+    ['2pm - ', ['2pm - 3pm', '2pm - 4pm']],
+    ['fri 5pm - ', ['fri 5pm - 6pm', 'fri 5pm - 7pm']],
+    ['tomorrow 2-', ['tomorrow 2-3pm', 'tomorrow 2-4pm']],
+    ['2pm - 3', ['2pm - 3pm']],
+    ['10pm - 6a', ['10pm - 6am']],
+    ['from ', ['from monday to friday']],
+    ['from m', ['from monday to friday']],
+    ['between ', ['between monday and friday']],
+  ])('ends "%s" with something likely', (input, expected) => {
+    expect(texts(en.suggestRange(input)).slice(0, expected.length)).toEqual(expected);
+  });
+
+  it('keeps the start where it is', () => {
+    for (const { result } of en.suggestRange('may 20 -')) expect(result.start.iso).toBe('2024-05-20');
+  });
+
   it('offers useful ranges before anything is typed', () => {
     expect(texts(en.suggestRange(''))).toEqual(expect.arrayContaining(['this week', 'last 7 days', 'this month']));
   });
@@ -134,13 +219,14 @@ function check(dates: DateShortcuts, input: string): void {
     expect([input, suggestion.text, dates.safeParse(suggestion.text)]).toEqual([
       input, suggestion.text, { ok: true, value: suggestion.result },
     ]);
-    if (suggestion.completion) expect(suggestion.text).toBe(typed + suggestion.completion);
+    // The part behind the cursor goes with what was typed, even without its accents.
+    if (suggestion.completion) expect([typed, dates.safeParse(typed + suggestion.completion)]).toEqual([typed, { ok: true, value: suggestion.result }]);
   }
   for (const suggestion of dates.suggestRange(input)) {
     expect([input, suggestion.text, dates.safeParseRange(suggestion.text)]).toEqual([
       input, suggestion.text, { ok: true, value: suggestion.result },
     ]);
-    if (suggestion.completion) expect(suggestion.text).toBe(typed + suggestion.completion);
+    if (suggestion.completion) expect([typed, dates.safeParseRange(typed + suggestion.completion)]).toEqual([typed, { ok: true, value: suggestion.result }]);
   }
 }
 

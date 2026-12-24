@@ -61,7 +61,7 @@ const MAX_WORKDAYS = 20_000;
 const MAX_AMOUNT = 10_000_000;
 const DAY_SECONDS = 86_400;
 /** How far away the day in "Fri 17" may be if the 17 can be an hour as well. */
-export const NEAR_DAYS = 35;
+const NEAR_DAYS = 35;
 
 interface Base {
   day: EpochDay;
@@ -135,6 +135,7 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
     if (operation.type === 'snap') snapped = true;
     unit = null;
   }
+  if (e.time?.isNextDay) checkRange(++day);
   if (explicitTime === DAY_SECONDS) {
     // "24:00" is the end of the day, which is the start of the next one.
     checkRange(++day);
@@ -216,6 +217,8 @@ function checkRange(day: EpochDay): void {
   if (!(day >= MIN_DAY && day <= MAX_DAY)) throw outOfRange();
 }
 
+const LENGTHS: Record<Container, number> = { weekend: 0, week: 1, month: 2, quarter: 3, year: 4 };
+
 /** Returns the new day, the seconds to add to the clock, or null if the operation makes no sense here. */
 function operate(
   operation: Operation,
@@ -230,6 +233,8 @@ function operate(
     case 'edge': {
       const period = operation.unit ?? unit;
       if (period === null) return null;
+      // "end of month 2024" does not say which month.
+      if (unit !== null && LENGTHS[unit] > LENGTHS[period]) return null;
       const first = startOf(period, day, weekStart, calendar.weekend);
       if (operation.edge === 'start') return first;
       const last = endOf(period, day, weekStart, calendar.weekend);
@@ -375,10 +380,14 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
       const weekday = e.weekday!;
       const relative = e.weekdayRelative;
       if (relative === 'coming') return { day: today + 1 + mod(weekday - weekdayOf(today + 1), 7), unit: null };
-      if (relative === -1) return { day: today - 1 - mod(weekdayOf(today - 1) - weekday, 7), unit: null };
+      if (relative === -1 || relative === -2) {
+        return { day: today - 1 - mod(weekdayOf(today - 1) - weekday, 7) + 7 * (relative + 1), unit: null };
+      }
       if (relative !== undefined || prefer === 'current') {
         const start = startOf('week', relative === undefined ? reference : today, weekStart, weekend);
-        return { day: start + mod(weekday - weekStart, 7) + 7 * (relative ?? 0), unit: null };
+        const day = start + mod(weekday - weekStart, 7) + 7 * (relative ?? 0);
+        // On a Saturday, "this Sunday" is not the one six days ago, even if the week began with it.
+        return { day: relative === 0 && prefer === 'future' && day < today ? day + 7 : day, unit: null };
       }
       const next = reference + mod(weekday - weekdayOf(reference), 7);
       return { day: pick([next - 7, next], reference, prefer)!, unit: null };
@@ -508,11 +517,15 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
       );
       const day = pick(candidates, reference, weekday === undefined ? prefer : 'nearest');
       if (day === undefined) throw new EvaluationError('weekday_mismatch', 'This date falls on another day of the week.');
+      if (e.isNear && Math.abs(day - reference) > NEAR_DAYS) return null;
       return { day, unit: null };
     }
 
     case 'p': {
-      const { unit, offset } = e.period!;
+      const { unit, coming } = e.period!;
+      let { offset } = e.period!;
+      // The coming weekend is this one until it begins.
+      if (coming && unit === 'weekend' && startOf(unit, today, weekStart, weekend) > today) offset = 0;
       return { day: shiftPeriod(unit, startOf(unit, today, weekStart, weekend), offset), unit };
     }
 

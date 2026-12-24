@@ -15,11 +15,9 @@ npm install date-shortcut-parser
 
 ## Quick start
 
-In a page:
+In a page, after `import 'date-shortcut-parser/element'` in a script of yours:
 
 ```html
-<script type="module">import 'date-shortcut-parser/element'</script>
-
 <label for="due">Due</label>
 <date-shortcut-input id="due" name="due" min="today" required></date-shortcut-input>
 ```
@@ -152,11 +150,14 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 
 Some phrases have no single right meaning. These are the choices made here:
 
-- **`next friday` is the Friday of next week**, not the one in two days. `friday` alone is the closest one ahead, `this friday` the one of this week, and `last friday` the latest one before today.
+- **`next friday` is the Friday of next week**, not the one in two days. `friday` alone is the closest one ahead, and so is `coming friday`. `this friday` is the one of this week, or of the next one if it has passed. `last friday` is the latest one before today.
 - **Open dates are ahead.** `march`, `5/3`, `q1` or `friday` mean the next one, today included. Use the option [`prefer`](#options) for forms that ask about the past, such as a date of birth. A range that has already begun but is not over counts as ahead.
 - **`last 7 days` includes today**, and so does `next 7 days`.
 - **Hours without am or pm** are in the afternoon from 1 to 6 where people use am and pm: `tomorrow at 5` is 17:00. `05:00` and `5am` are in the morning, and other locales always count to 24.
 - **A number after a weekday** is the day of the month if that weekday falls on it within five weeks: `fri 17`. If not, it is an hour where it can be one: `fri 5` is Friday at 17:00. `fri at 17` is always an hour.
+- **A night belongs to the day it begins on**: `tonight at 1` and `friday night at 1am` are early the next morning, and `tonight at midnight` is the end of today. `tomorrow 2 at night` is early tomorrow.
+- **`9-5` is a range for `parseRange`** where dates have slashes or dots. Where they have dashes, as in Dutch, it is May 9.
+- **Midnight is where a day begins**: `friday midnight` is the first moment of Friday.
 - **A number after a month and a day** is a year if it has two digits: `may 17 24`. `may 17 at 10` is an hour.
 - **Counting months stays within the month**: `1/31 +1m` is the last day of February.
 
@@ -166,7 +167,7 @@ Some phrases have no single right meaning. These are the choices made here:
 
 | Property | |
 | :--- | :--- |
-| `text` | The completed input. |
+| `text` | The completed input, with the accents that were left out. |
 | `completion` | The part of `text` that is not typed yet, to show behind the cursor. Empty if `text` does not continue the input, as when a typing mistake was corrected. Such a suggestion is a guess: offer it, but let people choose it themselves. |
 | `label` | The date, written out: `Fri, May 24, 2024`. |
 | `hint` | How far away it is, `in 9 days`, or how long a range is, `7 days`. |
@@ -176,26 +177,28 @@ It takes about a millisecond on a desktop computer, so there is no need to delay
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`. It brings all eight languages, about 46 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
-| `mode` | `date` (default), `datetime` or `range`. |
-| `value` | The initial value: an ISO date or any shortcut, such as `today`. |
-| `locale` | Default: the closest `lang` attribute, or English if that language is not available. |
+| `mode` | `date` (default), `datetime`, `range` for ranges of days, or `datetime-range` for ranges with or without hours. |
+| `value` | The initial value: an ISO date or any shortcut, such as `today`. A shortcut is resolved once and keeps its date from then on. |
+| `locale` | Default: the closest `lang` attribute, followed when it changes, or English if that language is not available. |
 | `time-zone`, `prefer`, `min`, `max`, `default-time` | See [options](#options). |
-| `name`, `required`, `disabled`, `readonly`, `placeholder`, `aria-label`, `aria-labelledby` | As usual. |
+| `name`, `required`, `disabled`, `readonly`, `placeholder`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. |
+
+Attributes have a property of the same name, such as `timeZone` for `time-zone`. There are also:
 
 | Property | |
 | :--- | :--- |
-| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut. |
+| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut. While something is typed, it stays what it was, and setting it to the same value again does nothing. |
 | `result` | The complete [result](#results) or `null`. |
 | `valueAsDate` | The date, or the start of the range, as a `Date`. |
 | `options` | Options without an attribute: `{ shortcuts, holidays, weekend, … }`. |
 | `suggestion` | The highlighted suggestion or `null`. |
 | `dates` | The engine behind the field. |
 
-`input` and `change` fire when a date is chosen, not on every key. `preview` fires when another suggestion is highlighted; use it to show the date in a calendar next to the field.
+`input` and `change` fire when a date is chosen, not on every key. If a script submits the form before that, the field first takes what the text says. `preview` fires when another suggestion is highlighted; use it to show the date in a calendar next to the field.
 
 | Key | |
 | :--- | :--- |
@@ -275,7 +278,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 34 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 26 kB for one:
+`createDateShortcuts` contains all languages, about 39 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 29 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';
@@ -301,7 +304,7 @@ const sv = defineLocale({
 createDateShortcuts({ locale: sv }).parse('om 3 dagar');
 ```
 
-There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. `phrases` is what completion offers, best first. The type `Locale` documents every field, and `src/locales` has complete examples. To add words to a built-in language, spread it: `{ ...en, words: { ...en.words, tomorrow: ['tomoz'] } }`.
+There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. `phrases` is what completion offers, best first. The type `Locale` documents every field, and `src/locales` has complete examples. To add words to a built-in language, spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
 
 ## Coming from version 1
 

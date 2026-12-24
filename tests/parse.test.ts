@@ -103,7 +103,7 @@ table('weekdays', {
   fri: '2024-05-17',
   tue: '2024-05-21',
   'this friday': '2024-05-17',
-  'this mon': '2024-05-13',
+  'this mon': '2024-05-20',
   'next friday': '2024-05-24',
   'next wed': '2024-05-22',
   'last friday': '2024-05-10',
@@ -117,7 +117,7 @@ table('weekdays', {
 
 table('weeks start on Sunday in en-US', {
   'next sunday': '2024-05-19',
-  'this sunday': '2024-05-12',
+  'this sunday': '2024-05-19',
   sow: '2024-05-12',
   eow: '2024-05-18',
   'next week': '2024-05-19',

@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Date shortcuts</title>
-<meta name="claude:search" content="Interactive demo of date-shortcut-parser, a date input with completion. Type phrases such as next fri 5pm or last 7 days, watch suggestions complete them, and see the day or range light up on a three-month wall calendar. Red and white, with a language and a mode switch. Also known as a natural language date picker or date autocomplete.">
 <style>
 :root {
   color-scheme: light dark;
@@ -61,6 +60,7 @@ dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular
 :focus-visible { outline: 3px solid var(--mark); outline-offset: 2px }
 footer { background: #1a1514; color: #f3eeec }
 footer a { color: inherit }
+footer p { overflow-wrap: anywhere }
 pre { overflow-x: auto; margin-block: 0 18px; font: 15px/1.6 ui-monospace, Menlo, Consolas, monospace }
 @media (max-width: 760px) {
   #months { grid-template-columns: minmax(0, 1fr) }
@@ -75,11 +75,11 @@ pre { overflow-x: auto; margin-block: 0 18px; font: 15px/1.6 ui-monospace, Menlo
     <fieldset aria-label="Kind of value">
       <label><input type="radio" name="mode" id="mode-date" value="date">Date</label>
       <label><input type="radio" name="mode" id="mode-datetime" value="datetime">Date and time</label>
-      <label><input type="radio" name="mode" id="mode-range" value="range" checked>Range</label>
+      <label><input type="radio" name="mode" id="mode-range" value="datetime-range" checked>Range</label>
     </fieldset>
     <label>Language <select id="language"></select></label>
   </div>
-  <date-shortcut-input id="field" mode="range" locale="en" aria-label="Date"></date-shortcut-input>
+  <date-shortcut-input id="field" mode="datetime-range" locale="en" aria-label="Date"></date-shortcut-input>
 </header>
 <main>
   <div id="months" aria-live="off"></div>
@@ -89,7 +89,7 @@ pre { overflow-x: auto; margin-block: 0 18px; font: 15px/1.6 ui-monospace, Menlo
 </main>
 <footer>
   <h2>In your own form</h2>
-<pre><code>&lt;script type="module"&gt;import 'date-shortcut-parser/element'&lt;/script&gt;
+<pre><code>import 'date-shortcut-parser/element';
 
 &lt;date-shortcut-input name="due" min="today" required&gt;&lt;/date-shortcut-input&gt;</code></pre>
   <p>Or without the input: <code>createDateShortcuts().parse('next fri 5pm')</code>. Both are described in the

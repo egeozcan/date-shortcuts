@@ -22,6 +22,10 @@ export interface LocaleWords {
   next?: string[];
   /** "coming", as in "the coming Friday": the closest one ahead. The same as "next" for weeks and months. */
   coming?: string[];
+  /** The one after the next: "übernächste Woche". */
+  afterNext?: string[];
+  /** The one before the last: "vorletzte Woche". */
+  beforeLast?: string[];
   /** "last", as in "last Friday", "last 7 days" and "last Friday of March". */
   last?: string[];
   /** "this", as in "this week" and "this evening". */
@@ -31,6 +35,8 @@ export interface LocaleWords {
   ago?: string[];
   /** "in", as in "in 3 days". May stand after the amount as well: "3 gün sonra". */
   in?: string[];
+  /** Words for "in" that only stand after the amount: "3 days later". */
+  later?: string[];
   /** "before", as in "3 days before Christmas". */
   before?: string[];
   /** "after", as in "2 weeks after Friday". */
@@ -66,6 +72,8 @@ export interface LocaleWords {
 
   /** Words between a day and a time: "at". A number after them is an hour. */
   at?: string[];
+  /** Words between a time and a day: "on". A number before them is an hour: "from 9 to 5 on June 3". */
+  on?: string[];
   /** Words that carry no meaning of their own: "the", "of". */
   filler?: string[];
 }
@@ -99,8 +107,6 @@ export interface Locale {
   ordinalSuffixes: string[];
   /** Whether "3." means "3rd". */
   ordinalDot: boolean;
-  /** Whether short names end with a dot: "Sa." for "Samstag". */
-  abbreviationDot: boolean;
   /** Words that stand for a longer expression of the same language: "tonight" for "today night". */
   shortcuts: Record<string, string>;
   /**
@@ -112,12 +118,20 @@ export interface Locale {
   /** Like `phrases`, but for ranges. The entries of `phrases` are suggested after these. */
   rangePhrases: string[];
   messages: LocaleMessages;
+  /** Names of units that only some regions use, by region: `{ CA: { weekend: ['fin de semaine'] } }`. */
+  regions: Record<string, Partial<Record<Unit, string[]>>>;
 }
 
 /** Shown by the input element. */
 export interface LocaleMessages {
   /** The text is not a date. */
   invalid: string;
+  /** The text is a date that does not exist, or that contradicts itself: "February 30". */
+  impossible: string;
+  /** There is a time where only a day is wanted. */
+  noTime: string;
+  /** There is a range where a single date is wanted. */
+  noRange: string;
   /** A required field is empty. */
   required: string;
   /** `{limit}` is the first allowed date. */
@@ -160,17 +174,14 @@ export function isDayFirst(tag: string): boolean {
   return parts.find(({ type }) => type === 'day' || type === 'month')?.type === 'day';
 }
 
-function hour12Of(tag: string): boolean {
-  return new Intl.DateTimeFormat(tag, { hour: 'numeric' }).resolvedOptions().hour12 ?? false;
+/** What stands between day and month where dates are written in numbers: "/", "." or "-". */
+export function dateSeparator(tag: string): string {
+  const parts = new Intl.DateTimeFormat(gregorian(tag), { month: 'numeric', day: 'numeric' }).formatToParts(0);
+  return parts.find(({ type }) => type === 'literal')?.value.trim() || '/';
 }
 
-function hasAbbreviationDot(tag: string): boolean {
-  const options = { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' } as const;
-  return new Intl.DateTimeFormat(gregorian(tag), options).formatToParts(0).some(
-    ({ type, value }, i, parts) =>
-      (type === 'weekday' || type === 'month') &&
-      (value.endsWith('.') || (parts[i + 1]?.value.startsWith('.') ?? false)),
-  );
+function hour12Of(tag: string): boolean {
+  return new Intl.DateTimeFormat(tag, { hour: 'numeric' }).resolvedOptions().hour12 ?? false;
 }
 
 /** Names as Intl writes them, both on their own and inside of a date, since languages inflect them. */
@@ -217,12 +228,15 @@ export function defineLocale(definition: LocaleDefinition): Locale {
     ordinals: [],
     ordinalSuffixes: [],
     ordinalDot: false,
-    abbreviationDot: definition.abbreviationDot ?? hasAbbreviationDot(tag),
     shortcuts: {},
     phrases: [],
     rangePhrases: [],
+    regions: {},
     messages: {
       invalid: 'This is not a date.',
+      impossible: 'This date does not exist.',
+      noTime: 'Enter a date without a time.',
+      noRange: 'Enter a single date.',
       required: 'Enter a date.',
       tooEarly: 'The earliest date is {limit}.',
       tooLate: 'The latest date is {limit}.',
@@ -244,14 +258,19 @@ export function regionalize(locale: Locale, tag: string): Locale {
   if (tag === locale.tag) return locale;
   let order = orderOf(tag);
   // Canada and South Africa officially put the year first, but nobody types "3/5" with that in mind.
-  if (order === 'ymd') order = new Intl.Locale(tag).region === 'ZA' ? 'dmy' : locale.order;
+  const region = new Intl.Locale(tag).region ?? '';
+  if (order === 'ymd') order = region === 'ZA' ? 'dmy' : locale.order;
+  const units = { ...locale.units };
+  for (const [unit, names] of Object.entries(locale.regions[region] ?? {}) as [Unit, string[]][]) {
+    units[unit] = [...(units[unit] ?? []), ...names];
+  }
   return {
     ...locale,
     tag,
+    units,
     order,
     hour12: hour12Of(tag),
     weekStart: weekStartOf(tag),
-    abbreviationDot: hasAbbreviationDot(tag),
   };
 }
 

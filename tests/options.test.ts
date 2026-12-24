@@ -162,9 +162,9 @@ describe('workdays', () => {
   });
 
   it('snap in the direction that was chosen', () => {
-    expect(read(engine({ snap: 'nearest' }), 'sat.')).toBe('2024-05-17');
-    expect(read(engine({ snap: 'next' }), 'sat.')).toBe('2024-05-20');
-    expect(read(engine({ snap: 'previous' }), 'sun.')).toBe('2024-05-17');
+    expect(read(engine({ snap: 'nearest' }), 'saturday.')).toBe('2024-05-17');
+    expect(read(engine({ snap: 'next' }), 'saturday.')).toBe('2024-05-20');
+    expect(read(engine({ snap: 'previous' }), 'sunday.')).toBe('2024-05-17');
   });
 
   it('report a calendar without any', () => {

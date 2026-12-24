@@ -221,4 +221,45 @@ describe('locales of your own', () => {
     const casual = { ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } };
     expect(read(engine({ locale: casual }), 'tomoz')).toBe('2024-05-16');
   });
+
+  // Whatever `Intl` writes should be readable, because that is what the element shows and lets people edit.
+  it.each([
+    ['cs', '17. 5.', '2024-05-17'],
+    ['cs', '17. 5. 2024', '2024-05-17'],
+    ['hr', '1.6.2024.', '2024-06-01'],
+    ['hu', '2024. 05. 17.', '2024-05-17'],
+    ['ko', '2024. 5. 18.', '2024-05-18'],
+    ['sv', '2024-05-17 kl. 17:05', '2024-05-17T17:05'],
+    ['el', '17/5/2024 5:05 μ.μ.', '2024-05-17T17:05'],
+    ['ar', '2024-05-17، 17:05', '2024-05-17T17:05'],
+  ])('read dates as they are written in "%s": %s', (tag, input, expected) => {
+    expect(engine({ locale: defineLocale({ tag }) }).parse(input).iso).toBe(expected);
+  });
+
+  it('write dates that can be read back in every language of the world', () => {
+    const tags = [
+      'ar', 'bg', 'bn', 'ca', 'cs', 'da', 'el', 'et', 'fa', 'fi', 'he', 'hi', 'hr', 'hu', 'id', 'ja', 'ko', 'lt', 'lv',
+      'nb', 'pl', 'ro', 'ru', 'sk', 'sl', 'sr', 'sv', 'th', 'uk', 'vi', 'zh', 'zh-TW',
+    ];
+    for (const tag of tags) {
+      const dates = engine({ locale: defineLocale({ tag }) });
+      for (const iso of ['2024-05-17', '2024-12-31T17:05', '2031-01-02T00:00']) {
+        expect(dates.parse(dates.format(dates.parse(iso))).iso, `${tag} ${iso}`).toBe(iso);
+      }
+    }
+    const japanese = engine({ locale: defineLocale({ tag: 'ja' }) });
+    expect(japanese.format(japanese.parse('2024-05-17T17:05'))).toBe('2024-05-17 17:05');
+  });
+
+  it('report a shortcut that makes no sense right away', () => {
+    const locale = defineLocale({ tag: 'sv', words: { today: ['idag'] }, shortcuts: { ikväll: 'idag kväll' } });
+    expect(() => engine({ locale })).toThrow(/shortcuts: "ikväll" stands for "idag kväll", which is not a date/);
+  });
+});
+
+describe('the words of a region', () => {
+  it('replace those of the language', () => {
+    expect(engine({ locale: 'fr-CA' }).parse('fin de semaine').iso).toBe('2024-05-18');
+    expect(engine({ locale: 'fr' }).parse('fin de semaine').iso).toBe('2024-05-19');
+  });
 });

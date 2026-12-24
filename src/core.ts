@@ -9,7 +9,7 @@ import { Formatter, toDateResult } from './format';
 import { MAX_STEPS } from './grammar';
 import { lex, type Lexeme } from './lexer';
 import { regionalize, type DayPart, type Locale } from './locale';
-import { readDate, readRange, type RangeReading, type ReadOptions } from './read';
+import { isHourRange, readDate, readRange, type RangeReading, type ReadOptions } from './read';
 import { Suggester, type Session } from './suggest';
 import type {
   DateResult, DateShortcuts, DateShortcutsOptions, FormatOptions, ParseResult, RangeResult, SuggestOptions, Suggestion,
@@ -108,16 +108,19 @@ class Engine implements DateShortcuts {
       throw new RangeError('defaultTime: has no use when allowTime is false.');
     }
     this.vocabulary = createVocabulary(locale, shortcuts, times);
-    this.formatter = new Formatter(locale);
+    this.formatter = new Formatter(locale, (text) => {
+      const reading = attempt(() => this.readAnything(text));
+      return reading.ok ? toDateResult(reading.value.start, 'minute', this.timeZone).iso : null;
+    });
     this.suggester = new Suggester(locale, this.vocabulary, Object.keys(shortcuts));
 
     // Mistakes in the options should surface here, not when the first user types something.
     const context = this.context();
-    for (const [name, value] of Object.entries(shortcuts)) {
+    for (const [name, value] of Object.entries({ ...locale.shortcuts, ...shortcuts })) {
       if (typeof value !== 'string') continue;
-      const reading = readRange(this.lex(name, context), context, this.readOptions(name, true));
-      if (reading instanceof DateShortcutError) {
-        throw new RangeError(`shortcuts: "${name}" stands for "${value}", which is not a date: ${reading.message}`);
+      const reading = attempt(() => this.readAnything(name));
+      if (!reading.ok) {
+        throw new RangeError(`shortcuts: "${name}" stands for "${value}", which is not a date: ${reading.error.message}`);
       }
     }
     const { min, max } = this.limitsAt(context);
@@ -151,6 +154,14 @@ class Engine implements DateShortcuts {
   private readOptions(input: string, allowTime = this.allowTime): ReadOptions {
     const { order, shortOrder } = this.vocabulary;
     return { input, order, shortOrder, hour12: this.locale.hour12, allowTime, budget: { steps: MAX_STEPS } };
+  }
+
+  /** Reads a date or a range, whatever the options allow. */
+  private readAnything(input: string): RangeReading {
+    const context = this.context();
+    const reading = readRange(this.lex(input, context), { ...context, defaultTime: null }, this.readOptions(input, true));
+    if (reading instanceof DateShortcutError) throw reading;
+    return reading;
   }
 
   private lex(input: string, context: Context): Lexeme[] {
@@ -205,7 +216,7 @@ class Engine implements DateShortcuts {
       return this.dateAt(input, context);
     } catch (error) {
       // "mon - fri" is not nonsense, it is just not a single date.
-      const canBeRange = error instanceof DateShortcutError && ['syntax', 'invalid_date', 'reversed_range'].includes(error.code);
+      const canBeRange = error instanceof DateShortcutError && error.code !== 'unknown_word';
       if (canBeRange && attempt(() => this.rangeAt(input, context)).ok) {
         throw unexpectedRange(input);
       }
@@ -218,7 +229,9 @@ class Engine implements DateShortcuts {
   }
 
   private dateAt(input: string, context: Context): DateResult {
-    const reading = readDate(this.lex(input, context), { context }, this.readOptions(input));
+    const lexemes = this.lex(input, context);
+    if (isHourRange(lexemes, context, this.readOptions(input))) throw unexpectedRange(input);
+    const reading = readDate(lexemes, { context }, this.readOptions(input));
     if (reading instanceof DateShortcutError) throw reading;
     if (reading.isSpan) throw unexpectedRange(input);
     this.checkLimits({ start: reading.start, end: reading.start }, context, input);
@@ -266,6 +279,7 @@ class Engine implements DateShortcuts {
     const cache = new Map<string, DateResult | RangeResult | null>();
     return {
       today: context.today,
+      isPast: this.prefer === 'past',
       month,
       year,
       read: (text, mode) => {

@@ -41,12 +41,38 @@ function epochDayOf(value: DateResult): EpochDay {
   return toEpochDay(value.year, value.month, value.day);
 }
 
+/** "2024-05-17 17:05", which every language reads. */
+function plain({ iso, time }: DateResult): string {
+  return time === null ? iso : `${iso.slice(0, 10)} ${time}`;
+}
+
 /** Formats wall clock values, so the time zone of the result does not matter here. */
 export class Formatter {
   private readonly cache = new Map<string, Intl.DateTimeFormat>();
   private relativeFormat: Intl.RelativeTimeFormat | undefined;
+  private isReadable: boolean | undefined;
 
-  constructor(private readonly locale: Locale) {}
+  /** `read` parses a text and returns the ISO form of the date in it. */
+  constructor(
+    private readonly locale: Locale,
+    private readonly read: (text: string) => string | null,
+  ) {}
+
+  /**
+   * Whether the parser understands how Intl writes dates in this language. It does not where words are inflected
+   * in ways that Intl does not tell, or not separated by spaces.
+   */
+  private canReadBack(): boolean {
+    this.isReadable ??= Array.from({ length: 24 }, (_, i) => i).every((i) => {
+      // Every month, every weekday and every hour.
+      const day = toEpochDay(2023, 1, 1) + 15 * i;
+      const value = toDateResult({ day, seconds: i * 3600 + 300, instant: 0 }, 'minute', 'UTC');
+      const dateOnly = { ...value, time: null, iso: value.iso.slice(0, 10) };
+      const style = i % 2 === 0 ? 'short' : 'long';
+      return [value, dateOnly].every((sample) => this.read(this.write(sample, style, 'date')) === sample.iso.slice(0, 16));
+    });
+    return this.isReadable;
+  }
 
   private write(value: DateResult, style: 'short' | 'long', parts: 'date' | 'monthAndDay' | 'time'): string {
     if (value.time !== null && value.time.length > 5 && !this.locale.hour12) {
@@ -74,12 +100,13 @@ export class Formatter {
   }
 
   date(value: DateResult, { style = 'short' }: FormatOptions = {}): string {
-    return this.write(value, style, 'date');
+    return this.canReadBack() ? this.write(value, style, 'date') : plain(value);
   }
 
   /** Leaves out what both ends have in common: the year, or the day if they are times of the same day. */
   range({ start, end }: RangeResult, { style = 'short' }: FormatOptions = {}): string {
-    if (start.iso === end.iso) return this.write(start, style, 'date');
+    if (start.iso === end.iso) return this.date(start, { style });
+    if (!this.canReadBack()) return `${plain(start)} – ${plain(end)}`;
     if (start.time !== null && end.time !== null && epochDayOf(start) === epochDayOf(end)) {
       return `${this.write(start, style, 'date')} – ${this.write(end, style, 'time')}`;
     }

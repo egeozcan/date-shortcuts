@@ -68,8 +68,8 @@ describe('suggestions', () => {
   });
 
   it('end a time with a time', () => {
-    expect(texts(en.suggestRange('9am -')).slice(0, 2)).toEqual(['9am - 12pm', '9am - 5pm']);
-    expect(texts(en.suggestRange('fri 9 to '))[0]).toBe('fri 9 to 12pm');
+    expect(texts(en.suggestRange('9am -')).slice(0, 2)).toEqual(['9am - 5pm', '9am - 12pm']);
+    expect(texts(en.suggestRange('fri 9 to '))[0]).toBe('fri 9 to 5pm');
   });
 
   it('respect accents where they are typed', () => {

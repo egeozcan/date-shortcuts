@@ -37,7 +37,8 @@ export const fr = defineLocale({
     last: ['dernier', 'dernière', 'derniers', 'dernières', 'passé', 'passée'],
     this: ['ce', 'cet', 'cette', 'ces', 'courant'],
     ago: ['il y a'],
-    in: ['dans', 'plus tard'],
+    in: ['dans'],
+    later: ['plus tard', 'après'],
     before: ['avant'],
     after: ['après', 'à partir de', "à partir d'"],
     start: ['début'],
@@ -51,6 +52,7 @@ export const fr = defineLocale({
     hourMark: ['h', 'heure', 'heures'],
     quarterMark: ['t'],
     at: ['à', 'vers'],
+    on: ['le'],
     filler: [
       'le', 'la', 'les', "l'", 'de', 'du', 'des', "d'", "de l'", 'de la', 'au', 'en', 'soit', 'dans la',
     ],
@@ -66,13 +68,15 @@ export const fr = defineLocale({
   minutes: { 'et demie': 30, 'et demi': 30, 'et quart': 15, 'moins le quart': -15, 'moins quart': -15 },
   numbers: [
     ['un', 'une'], ['deux'], ['trois'], ['quatre'], ['cinq'], ['six'], ['sept'], ['huit'], ['neuf'], ['dix'],
-    ['onze'], ['douze'],
+    ['onze'], ['douze'], ['treize'], ['quatorze'], ['quinze'], ['seize'], ['dix-sept'], ['dix-huit'], ['dix-neuf'],
+    ['vingt'],
   ],
   ordinals: [
     ['premier', 'première'], ['deuxième', 'second', 'seconde'], ['troisième'], ['quatrième'], ['cinquième'],
   ],
   shortcuts: {
-    'demi-heure': '30 minutes', 'une demi-heure': '30 minutes', 'quinze jours': '15 jours', 'quinzaine': '15 jours',
+    'demi-heure': '30 minutes', 'une demi-heure': '30 minutes', 'en huit': '+1s', 'en 8': '+1s', 'en quinze': '+2s', 'en huit jours': 'dans 8 jours', 'en 8 jours': 'dans 8 jours',
+    'en quinze jours': 'dans 15 jours', 'quinzaine': '15 jours',
     'une quinzaine': '15 jours', 'ce mois-ci': 'ce mois', 'cette semaine-ci': 'cette semaine',
   },
   ordinalSuffixes: ['er', 're', 'ère', 'e', 'ème', 'ième', 'nd', 'nde'],
@@ -92,6 +96,10 @@ export const fr = defineLocale({
     'fin du mois dernier', 'fin {month}', 'premier {weekday} du mois prochain', 'dernier {weekday} du mois',
     'dernier jour ouvré du mois', 'dernier jour ouvré du mois prochain', 'premier jour ouvré du mois prochain',
     'dernier jour ouvré', 'week-end dernier', 'trimestre dernier',
+    'dernier jour du mois', 'premier jour du mois prochain', 'le {weekday}', 'le {d} {month}', 'le {weekday} suivant',
+    'le mois prochain', 'le week-end prochain', 'le dernier jour du mois', 'la semaine prochaine',
+    "l'année prochaine", '1er {month}', 'le 1er {month}', 'dans un jour', 'dans une semaine', 'dans un mois',
+    'dans un an', 'dans une heure', 'dans une demi-heure', 'un jour', 'une semaine', 'un mois', 'un an',
   ],
   rangePhrases: [
     'cette semaine', '7 derniers jours', 'ce mois', '{n} {dernier jour|derniers jours}', 'semaine dernière',
@@ -102,9 +110,15 @@ export const fr = defineLocale({
     '{n} {prochaine semaine|prochaines semaines}', '{n} {prochain mois|prochains mois}', 'ce week-end',
     'week-end prochain', 'week-end dernier', 'lundi au vendredi', 'depuis {weekday}', "jusqu'à {weekday}",
     'T1', 'T2', 'T3', 'T4', '{month}',
+    'depuis {n} {jour|jours}', 'depuis {n} {semaine|semaines}', 'depuis {n} mois',
   ],
+  // In Quebec, this is not the end of the week but the whole weekend.
+  regions: { CA: { weekend: ['fin de semaine', 'fins de semaine'] } },
   messages: {
     invalid: "Ce n'est pas une date.",
+    impossible: "Cette date n'existe pas.",
+    noTime: 'Saisissez une date sans heure.',
+    noRange: 'Saisissez une seule date.',
     required: 'Saisissez une date.',
     tooEarly: 'La première date possible est {limit}.',
     tooLate: 'La dernière date possible est {limit}.',
