@@ -11,11 +11,11 @@ export interface DateShortcutsOptions {
    * A `Locale` object, or a BCP 47 tag such as "de" or "en-GB". The tag decides the order of numeric dates,
    * the first day of the week and 12- or 24-hour times. Default: "en".
    */
-  locale?: string | Locale;
+  locale?: string | Locale | undefined;
   /** IANA time zone in which "today" and all times are meant. Default: the time zone of the system. */
-  timeZone?: string;
+  timeZone?: string | undefined;
   /** The current time, or a function that returns it. Default: the clock, read on every call. */
-  now?: Date | number | (() => Date | number);
+  now?: Date | number | (() => Date | number) | undefined;
   /**
    * Which date is meant when the input leaves it open: "Friday", "March", "3/15", "15" and years with two digits.
    *
@@ -24,29 +24,29 @@ export interface DateShortcutsOptions {
    * - `nearest`: the closest one
    * - `current`: the one in the current week, month or year
    */
-  prefer?: Prefer;
+  prefer?: Prefer | undefined;
   /** Time for input without one, as "HH:mm" or "HH:mm:ss". Without it, such results have no time. */
-  defaultTime?: string;
+  defaultTime?: string | undefined;
   /** Set to false to accept dates only. Default: true. */
-  allowTime?: boolean;
+  allowTime?: boolean | undefined;
   /** Earliest result. An ISO date or any other shortcut, such as "today", or a function that returns one. */
-  min?: string | (() => string);
+  min?: string | (() => string) | undefined;
   /** Latest result. An ISO date or any other shortcut, such as "+1y", or a function that returns one. */
-  max?: string | (() => string);
+  max?: string | (() => string) | undefined;
   /** Set to false to ignore the weekday in "Fri, May 25" where that is a Saturday. Default: true. */
-  checkWeekday?: boolean;
+  checkWeekday?: boolean | undefined;
   /** Your own words, each standing for a longer input: `{ payday: '25th.', xmas: '12/25' }`. */
-  shortcuts?: Record<string, Shortcut>;
+  shortcuts?: Record<string, Shortcut> | undefined;
   /** Days that are not workdays, as ISO dates or as a function that decides. */
-  holidays?: Iterable<string> | ((isoDate: string) => boolean);
+  holidays?: Iterable<string> | ((isoDate: string) => boolean) | undefined;
   /** Days of the week without work, 0 = Sunday. Default: `[6, 0]`. */
-  weekend?: readonly number[];
+  weekend?: readonly number[] | undefined;
   /** First day of the week, 0 = Sunday. Default: that of the locale. */
-  weekStart?: number;
+  weekStart?: number | undefined;
   /** Where a trailing "." moves a date that is not a workday. Default: "nearest". */
-  snap?: SnapDirection;
+  snap?: SnapDirection | undefined;
   /** What the words for parts of the day mean, as "HH:mm". */
-  dayParts?: Partial<Record<DayPart, string>>;
+  dayParts?: Partial<Record<DayPart, string>> | undefined;
 }
 
 export interface DateResult {
@@ -97,12 +97,12 @@ export interface Suggestion<T extends DateResult | RangeResult = DateResult | Ra
 
 export interface SuggestOptions {
   /** Maximum number of suggestions. Default: 8. */
-  limit?: number;
+  limit?: number | undefined;
 }
 
 export interface FormatOptions {
   /** "short" is "Fri, May 17, 2024", "long" is "Friday, May 17, 2024". Default: "short". */
-  style?: 'short' | 'long';
+  style?: 'short' | 'long' | undefined;
 }
 
 export interface DateShortcuts {

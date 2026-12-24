@@ -28,6 +28,8 @@ export interface LocaleWords {
   beforeLast?: string[];
   /** "last", as in "last Friday", "last 7 days" and "last Friday of March". */
   last?: string[];
+  /** Like "last", but up to now: "past month" are the last 30 days or so. */
+  past?: string[];
   /** "this", as in "this week" and "this evening". */
   this?: string[];
 
@@ -41,6 +43,9 @@ export interface LocaleWords {
   before?: string[];
   /** "after", as in "2 weeks after Friday". */
   after?: string[];
+
+  /** Between a length and its first day: "2 weeks starting Monday". */
+  starting?: string[];
 
   /** "start", as in "start of month". */
   start?: string[];
@@ -64,6 +69,9 @@ export interface LocaleWords {
   pm?: string[];
   /** Marks a number as an hour: "17 Uhr", "17h", "17h30". */
   hourMark?: string[];
+
+  /** Words for an amount of hours that go with times as well: "17 horas". From 13 on, it is taken for a time. */
+  hours?: string[];
 
   /** Workday of the month: with "wd", "2wd" is the second workday of the month and "-1wd" the last. */
   nthWorkday?: string[];
@@ -118,6 +126,11 @@ export interface Locale {
   phrases: string[];
   /** Like `phrases`, but for ranges. The entries of `phrases` are suggested after these. */
   rangePhrases: string[];
+  /**
+   * What can follow a word that decides the form of the next one, best first: `{ seit: ['{weekday}', 'letzter Woche'] }`.
+   * After all other words, everything in `phrases` can follow.
+   */
+  continuations: Record<string, string[]>;
   messages: LocaleMessages;
   /** Names of units that only some regions use, by region: `{ CA: { weekend: ['fin de semaine'] } }`. */
   regions: Record<string, Partial<Record<Unit, string[]>>>;
@@ -243,6 +256,7 @@ export function defineLocale(definition: LocaleDefinition): Locale {
     shortcuts: {},
     phrases: [],
     rangePhrases: [],
+    continuations: {},
     regions: {},
     messages: {
       invalid: 'This is not a date.',
@@ -262,10 +276,10 @@ export function defineLocale(definition: LocaleDefinition): Locale {
 }
 
 /** A mistake in a list of words is hard to notice otherwise, since nothing but these words stops working. */
-function checkLocale({ months, weekdays, phrases = [], rangePhrases = [] }: LocaleDefinition): void {
+function checkLocale({ months, weekdays, phrases = [], rangePhrases = [], continuations = {} }: LocaleDefinition): void {
   if (months && months.length !== 12) throw new TypeError(`months: there are ${months.length} of them, not 12.`);
   if (weekdays && weekdays.length !== 7) throw new TypeError(`weekdays: there are ${weekdays.length} of them, not 7.`);
-  for (const [name, list] of Object.entries({ phrases, rangePhrases })) {
+  for (const [name, list] of Object.entries({ phrases, rangePhrases, continuations: Object.values(continuations).flat() })) {
     for (const phrase of list) {
       const [unknown] = phrase.match(/\{(?!(?:n|d|month|until|weekday(?::[0-6](?:,[0-6])*)?|[^{}|]*\|[^{}|]*)\})[^}]*\}?/) ?? [];
       if (unknown) throw new TypeError(`${name}: "${unknown}" in "${phrase}" stands for nothing.`);

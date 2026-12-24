@@ -22,11 +22,11 @@ export const tr = defineLocale({
   hour12: false,
   weekStart: 1,
   months: [
-    // "hazirana" is "to June" and "haziranda" "in June".
-    ['ocak', 'oca', 'ocağa', 'ocakta'], ['şubat', 'şub', 'şubata', 'şubatta'], ['mart', 'mar', 'marta', 'martta'],
-    ['nisan', 'nis', 'nisana', 'nisanda'], ['mayıs', 'may', 'mayısa', 'mayısta'], ['haziran', 'haz', 'hazirana', 'haziranda'],
-    ['temmuz', 'tem', 'temmuza', 'temmuzda'], ['ağustos', 'ağu', 'ağustosa', 'ağustosta'], ['eylül', 'eyl', 'eylüle', 'eylülde'],
-    ['ekim', 'eki', 'ekime', 'ekimde'], ['kasım', 'kas', 'kasıma', 'kasımda'], ['aralık', 'ara', 'aralığa', 'aralıkta'],
+    // "hazirana" is "to June", "haziranda" "in June" and "haziranın" "of June".
+    ['ocak', 'oca', 'ocağa', 'ocakta', 'ocağın'], ['şubat', 'şub', 'şubata', 'şubatta', 'şubatın'], ['mart', 'mar', 'marta', 'martta', 'martın'],
+    ['nisan', 'nis', 'nisana', 'nisanda', 'nisanın'], ['mayıs', 'may', 'mayısa', 'mayısta', 'mayısın'], ['haziran', 'haz', 'hazirana', 'haziranda', 'haziranın'],
+    ['temmuz', 'tem', 'temmuza', 'temmuzda', 'temmuzun'], ['ağustos', 'ağu', 'ağustosa', 'ağustosta', 'ağustosun'], ['eylül', 'eyl', 'eylüle', 'eylülde', 'eylülün'],
+    ['ekim', 'eki', 'ekime', 'ekimde', 'ekimin'], ['kasım', 'kas', 'kasıma', 'kasımda', 'kasımın'], ['aralık', 'ara', 'aralığa', 'aralıkta', 'aralığın'],
   ],
   // "cumaya" is "to Friday" and "ayın son cuması" the last Friday of the month.
   weekdays: [
@@ -38,10 +38,10 @@ export const tr = defineLocale({
   units: {
     minute: ['dk', 'dakika', 'dk.'],
     hour: ['sa', 'saat'],
-    day: ['g', 'gün', 'günü'],
+    day: ['g', 'gün', 'günü', 'günün'],
     workday: ['iş', 'iş günü', 'işgünü', 'iş günleri', 'işgünleri'],
-    week: ['h', 'hafta', 'haftanın', 'haftada'],
-    weekend: ['hafta sonu', 'haftasonu'],
+    week: ['h', 'hafta', 'haftanın', 'haftada', 'haftası'],
+    weekend: ['hafta sonu', 'haftasonu', 'hafta sonunda', 'hafta sonuna', 'haftasonunda'],
     month: ['a', 'ay', 'ayın', 'ayının'],
     quarter: ['ç', 'çeyrek', 'çeyreğin'],
     year: ['y', 'yıl', 'yılın', 'sene', 'senenin'],
@@ -52,7 +52,7 @@ export const tr = defineLocale({
     tomorrow: ['yarın', 'yarına', 'ertesi gün'],
     yesterday: ['dün', 'dünden'],
     dayAfterTomorrow: ['öbür gün', 'yarından sonraki gün'],
-    dayBeforeYesterday: ['evvelsi gün', 'önceki gün'],
+    dayBeforeYesterday: ['evvelsi gün', 'evvelki gün', 'önceki gün'],
     next: ['gelecek', 'bir sonraki', 'sonraki'],
     coming: ['önümüzdeki'],
     last: ['geçen', 'son', 'önceki', 'bir önceki', 'geçtiğimiz'],
@@ -62,16 +62,17 @@ export const tr = defineLocale({
     start: ['başı', 'başında', 'başlangıcı'],
     middle: ['ortası', 'ortasında'],
     end: ['sonu', 'sonunda', 'sonuna'],
-    // Endings: "9'dan 17'ye", "pazartesiden cumaya kadar".
+    // Endings: "9'dan 17'ye", "pazartesiden cumaya kadar". Days are written "9'undan 17'sine".
     to: ["'dan", "'den", "'tan", "'ten", 'dan', 'den', 'ile'],
     and: ['ve', 'ile'],
-    since: ['beri', "'dan beri", "'den beri", "'tan beri", "'ten beri", 'dan beri', 'den beri', 'itibaren'],
+    since: ['beri', "'dan beri", "'den beri", "'tan beri", "'ten beri", 'dan beri', 'den beri'],
     until: ['kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'dek'],
     nthWorkday: ['ig'],
     quarterMark: ['ç'],
     at: ['saat'],
+    on: ["'de", "'da", "'te", "'ta"],
     filler: [
-      'günü', 'gününe', 'ayı', 'ayına', 'yılı', 'yılına', 'tarihi', 'tarihinde', 'de', 'da', "'de", "'da", "'te", "'ta", "'a", "'e", "'ya", "'ye", "'ın",
+      'günü', 'gününe', 'ayı', 'ayına', 'yılı', 'yılına', 'tarihi', 'tarihinde', 'de', 'da', "'a", "'e", "'ya", "'ye", "'ın",
       "'in", "'un", "'ün", "'nın", "'nin", 'kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'arası', 'arasında', 'dan', 'den',
     ],
   },
@@ -83,17 +84,20 @@ export const tr = defineLocale({
     night: ['gece', 'gecesi'],
     midnight: ['gece yarısı'],
   },
-  minutes: { buçuk: 30 },
+  minutes: { buçuk: 30, buçukta: 30, buçuğa: 30 },
   numbers: [
     ['bir'], ['iki'], ['üç'], ['dört'], ['beş'], ['altı'], ['yedi'], ['sekiz'], ['dokuz'], ['on'], ['on bir'],
     ['on iki'], ['on üç'], ['on dört'], ['on beş'], ['on altı'], ['on yedi'], ['on sekiz'], ['on dokuz'], ['yirmi'],
+    ['yirmi bir'], ['yirmi iki'], ['yirmi üç'], ['yirmi dört'], ['yirmi beş'], ['yirmi altı'], ['yirmi yedi'],
+    ['yirmi sekiz'], ['yirmi dokuz'], ['otuz'], ['otuz bir'],
   ],
   ordinals: [['ilk', 'birinci'], ['ikinci'], ['üçüncü'], ['dördüncü'], ['beşinci']],
-  ordinalSuffixes: ["'inci", "'ıncı", "'üncü", "'uncu", "'nci", "'ncı", "'si", "'sı", "'i", "'ı", "'ü", "'u"],
+  ordinalSuffixes: ["'inci", "'ıncı", "'üncü", "'uncu", "'nci", "'ncı", "'si", "'sı", "'i", "'ı", "'ü", "'u", "'inde", "'ında", "'ünde", "'unda", "'sinde",
+    "'sında"],
   ordinalDot: true,
   shortcuts: {
     ...ablatives(), haftaya: 'gelecek hafta', 'bu gece': 'bugün gece', 'bu sabah': 'bugün sabah', 'yarım saat': '30 dakika',
-    'bir buçuk saat': '90 dakika',
+    'çeyrek saat': '15 dakika',
   },
   phrases: [
     'bugün', 'yarın', '{weekday}', 'gelecek {weekday}', 'gelecek hafta', 'gelecek ay', 'ay sonu',
@@ -110,7 +114,7 @@ export const tr = defineLocale({
     'gelecek ayın ilk iş günü', 'önceki iş günü', 'geçen hafta sonu', 'geçen çeyrek',
     'ayın son günü', 'gelecek ayın ilk günü', 'önümüzdeki {weekday}', 'önümüzdeki hafta', 'bir gün sonra',
     'bir hafta sonra', 'bir ay sonra', 'bir yıl sonra', 'bir saat sonra', 'yarım saat sonra', 'bir gün', 'bir hafta',
-    'bir ay', 'bir yıl',
+    'bir ay', 'bir yıl', 'bir gün önce', 'bir hafta önce', 'bir ay önce', 'bir yıl önce', 'bir saat önce',
   ],
   rangePhrases: [
     'bu hafta', 'son 7 gün', 'bu ay', 'son {n} gün', 'geçen hafta', 'geçen ay', 'son 30 gün', 'gelecek hafta',
@@ -118,7 +122,8 @@ export const tr = defineLocale({
     'geçen yıl', 'gelecek yıl', 'ytd', 'mtd', 'qtd', 'son {n} hafta', 'son {n} ay', 'son {n} yıl',
     'gelecek {n} hafta', 'gelecek {n} ay', 'bu hafta sonu', 'gelecek hafta sonu', 'geçen hafta sonu',
     '{weekday} - {until}', 'Ç1', 'Ç2', 'Ç3', 'Ç4', '{month}',
-    'pazartesiden cumaya', 'cumaya kadar', 'pazartesiye kadar', 'ay sonuna kadar', 'yıl sonuna kadar',
+    'pazartesiden cumaya', 'salıdan cumaya', 'çarşambadan cumaya', 'perşembeden cumaya', 'cumadan pazara',
+    'cumartesiden pazara', 'cumaya kadar', 'pazartesiye kadar', 'ay sonuna kadar', 'yıl sonuna kadar',
     'pazartesiden beri', 'dünden beri', 'önümüzdeki hafta sonu',
   ],
   messages: {

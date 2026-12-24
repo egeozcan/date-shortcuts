@@ -64,7 +64,7 @@ const DATES: Record<string, Record<string, string>> = {
     // Compact times.
     'wed 1030': '2024-05-15T10:30', 'mon 0930': '2024-05-20T09:30', 'fri 1030': '2024-05-17T10:30', 'fri 0517': '2024-05-17', '0517': '2024-05-17',
     // Years after a period.
-    'last quarter 2023': 'syntax', 'last quarter of 2023': 'syntax', 'last week of 2023': 'syntax', 'end of quarter 2024': 'syntax',
+    'last quarter 2023': 'unexpected_range', 'last quarter of 2023': 'unexpected_range', 'last week of 2023': 'unexpected_range', 'end of quarter 2024': 'syntax',
     'last day of 2023': '2023-12-31', 'may 17 202': 'syntax', 'may 17 930': '2024-05-17T09:30', 'next week 9am': 'syntax', 'may 17:00': 'syntax',
     // This Sunday.
     'this sunday': '2024-05-19', 'this friday': '2024-05-17', 'this monday': '2024-05-20', 'this wednesday': '2024-05-15',
@@ -138,7 +138,7 @@ const DATES: Record<string, Record<string, string>> = {
     'mar 2024': '2024-03-01', '15 mar': '2025-03-15', 'sab.': '2024-05-18', '1 giu.': '2024-06-01', 'stasera alle 8 e mezza': '2024-05-15T20:30', 'ore 17,30': '2024-05-15T17:30',
     'domani alle 17,30': '2024-05-16T17:30', "dall'8 al 15 giugno": 'unexpected_range', 'dalle 9 alle 11': 'unexpected_range', '3 giorni dopo': '2024-05-18',
     'mercoledì 22': '2024-05-22', 'sabato 18 ore 21': '2024-05-18T21:00', 'venerdì 17 ore 10': '2024-05-17T10:00',
-    'sabato 18 alle 21': '2024-05-18T21:00', '18 ore': '2024-05-16T04:00', 'stasera alle 8': '2024-05-15T20:00',
+    'sabato 18 alle 21': '2024-05-18T21:00', '18 ore': '2024-05-15T18:00', 'tra 18 ore': '2024-05-16T04:00', 'stasera alle 8': '2024-05-15T20:00',
     'domani alle 9 del mattino': '2024-05-16T09:00', '5 del pomeriggio': '2024-05-15T17:00', 'tra 2 sett': '2024-05-29',
     '15 sett': '2024-09-15', 'metà giugno': '2024-06-15', '17 a 20 maggio': 'unexpected_range', 'alle 5 e mezza': '2024-05-15T05:30',
     '2a domenica di giugno': '2024-06-09', 'fra 2 sett.': '2024-05-29', 'dopo domani': '2024-05-17', 'mese corrente': '2024-05-01',

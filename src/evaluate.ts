@@ -7,6 +7,7 @@ import {
 } from './calendar';
 import type { DateShortcutErrorCode } from './errors';
 import type { Container, Expression, Operation } from './grammar';
+import type { Unit } from './locale';
 import { toInstant, toWallClock } from './zone';
 
 /** Which date is meant when the input leaves it open, such as "Friday", "3/15" or "15". */
@@ -49,6 +50,8 @@ export interface Evaluation {
   precision: Precision;
   /** The input can only be read as a range: "last 7 days". */
   isSpan: boolean;
+  /** "2 weeks from Monday on" are two weeks as a range, and as a date the day on which they are over. */
+  after?: Point;
 }
 
 /** Thrown for a reading that names something that does not exist. The engine turns it into an error with a position. */
@@ -94,7 +97,8 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
   const signature = SIGNATURE.filter(([key]) => e[key] !== undefined).map(([, letter]) => letter).join('');
 
   // "month" alone says nothing, but "15th of the month" and "first of the year" do.
-  if (e.period?.bare && (e.day === undefined || e.month !== undefined) && !e.operations.some(refersToPeriod)) return null;
+  const isNamed = e.day !== undefined && e.month === undefined;
+  if (e.period?.bare && !isNamed && !e.slice && !e.operations.some(refersToPeriod)) return null;
 
   if (e.instant !== undefined) return evaluateInstant(e, context);
 
@@ -107,6 +111,12 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
   if (e.count === (base.unit === null ? 'required' : 'forbidden')) return null;
   checkRange(base.day);
   if (base.end !== undefined) checkRange(base.end);
+
+  if (e.slice || e.weekOf || e.lasting) {
+    if (signature === '' || e.operations.length + e.deferred.length > 0 || e.time || e.endOfDay || base.end !== undefined || base.exact) return null;
+    if (e.lasting) return e.slice ? null : evaluateLasting(e.lasting, e.isPeriod === true, base, context);
+    return e.slice ? evaluateSlice(e.slice, base, context) : evaluateWeekOf(base, context);
+  }
 
   if (base.exact) {
     if (e.operations.length > 0 || e.deferred.length > 0 || e.time || e.endOfDay) return null;
@@ -181,6 +191,61 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
 
 function refersToPeriod(operation: Operation): boolean {
   return operation.type === 'nth' || (operation.type === 'edge' && operation.unit === undefined);
+}
+
+/** "first 3 days of June" and "last quarter of 2023". A week of a month is any seven days here. */
+function evaluateSlice(
+  { unit, skip, count, fromEnd }: NonNullable<Expression['slice']>, base: Base, context: Context,
+): Evaluation | null {
+  if (base.unit === null || (isUnitOf(unit) && LENGTHS[unit] >= LENGTHS[base.unit])) return null;
+  const { weekStart, calendar } = context;
+  const first = startOf(base.unit, base.day, weekStart, calendar.weekend);
+  const last = endOf(base.unit, base.day, weekStart, calendar.weekend);
+  let start: EpochDay;
+  let end: EpochDay;
+  if (unit === 'workday') {
+    [start, end] = [skip + 1, skip + count].map((n) => nth(fromEnd ? -n : n, unit, base.day, base.unit!, context)) as [number, number];
+    if (fromEnd) [start, end] = [end, start];
+  } else {
+    // Whole months and quarters have to be counted from the first of one.
+    const from = fromEnd ? last + 1 : first;
+    const [near, far] = [skip, skip + count].map((n) => shift(unit, fromEnd ? -n : n, from, context) as EpochDay) as [number, number];
+    [start, end] = fromEnd ? [far, near - 1] : [near, far - 1];
+  }
+  if (start < first || end > last) {
+    throw new EvaluationError('invalid_date', `There is not that much from ${isoDate(first)} to ${isoDate(last)}.`);
+  }
+  return { start: pointOn(start, null, context), end: pointOn(end, null, context), precision: 'day', isSpan: true };
+}
+
+/** "week of May 20". */
+function evaluateWeekOf(base: Base, context: Context): Evaluation | null {
+  if (base.unit !== null) return null;
+  const { weekStart, calendar, defaultTime } = context;
+  const [start, end] = [startOf, endOf].map((edge) => edge('week', base.day, weekStart, calendar.weekend)) as [number, number];
+  checkRange(start);
+  checkRange(end);
+  return { start: pointOn(start, defaultTime, context), end: pointOn(end, defaultTime, context), precision: 'week', isSpan: false };
+}
+
+/** "2 weeks starting Monday" and "week beginning May 20". */
+function evaluateLasting(operations: Operation[], isPeriod: boolean, base: Base, context: Context): Evaluation | null {
+  let day = base.day;
+  for (const operation of operations) {
+    const result = operate(operation, day, null, context);
+    if (typeof result !== 'number') return null;
+    checkRange(result);
+    day = result;
+  }
+  const { defaultTime } = context;
+  const [start, end] = [base.day, day - 1].map((point) => pointOn(point, defaultTime, context)) as [Point, Point];
+  const isWeek = isPeriod && day === base.day + 7;
+  const after = isPeriod ? {} : { after: pointOn(day, defaultTime, context) };
+  return { start, end, precision: isWeek ? 'week' : 'day', isSpan: false, ...after };
+}
+
+function isUnitOf(unit: Unit): unit is Container {
+  return unit in LENGTHS;
 }
 
 function evaluateInstant(e: Expression, context: Context): Evaluation | null {

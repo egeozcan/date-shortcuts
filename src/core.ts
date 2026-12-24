@@ -5,7 +5,7 @@ import {
 } from './calendar';
 import { DateShortcutError } from './errors';
 import type { Context, Point, Prefer } from './evaluate';
-import { Formatter, toDateResult } from './format';
+import { Formatter, toDateResult, toMs } from './format';
 import { MAX_STEPS } from './grammar';
 import { lex, type Lexeme } from './lexer';
 import { regionalize, type DayPart, type Locale } from './locale';
@@ -62,6 +62,8 @@ function createCalendar({ weekend = [6, 0], holidays }: DateShortcutsOptions): W
   return { weekend: days, isHoliday: (day) => dates.has(day) };
 }
 
+const METHODS = ['parse', 'safeParse', 'parseRange', 'safeParseRange', 'suggest', 'suggestRange', 'format', 'hint', 'with'] as const;
+
 class Engine implements DateShortcuts {
   readonly locale: Locale;
   readonly timeZone: string;
@@ -88,6 +90,10 @@ class Engine implements DateShortcuts {
     // An iterator can only be read once, but `with` needs the holidays again.
     if (options.holidays && typeof options.holidays !== 'function') options = { ...options, holidays: [...options.holidays] };
     this.options = options;
+    for (const name of METHODS) {
+      // Makes `const { parse } = createDateShortcuts()` work.
+      Object.defineProperty(this, name, { value: (this[name] as (...args: unknown[]) => unknown).bind(this) });
+    }
     const locale = resolveLocale(options.locale);
     const { defaultTime, weekStart = locale.weekStart, shortcuts = {}, dayParts = {} } = options;
     const times = {} as Times;
@@ -157,7 +163,8 @@ class Engine implements DateShortcuts {
 
   private readOptions(input: string, allowTime = this.allowTime): ReadOptions {
     const { order, shortOrder } = this.vocabulary;
-    return { input, order, shortOrder, hour12: this.locale.hour12, allowTime, budget: { steps: MAX_STEPS } };
+    const { hour12 } = this.locale;
+    return { input, order, shortOrder, hour12, allowTime, isPast: this.prefer === 'past', budget: { steps: MAX_STEPS } };
   }
 
   /** Reads a date or a range, whatever the options allow. */
@@ -221,11 +228,13 @@ class Engine implements DateShortcuts {
     try {
       return this.dateAt(input, context);
     } catch (error) {
+      if (!(error instanceof DateShortcutError)) throw error;
       // "mon - fri" is not nonsense, it is just not a single date.
-      const canBeRange = error instanceof DateShortcutError && !['unknown_word', 'too_early', 'too_late', 'out_of_range'].includes(error.code);
-      if (canBeRange && attempt(() => this.rangeAt(input, context)).ok) {
-        throw unexpectedRange(input);
-      }
+      const canBeRange = !['unknown_word', 'too_early', 'too_late', 'out_of_range'].includes(error.code);
+      const range = canBeRange ? attempt(() => this.rangeAt(input, context)) : null;
+      if (range?.ok) throw unexpectedRange(input);
+      // "June 1 - 31" says more about what is wrong as a range.
+      if (range && error.code === 'syntax' && range.error.code === 'invalid_date') throw range.error;
       throw error;
     }
   }
@@ -240,8 +249,9 @@ class Engine implements DateShortcuts {
     const reading = readDate(lexemes, { context }, this.readOptions(input));
     if (reading instanceof DateShortcutError) throw reading;
     if (reading.isSpan) throw unexpectedRange(input);
-    this.checkLimits({ start: reading.start, end: reading.start }, context, input);
-    return toDateResult(reading.start, reading.precision, this.timeZone);
+    const point = reading.after ?? reading.start;
+    this.checkLimits({ start: point, end: point }, context, input);
+    return toDateResult(point, reading.precision, this.timeZone);
   }
 
   private rangeAt(input: string, context: Context): RangeResult {
@@ -289,6 +299,7 @@ class Engine implements DateShortcuts {
       isPast: this.prefer === 'past',
       month,
       year,
+      hour: Math.floor(context.nowSeconds / 3600),
       read: (text, mode) => {
         const key = `${mode} ${text}`;
         let result = cache.get(key);
@@ -314,7 +325,7 @@ class Engine implements DateShortcuts {
 
   private hintAt(value: DateResult | RangeResult, { today, now }: Context): string {
     if (value.kind === 'date') return this.formatter.distance(value, today, now);
-    const isMoment = value.until.getTime() === value.start.date.getTime();
+    const isMoment = toMs(value.until) === toMs(value.start.date);
     return isMoment ? this.formatter.distance(value.start, today, now) : this.formatter.length(value);
   }
 

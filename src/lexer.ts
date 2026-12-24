@@ -268,7 +268,7 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
   };
 
   while (position < text.length) {
-    const char = text[position]!;
+    const char = String.fromCodePoint(text.codePointAt(position)!);
     if (char === ' ') {
       position++;
       spaced = true;
@@ -293,7 +293,9 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
         break;
       }
       const meanings = vocabulary.phrases.get(phrase);
-      if (meanings) {
+      // "3 days from now" is one word, but "from now until 5pm" is not.
+      const isMisplaced = lexemes.length === 0 && phrase.includes(' ') && meanings?.every((meaning) => meaning.type === 'in' && meaning.suffix);
+      if (meanings && !isMisplaced) {
         push(length, meanings.map((meaning) => [meaning]));
         found = true;
         break;

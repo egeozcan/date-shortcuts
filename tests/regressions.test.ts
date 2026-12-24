@@ -115,3 +115,52 @@ describe('suggestions', () => {
     expect(texts(de.suggest('heute in 14 ta'))[0]).toBe('heute in 14 tage');
   });
 });
+
+describe('an engine', () => {
+  it('can be taken apart', () => {
+    const { parse, safeParse, parseRange, safeParseRange, suggest, suggestRange, format, hint, with: copy } = engine();
+    expect(parse('tomorrow').iso).toBe('2024-05-16');
+    expect(safeParse('tomorrow').ok && safeParseRange('mon - fri').ok).toBe(true);
+    expect(parseRange('mon - fri').iso).toBe('2024-05-20/2024-05-24');
+    expect(suggest('tom')[0]!.text).toBe('tomorrow');
+    expect(suggestRange('this w')[0]!.text).toBe('this week');
+    expect(format(parse('may 17'))).toContain('May 17');
+    expect(hint(parse('tomorrow'))).toBe('tomorrow');
+    expect(copy({ locale: 'de' }).parse('morgen').iso).toBe('2024-05-16');
+  });
+
+  it('reads results that went through JSON', () => {
+    for (const result of [en.parse('tomorrow 5pm'), en.parseRange('mon - fri')]) {
+      const copy = JSON.parse(JSON.stringify(result)) as typeof result;
+      expect(en.format(copy)).toBe(en.format(result));
+      expect(en.hint(copy)).toBe(en.hint(result));
+    }
+  });
+
+  it('takes options that are undefined', () => {
+    const options: { min?: string } = {};
+    expect(engine({ min: options.min, prefer: undefined, defaultTime: undefined }).parse('tomorrow').iso).toBe('2024-05-16');
+  });
+});
+
+describe('invisible characters', () => {
+  it.each(['\u200emay 17\u200f', 'may\u200b 17', 'm\u00aday 17', '\ufeffmay 17', '\u2066may 17\u2069'])('are ignored: %j', (input) => {
+    expect(read(en, input)).toBe('2024-05-17');
+  });
+
+  it('are counted in the position of an error', () => {
+    const result = en.safeParse('\u200emay 17 xyz');
+    expect(!result.ok && [result.error.index, result.error.length]).toEqual([8, 3]);
+  });
+});
+
+it('shows a whole emoji in an error', () => {
+  const result = en.safeParse('tomorrow 😀');
+  expect(!result.ok && [result.error.message, result.error.index, result.error.length]).toEqual(['"😀" is not part of a date.', 9, 2]);
+});
+
+it('writes the first of a month like a French date', () => {
+  const fr = engine({ locale: 'fr' });
+  expect(fr.format(fr.parse('1er juin'))).toMatch(/1er juin/);
+  expect(fr.format(fr.parse('2 juin'))).toMatch(/2 juin/);
+});

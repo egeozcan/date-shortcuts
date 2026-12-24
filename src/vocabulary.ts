@@ -24,9 +24,9 @@ export type Meaning =
   /**
    * Some words for units have another meaning, which decides where they can stand. `glued` ones only count right
    * after a number: "2a" is two years in Spanish, but "2 a 5" is a range. `mark` ones are also in `hourMark`,
-   * and `at` ones in `at`.
+   * and `at` ones in `at`. `clock` is set for "horas", which goes with times, too.
    */
-  | { type: 'unit'; unit: Unit; short: boolean; glued?: true; mark?: true; at?: true }
+  | { type: 'unit'; unit: Unit; short: boolean; glued?: true; mark?: true; at?: true; clock?: true }
   /** `unit` is set if the word is a unit too: "sett" is September or a week in Italian. */
   | { type: 'month'; month: number; unit?: true }
   /** The year in "May '25". */
@@ -34,12 +34,17 @@ export type Meaning =
   | { type: 'weekday'; weekday: number }
   | { type: 'relativeDay'; days: number }
   | { type: 'now' }
-  /** 2 is the one after the next. `coming` is the closest one ahead for days, and the next one for everything else. */
-  | { type: 'relative'; value: Relative; coming?: true }
+  /**
+   * 2 is the one after the next. `coming` is the closest one ahead for days, and the next one for everything else.
+   * A `rolling` one ends now: "past month".
+   */
+  | { type: 'relative'; value: Relative; coming?: true; rolling?: true }
   | { type: 'ago' }
   /** `suffix` words only come after an amount: "3 days later". `later` ones do not say "from now". */
   | { type: 'in'; suffix?: true; later?: true }
   | { type: 'before' }
+  /** "2 weeks starting Monday". */
+  | { type: 'starting' }
   /** `from` is set if the word also begins a range: "Friday from 2 to 4". */
   | { type: 'after'; from?: true }
   | { type: 'edge'; edge: Edge }
@@ -55,7 +60,8 @@ export type Meaning =
   | { type: 'nthWorkday' }
   | { type: 'toDate'; unit: 'week' | 'month' | 'quarter' | 'year' }
   | { type: 'snap' }
-  | { type: 'to' }
+  /** `isEnding` is set for the Turkish "9'dan 17'ye", where the numbers are hours. */
+  | { type: 'to'; isEnding?: true }
   | { type: 'from' }
   | { type: 'and' }
   | { type: 'since' }
@@ -149,6 +155,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add([...(words.pm ?? []), ...['pm', 'p.m.', 'p. m.', pm].filter(isFree)], { type: 'meridiem', pm: true });
   const marks = folded(words.hourMark);
   const ats = folded(words.at);
+  const clocks = folded(words.hours);
   for (const [unit, names] of Object.entries(locale.units) as [Unit, string[]][]) {
     add(names, (form) => ({
       type: 'unit',
@@ -157,6 +164,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
       ...(form.length === 1 && small.has(form) && { glued: true }),
       ...(marks.has(form) && { mark: true }),
       ...(ats.has(form) && { at: true }),
+      ...(clocks.has(form) && { clock: true }),
     }));
   }
   add([...(words.quarterMark ?? []), 'q'], { type: 'quarterMark' });
@@ -165,12 +173,14 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.coming, { type: 'relative', value: 1, coming: true });
   add(words.afterNext, { type: 'relative', value: 2 });
   add(words.last, { type: 'relative', value: -1 });
+  add(words.past, { type: 'relative', value: -1, rolling: true });
   add(words.beforeLast, { type: 'relative', value: -2 });
   add(words.this, { type: 'relative', value: 0 });
   // Several languages have one word for "ago" and "before". "Before" needs something to follow, so try it first.
   add(words.before, { type: 'before' });
   const froms = folded(words.from);
   add(words.after, (form) => ({ type: 'after', ...(froms.has(form) && { from: true }) }));
+  add(words.starting, { type: 'starting' });
   add(words.ago, { type: 'ago' });
   add(words.in, { type: 'in' });
   const nows = [...folded(words.now)];
@@ -193,7 +203,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.until, { type: 'until' });
   add(words.from, { type: 'from' });
   add(words.and, { type: 'and' });
-  add(words.to, { type: 'to' });
+  add(words.to, (form) => ({ type: 'to', ...(form.startsWith("'") && { isEnding: true }) }));
   const tos = folded(words.to);
   add(words.at, (form) => ({ type: 'filler', at: true, ...(tos.has(form) && { to: true }) }));
   add(words.on, { type: 'filler', on: true });
@@ -202,7 +212,9 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.filler?.filter((word) => !ons.has(fold(word))), { type: 'filler' });
   for (const [word, meaning] of Object.entries(UNIVERSAL)) add([word], meaning);
   for (const { word, at } of smallWords(locale.tag)) {
-    if (!phrases.has(fold(word))) add([word], at ? { type: 'filler', at } : { type: 'filler' });
+    // "kl." and "kl".
+    const forms = [word, word.replace(/\.$/, '')].filter((form) => !phrases.has(fold(form)));
+    add(forms, at ? { type: 'filler', at } : { type: 'filler' });
   }
 
   const allShortcuts = new Map<string, Shortcut>();

@@ -11,6 +11,11 @@ export function isoTime(seconds: number): string {
   return seconds % 60 === 0 ? time : `${time}:${pad(seconds % 60)}`;
 }
 
+/** Also takes what is left of a date after `JSON.parse(JSON.stringify(result))`. */
+export function toMs(date: Date): number {
+  return new Date(date).getTime();
+}
+
 function toEpochMs({ day, seconds }: Point): number {
   return day * DAY_MS + (seconds ?? 0) * 1000;
 }
@@ -96,7 +101,9 @@ export class Formatter {
       this.cache.set(key, formatter);
     }
     // Appending "Z" formats the wall clock as if it were UTC, in the UTC formatter.
-    return formatter.format(new Date(`${value.iso.slice(0, 10)}T${value.time ?? '00:00'}Z`));
+    const text = formatter.format(new Date(`${value.iso.slice(0, 10)}T${value.time ?? '00:00'}Z`));
+    // Intl writes "1 mai", but the first of a month is "1er mai" in French.
+    return value.day === 1 && this.locale.tag.startsWith('fr') ? text.replace(/(^|\s)1(?=\s\p{L})/u, '$11er') : text;
   }
 
   date(value: DateResult, { style = 'short' }: FormatOptions = {}): string {
@@ -117,7 +124,7 @@ export class Formatter {
   /** The length of a range: "7 days", "2 hours". */
   length({ start, end, until }: RangeResult): string {
     const isTimed = start.time !== null && end.time !== null;
-    const minutes = (until.getTime() - start.date.getTime()) / 60_000;
+    const minutes = (toMs(until) - toMs(start.date)) / 60_000;
     // "32 hours" says more than "1 day".
     if (isTimed && minutes < 2880 && minutes !== 1440) return minutes % 60 === 0 ? this.unit(minutes / 60, 'hour') : this.unit(minutes, 'minute');
     return this.unit(isTimed ? Math.round(minutes / 1440) : epochDayOf(end) - epochDayOf(start) + 1, 'day');
@@ -130,8 +137,9 @@ export class Formatter {
   distance(value: DateResult, today: EpochDay, now: number): string {
     this.relativeFormat ??= new Intl.RelativeTimeFormat(this.locale.tag, { numeric: 'auto' });
     const days = epochDayOf(value) - today;
-    if (value.time !== null && Math.abs(value.date.getTime() - now) < DAY_MS / 2) {
-      const minutes = Math.round((value.date.getTime() - now) / 60_000);
+    const moment = toMs(value.date);
+    if (value.time !== null && Math.abs(moment - now) < DAY_MS / 2) {
+      const minutes = Math.round((moment - now) / 60_000);
       if (Math.abs(minutes) < 60) return this.relativeFormat.format(minutes, 'minute');
       return this.relativeFormat.format(Math.round(minutes / 60), 'hour');
     }
