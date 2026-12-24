@@ -249,7 +249,7 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     // The Spanish "1.º" has a dot.
     const dot = /^\.\p{L}/u.test(after) ? 1 : 0;
     const suffix = vocabulary.ordinalSuffixes.find((s) => after.startsWith(s, dot) && !isLetter(after[dot + s.length]));
-    const ordinal: Meaning = { type: 'ordinal', value: Number(digits) };
+    const ordinal: Meaning = { type: 'ordinal', value: Number(digits), digits: true };
     // "2d" is two days in Portuguese and "2e" an ordinal in French: units win over ordinal endings, except in the
     // Italian "la 2a domenica".
     const isCounted = () => vocabulary.phrases.get(/^ ?(\p{L}+)/u.exec(after.slice(dot + suffix!.length))?.[1] ?? '')?.[0]?.type === 'weekday';
@@ -463,6 +463,9 @@ function sortMonths(lexemes: Lexeme[]): void {
     if (has(lexeme, 'number') && has(following, 'unit') && !has(following, 'month')) {
       lexeme.readings.sort(([a], [b]) => Number(b!.type === 'number') - Number(a!.type === 'number'));
     }
+    // The Italian "sett 22" is week 22, and "22 sett" a day in September.
+    const isWeek = lexemes[i + 1]?.readings.some(([first]) => first!.type === 'number' && first!.digits.length > 0 && first!.digits.length <= 2) && !has(lexemes[i - 1], 'number', 'ordinal');
+    if (isWeek && has(lexeme, 'unit')) lexeme.readings.sort(([a], [b]) => Number(b!.type === 'unit') - Number(a!.type === 'unit'));
     if (!has(lexeme, 'weekday')) return;
     const [previous, next] = [step(i, -1), step(i, 1)];
     const isMonth = (j: number) => has(lexemes[j], 'month') && !has(lexemes[j], 'weekday');

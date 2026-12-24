@@ -1,10 +1,10 @@
 /** The engine: options, limits and the public methods. */
 
 import {
-  MAX_DAY, fromEpochDay, isoDate, parseIsoDate, type EpochDay, type SnapDirection, type WorkCalendar,
+  MAX_DAY, fromEpochDay, toEpochDay, isoDate, parseIsoDate, type EpochDay, type SnapDirection, type WorkCalendar,
 } from './calendar';
 import { DateShortcutError } from './errors';
-import type { Context, Point, Prefer } from './evaluate';
+import { pointOn, type Context, type Point, type Prefer } from './evaluate';
 import { Formatter, toDateResult, toMs } from './format';
 import { MAX_STEPS } from './grammar';
 import { lex, type Lexeme } from './lexer';
@@ -272,7 +272,7 @@ class Engine implements DateShortcuts {
    * Where only the past is allowed, "March" is the last one, whatever `prefer` says, and the other way around. The
    * same goes for "March" if the limits leave only one, or are far away.
    */
-  private withinLimits<T extends DateResult | RangeResult>(context: Context, read: (context: Context, isFree?: boolean) => T): T {
+  private withinLimits<T extends DateResult | RangeResult>(input: string, context: Context, read: (context: Context, isFree?: boolean) => T): T {
     try {
       return read(context);
     } catch (error) {
@@ -288,21 +288,30 @@ class Engine implements DateShortcuts {
       }
       // In a form about next year, "May 17" is the one of that year, but "Friday" is not the first one in January.
       const anchor = isFuture ? min : isPast ? max : null;
-      // From today on is what was read already.
-      if (!anchor || anchor.day === context.today) throw error;
-      const [near, far] = [attempt(() => read(context, true)), attempt(() => read({ ...context, prefer, anchor }))];
-      const days = (value: DateResult | RangeResult) => value.iso.replace(/\d{4}-/g, '');
-      if (!near.ok || !far.ok || days(near.value) !== days(far.value)) throw error;
+      if (!anchor) throw error;
+      const near = attempt(() => read(context, true));
+      // The first Monday of June is another day every year.
+      const has = (...types: string[]) => this.lex(input, context).some(({ readings }) => readings.some((meanings) => meanings.some(({ type }) => types.includes(type))));
+      const isPart = near.ok && has('month') && has('weekday', 'unit', 'edge');
+      // From today on is what was read already, unless it had begun. The last Friday of this month is that of another year.
+      const isToday = anchor.day === context.today;
+      const { year, month } = fromEpochDay(context.today);
+      const outside = isPast ? toEpochDay(year, month, 1) - 1 : toEpochDay(month === 12 ? year + 1 : year, (month % 12) + 1, 1);
+      if (isToday && isPast && !isPart) throw error;
+      const from = !isToday ? anchor : isPart ? pointOn(outside, null, context) : undefined;
+      const far = attempt(() => read({ ...context, prefer, ...(from && { anchor: from }), ...(isFuture && { isAhead: true }) }));
+      const days = (value: DateResult | RangeResult) => value.iso.replace(/\d{4}-/g, '').replace(isPart ? /-\d\d/g : /$^/, '');
+      if (!near.ok || !far.ok || (days(near.value) !== days(far.value) && !isToday)) throw error;
       return far.value;
     }
   }
 
   private dateAt(input: string, context: Context): DateResult {
-    return this.withinLimits(context, (preferred, isFree) => this.readDateAt(input, preferred, isFree));
+    return this.withinLimits(input, context, (preferred, isFree) => this.readDateAt(input, preferred, isFree));
   }
 
   private rangeAt(input: string, context: Context): RangeResult {
-    return this.withinLimits(context, (preferred, isFree) => this.readRangeAt(input, preferred, isFree));
+    return this.withinLimits(input, context, (preferred, isFree) => this.readRangeAt(input, preferred, isFree));
   }
 
   private readDateAt(input: string, context: Context, isFree = false): DateResult {
@@ -318,7 +327,9 @@ class Engine implements DateShortcuts {
 
   private readRangeAt(input: string, context: Context, isFree = false): RangeResult {
     // A default time is meant for appointments; a range of days covers them from start to end.
-    const reading = readRange(this.lex(input, context), { ...context, defaultTime: null }, this.readOptions(input));
+    const { max } = this.limitsAt(context);
+    const isOver = max !== null && max.day <= context.today;
+    const reading = readRange(this.lex(input, context), { ...context, defaultTime: null }, { ...this.readOptions(input), isOver });
     if (reading instanceof DateShortcutError) throw reading;
     if (!isFree) {
       this.clamp(reading, context);
@@ -358,7 +369,10 @@ class Engine implements DateShortcuts {
     const context = this.context();
     const { year, month } = fromEpochDay(context.today);
     const cache = new Map<string, DateResult | RangeResult | null>();
+    const { min, max } = this.limitsAt(context);
     return {
+      first: min && min.day > context.today ? min.day : null,
+      last: max && max.day < context.today ? max.day : null,
       today: context.today,
       now: context.now,
       isPast: this.prefer === 'past',

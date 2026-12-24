@@ -214,6 +214,34 @@ describe('editing a date in place', () => {
     expect(await value()).toBe('2024-05-20/2024-05-25');
   });
 
+  it('works where the number of words changes', async () => {
+    await open('<date-shortcut-input locale="fr" value="2023-06-01"></date-shortcut-input>');
+    await change('1er', '28');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2023-06-28');
+    await set({ locale: 'en', mode: 'datetime', value: '2024-05-24T17:00' });
+    await change('24, 2024, 5:00 PM', '25, 2024, 17:00');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-25T17:00');
+    // Someone who writes a weekday of their own means it.
+    await field().fill('fri june 3');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('');
+    expect(await message()).toBe('The day of the week does not match the date.');
+  });
+
+  it('keeps what the text leaves out if the same text is typed again', async () => {
+    await open('<date-shortcut-input mode="datetime" time-zone="America/New_York" value="2024-11-03T01:30:00-05:00"></date-shortcut-input>');
+    const time = () => host().evaluate((element) => (element as DateShortcutInputElement).valueAsDate?.toISOString());
+    expect(await time()).toBe('2024-11-03T06:30:00.000Z');
+    const text = await field().inputValue();
+    await field().fill('x');
+    await field().fill(text);
+    await page.keyboard.press('Enter');
+    expect(await field().inputValue()).toBe(text);
+    expect(await time()).toBe('2024-11-03T06:30:00.000Z');
+  });
+
   it('does not look for a year in which the old weekday is right', async () => {
     await open('<date-shortcut-input mode="range" value="2026-12-24/2026-12-28"></date-shortcut-input>');
     await page.clock.setFixedTime(new Date('2026-12-20T10:00:00Z'));
@@ -1431,6 +1459,45 @@ describe('a page that changes around the field', () => {
     expect(await message()).toBe('Closed');
     await host().evaluate((element) => (element as DateShortcutInputElement).setCustomValidity(''));
     expect(await message()).toBe('');
+  });
+
+  it('lets a message of the page win over its own', async () => {
+    await open('<date-shortcut-input required></date-shortcut-input>');
+    const state = () => host().evaluate((element) => {
+      const { validity, validationMessage } = element as DateShortcutInputElement;
+      return [validity.valueMissing, validity.customError, validationMessage];
+    });
+    const complain = (text: string) => host().evaluate((element, text) => (element as DateShortcutInputElement).setCustomValidity(text), text);
+    expect(await state()).toEqual([true, false, 'Enter a date.']);
+    await complain('We need to know when.');
+    expect(await state()).toEqual([true, true, 'We need to know when.']);
+    await set({ value: 'today' });
+    expect(await state()).toEqual([false, true, 'We need to know when.']);
+    await complain('');
+    expect(await state()).toEqual([false, false, '']);
+  });
+
+  it('asks for a range in a field for ranges, however its mode is written', async () => {
+    await open('<date-shortcut-input mode="Range" required></date-shortcut-input>');
+    const complaint = () => host().evaluate((element) => (element as DateShortcutInputElement).validationMessage);
+    expect(await complaint()).toBe('Enter a date range.');
+    await field().fill('blah');
+    expect(await complaint()).toBe('This is not a date range.');
+    await field().fill('mon - fri');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-20/2024-05-24');
+  });
+
+  it('puts the completion behind the text, also if a page only styles the input', async () => {
+    await open('<style>::part(input) { padding: 12px 30px; font: 700 22px monospace; letter-spacing: 2px }</style><date-shortcut-input></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type('tom');
+    expect(await ghost()).toBe('orrow');
+    const same = await host().evaluate((element) => {
+      const [input, shown] = ['input', 'ghost'].map((part) => getComputedStyle(element.shadowRoot!.querySelector(`[part=${part}]`)!));
+      return (['paddingLeft', 'paddingTop', 'fontSize', 'fontWeight', 'fontFamily', 'letterSpacing'] as const).map((name) => input![name] === shown![name]);
+    });
+    expect(same).toEqual([true, true, true, true, true, true]);
   });
 
   it('keeps the day of a value with a time where there is no room for one', async () => {

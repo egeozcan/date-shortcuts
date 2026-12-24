@@ -3,7 +3,7 @@
 import { fromEpochDay, mod } from './calendar';
 import { DateShortcutError } from './errors';
 import { EvaluationError, NEAR_DAYS, evaluate, pointOn, type Context, type Evaluation, type Point } from './evaluate';
-import { Parser, isConnector, negate, type Budget, type Expression, type Time } from './grammar';
+import { Parser, isConnector, negate, type Budget, type Expression, type Operation, type Time } from './grammar';
 import { isPlausibleYear, tokenizations, type Lexeme } from './lexer';
 import type { DateOrder } from './locale';
 import type { Meaning } from './vocabulary';
@@ -19,6 +19,8 @@ export interface ReadOptions {
   allowTime: boolean;
   /** Whether the past is preferred. */
   isPast: boolean;
+  /** Nothing after today is allowed. */
+  isOver?: boolean;
   budget: Budget;
 }
 
@@ -140,7 +142,7 @@ export function isSplitRange(lexemes: readonly Lexeme[], context: Context, optio
   // What was read as a whole has an expression.
   if (range instanceof DateShortcutError || 'expression' in range) return false;
   // Without a "from", "Friday 17 à 20 h" is a time on that day, but "14 às 16" is not the 14th.
-  const isPlain = isNumber(lexemes[0]!) && lexemes[2] !== undefined && isNumber(lexemes[2]) && lexemes.slice(3).every((lexeme) => can(lexeme, 'filler') || can(lexeme, 'time'));
+  const isPlain = isNumber(lexemes[0]!) && lexemes[2] !== undefined && isNumber(lexemes[2]) && lexemes.slice(3).every((lexeme) => can(lexeme, 'filler') || can(lexeme, 'time') || can(lexeme, 'hourMark'));
   const isFromNow = can(lexemes[0]!, 'now');
   // "vendredi 9 à 11" is about two hours, unless there is such a Friday soon.
   const [first, , last] = lexemes.slice(-3);
@@ -219,10 +221,15 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
     if (named instanceof DateShortcutError || named.start.seconds !== null) return null;
     // "10-12 June 20" is about two hours and not about three days of 2020, but "10-12 June 24" may be about 2024.
     const { year } = fromEpochDay(context.today);
-    const isFarYear = right.length > 1 && options.hour12 && context.prefer !== 'past' && to <= 12 && Math.abs(expandedYear(names.at(-1)!, year) - year) > 2;
+    const isFarYear = right.length > 1 && (options.hour12 || options.dayAfterMonth) && context.prefer !== 'past' && to <= 12 && Math.abs(expandedYear(names.at(-1)!, year) - year) > 2;
     // In the Turkish "17 Mayıs 14'ten 16'ya" the endings go with hours.
     const isDayFirst = right.length > 1 && can(names[0]!, 'unit') && named.expression.month === undefined;
-    if (named.expression.day !== undefined && !isFarYear && !isDayFirst && !(right.length === 1 && isEnding(word))) return null;
+    // In "9-5 Friday, July 5" and "9-5 on July 5", a day of its own comes after the numbers.
+    const { day: date, month } = named.expression;
+    const isNext = right.length > 1 && date !== undefined && month !== undefined &&
+      names.some((lexeme, i) => can(lexeme, 'weekday') || can(lexeme, 'ordinal') || (i === 0 && lexeme.readings.some(([first]) => first?.type === 'filler' && first.on)));
+    if (isNext && from <= 24 && to <= 24 && from !== to) return [[...names, { ...word, readings: [[{ type: 'filler', at: true }]] }, first], [last]];
+    if (date !== undefined && !isFarYear && !isDayFirst && !(right.length === 1 && isEnding(word))) return null;
     // The 9 in "last day of May 9-17" is no day of May.
     const halves: [Lexeme[], Lexeme[]] = [[...names, { ...word, readings: [[{ type: 'filler', at: true }]] }, first], [last]];
     // "June 9-17" and "next month 9-17" are days, and "first day of next month 9-17" are hours.
@@ -516,12 +523,13 @@ function isWorkingDay(first: Lexeme, last: Lexeme): boolean {
   return from <= 12 && to > 12 && to < 24;
 }
 
-function readSince(lexemes: readonly Lexeme[], attempt: Attempt, options: ReadOptions, _marker: Lexeme): ReadResult<RangeReading> {
+function readSince(lexemes: readonly Lexeme[], attempt: Attempt, options: ReadOptions, marker: Lexeme): ReadResult<RangeReading> {
   const context: Context = { ...attempt.context, prefer: 'past' };
   if (!attempt.preferHour) lexemes = asDuration(lexemes, context);
   let from = readDate(lexemes, { ...attempt, context }, options);
   if (from instanceof DateShortcutError) return from;
-  if (isAmount(from.expression)) {
+  const isLength = isAmount(from.expression);
+  if (isLength) {
     // In many languages, "since 3 days" is what began 3 days ago.
     const expression = { ...from.expression, operations: negate(from.expression.operations) };
     try {
@@ -533,6 +541,12 @@ function readSince(lexemes: readonly Lexeme[], attempt: Attempt, options: ReadOp
     }
   }
   let { start } = from;
+  if (!options.isPast && !options.isOver && !isLength && marker.readings.some(([first]) => first?.type === 'since' && first.orFrom)) {
+    // In May, the Italian "dal 1 giugno" does not mean since last June, and "da oggi" is from now on.
+    const nearest = readDate(lexemes, { ...attempt, context: { ...context, prefer: 'nearest' } }, options);
+    const isAhead = ({ day, seconds, instant }: Point) => (seconds === null ? day >= context.today : instant >= context.now);
+    if (isAhead(start) || (!(nearest instanceof DateShortcutError) && isAhead(nearest.start))) return misplaced(marker, options.input);
+  }
   // At 10 pm, "since 11pm" began yesterday.
   if (isTimeOnly(from.expression) && start.instant > context.now) start = pointOn(start.day - 1, start.seconds, context);
   const end = start.seconds === null ? wholeDay(context) : rightNow(context);
@@ -755,6 +769,10 @@ function readHalves(
     const last = readDate(right, { context }, options);
     if (!(last instanceof DateShortcutError)) {
       start = readDate(left, { context: { ...context, prefer: 'past', anchor: last.end } }, options);
+      // The 1724 in "Sun, Oct 1 – Tue, Oct 31, 1724" was the year for the weekdays to be right, so it is no time either.
+      const { year } = last.expression;
+      const isYear = ({ readings: [[first] = [] as Meaning[]] }: Lexeme) => first?.type === 'number' && first.digits === String(year);
+      if (year !== undefined && year > 999) right = right.map((lexeme) => (isYear(lexeme) ? { ...lexeme, readings: [[{ type: 'shortYear', year }]] } : lexeme));
     }
   }
   if (start instanceof DateShortcutError) return start;
@@ -817,6 +835,8 @@ const isYearLike = (e: Expression): boolean => e.twoDigitYear === true && e.mont
 
 /** "9 to 5", which would end in another month as days, and "9 to 5 Friday". */
 function isOfficeHours(from: Expression, [first, ...rest]: readonly Lexeme[]): boolean {
+  // The Turkish "9 ile 5 arası" ends with a small word.
+  rest = rest.slice(0, rest.findLastIndex((lexeme) => !can(lexeme, 'filler')) + 1);
   const number = first?.readings.length === 1 ? first.readings[0]![0] : undefined;
   if (number?.type !== 'number' || from.day === undefined || from.month !== undefined || from.day > 12) return false;
   if (rest.length === 0) return number.value <= from.day;
@@ -835,6 +855,10 @@ function joinHalves(
   context: Context,
   options: ReadOptions,
 ): ReadResult<RangeReading> {
+  // "June 3 to the following Friday" counts from June 3, unlike "June 3 to next Friday".
+  const isFollowing = ({ readings }: Lexeme) => readings.some(([first]) => first?.type === 'relative' && first.following);
+  const isLater = right.some(isFollowing);
+  const asComing = (lexeme: Lexeme): Lexeme => (isFollowing(lexeme) ? { ...lexeme, readings: [[{ type: 'relative', value: 1, coming: true }]] } : lexeme);
   // The end is looked for from the start on: "Dec 20 - Jan 5", "mon - fri", "Mar 1 .. +2w".
   const readEnd = (from: Reading, anchor = from.start) => {
     const preferHour = from.start.seconds !== null;
@@ -842,13 +866,14 @@ function joinHalves(
     const preferClock = preferHour && isDotted(left.at(-1)!) && isDotted(right[0]!);
     // "jun 1 .. +2w" lasts two weeks, but "-7d .. +7d" is a week in both directions.
     const countsFromToday = isCount(from.expression);
-    const anchored = { ...context, prefer: 'future' as const, anchor, countsFromToday };
-    return readDate(right, { context: anchored, preferHour, isBeforeDay: isTimeOnly(from.expression), preferClock }, options);
+    const anchored = { ...context, prefer: 'future' as const, anchor, countsFromToday, ...(isLater && { today: from.start.day }) };
+    return readDate(isLater ? right.map(asComing) : right, { context: anchored, preferHour, isBeforeDay: isTimeOnly(from.expression), preferClock }, options);
   };
   const readStart = (anchor: Point) =>
     readDate(left, { context: { ...context, prefer: 'past', anchor }, preferHour: isHour }, options);
 
-  const { today } = context;
+  // Within limits that are far away, everything counts from there.
+  const today = context.anchor?.day ?? context.today;
   let end = readEnd(start);
   if (end instanceof DateShortcutError) return end;
   if (start.isSpan) return misplaced(left[0]!, options.input);
@@ -878,26 +903,35 @@ function joinHalves(
     return misplaced(right[0]!, options.input);
   }
 
-  if (isTimeOnly(from) && to.operations.every(({ type }) => type === 'nth' || type === 'edge') && end.start.seconds !== null && to.time?.isFirst) {
+  const isAboutDays = (operation: Operation) => operation.type !== 'snap' && (operation.type !== 'shift' || !(operation.unit === 'hour' || operation.unit === 'minute'));
+  if (isTimeOnly(from) && to.operations.every(isAboutDays) && end.start.seconds !== null && to.time?.isFirst) {
     // "9 - 5pm tomorrow" is all on that day, and "5pm - 9am tomorrow" ends on it. In "9am - tomorrow 5pm" and
     // "5pm - Friday", the start is today.
     const onSameDay = readStart(end.start);
     if (onSameDay instanceof DateShortcutError) return onSameDay;
+    if (to.time.hour === 24) return readTimes({ ...onSameDay, start: onDay(onSameDay.start, end.start.day - 1, context) }, end, context);
+    if (to.time.isNextDay) {
+      // The night in "10pm - 2am Friday night" begins on Friday, and that in "1 - 2 Friday night" is over on Saturday.
+      const { hour, minute } = from.time ?? { hour: 0, minute: 0 };
+      const isLate = !from.time || hour * 60 + minute < to.time.hour * 60 + to.time.minute || (from.time.style === 'open' && hour === 12);
+      if (!isLate) return readTimes({ ...onSameDay, start: onDay(onSameDay.start, end.start.day - 1, context) }, end, context);
+    }
     const times = readTimes(onSameDay, end, context);
     if (times.end.day === times.start.day && times.start.instant < times.end.instant) return times;
-    // "10pm - 2am Friday" is the night that begins on Friday.
+    // "10pm - 2am Friday" is the night that begins on Friday, and "8pm - midnight tomorrow" is over when tomorrow is.
     const isNight = times.start.seconds! >= 18 * 3600 && times.end.seconds! < 6 * 3600;
-    if (isNight && to.relativeDay === undefined) return times;
+    const isTonight = isNight && to.relativeDay === 0 && context.prefer !== 'past';
+    if ((isNight && to.relativeDay === undefined) || isTonight || times.end.seconds === 0) return times;
     return { start: pointOn(times.start.day - 1, times.start.seconds, context), end: onDay(times.end, end.end.day, context) };
   }
 
   const findBegun = (later: Reading, laterEnd: Reading): RangeReading | null => {
-    const begun = readStart(wholeDay(context));
+    const begun = readStart(context.anchor ?? wholeDay(context));
     // "Mon 20 to Fri 24" is not "Mon 20:00 to Fri 24:00" just because last Monday was no 20th.
     if (begun instanceof DateShortcutError || begun.start.seconds !== later.start.seconds) return null;
     const isUnderWay = (rest: ReadResult<Reading>): rest is Reading =>
       !(rest instanceof DateShortcutError) && rest.end.seconds === laterEnd.end.seconds &&
-      rest.end.day >= context.today && !isSplit(begun, rest) && !isOverflow(begun, rest);
+      rest.end.day >= today && !isSplit(begun, rest) && !isOverflow(begun, rest);
     const rest = readEnd(begun);
     // On May 15, "end of May" has not begun.
     if (!(rest instanceof DateShortcutError) && isBefore(rest.end, begun.start)) return null;
@@ -906,7 +940,7 @@ function joinHalves(
     }
     // In May, "June 1 to end of year" is still ahead.
     const isThisYear = fromEpochDay(begun.start.day).year === fromEpochDay(today).year;
-    if (!isThisYear && today - begun.start.day > later.start.day - today) return null;
+    if ((!isThisYear || isBareDay(from)) && today - begun.start.day > later.start.day - today) return null;
     if (isUnderWay(rest)) return { start: begun.start, end: rest.end };
     if (isCount(to)) return null;
     // "January 1 to Friday" ends on the next one, not in January.
@@ -939,6 +973,10 @@ function joinHalves(
     // On a Tuesday, "last Monday - last Friday" is not yesterday until last week.
     return { start: onDay(begin.start, begin.start.day - 7, context), end: end.end };
   }
+  if (isBefore(end.end, begin.start) && from.weekdayRelative === 0 && to.weekdayRelative === 0 && begin.start.day - 7 <= today) {
+    // On a Wednesday, "this Monday to this Friday" is the week that has begun.
+    return { start: onDay(begin.start, begin.start.day - 7, context), end: end.end };
+  }
   if (isBefore(end.end, begin.start) && from.weekdayRelative === 1 && to.weekdayRelative === 1) {
     // "next Friday to next Sunday" is one weekend, even where the week begins on Sunday.
     return { start: begin.start, end: onDay(end.end, end.end.day + 7, context) };
@@ -954,8 +992,13 @@ function joinHalves(
     if (!(coming instanceof DateShortcutError)) end = coming;
   }
   if (isBefore(end.end, begin.start) && isOpen(from)) {
-    // "mon - today" can only be the last Monday, and "end of May to today" that of last year.
+    // "mon - today" can only be the last Monday, and "end of May to today" that of last year. In "June 3 to next Friday",
+    // nobody means the last June.
+    const { start: ahead } = begin;
     begin = readStart(end.end);
+    if (!(begin instanceof DateShortcutError) && end.end.day > today && from.month !== undefined && today - begin.start.day > ahead.day - today) {
+      return failure('reversed_range', 'The range ends before it starts.', [...left, ...right], options.input);
+    }
     if (!(begin instanceof DateShortcutError) && isBefore(end.end, begin.start) && end.end.day <= today && from.month !== undefined && from.weekday === undefined) {
       begin = readStart(onDay(end.end, begin.start.day - 31, context));
     }
@@ -967,7 +1010,7 @@ function joinHalves(
   const isOverflow = (a: Reading, b: Reading) => isBareDay(to) && from.month !== undefined && from.day !== undefined &&
     to.day! >= from.day && fromEpochDay(a.start.day).month !== fromEpochDay(b.end.day).month;
   const isSplit = (a: Reading, b: Reading) => isBareDay(from) && isBareDay(to) && to.day! > from.day! && b.end.day - a.start.day > 30;
-  if (isOpenDate(from) && to.year === undefined && context.prefer === 'future' && begin.start.day > context.today) {
+  if (isOpenDate(from) && to.year === undefined && context.prefer === 'future' && !context.isAhead && begin.start.day > today) {
     // On May 15, "May 13 - 17" and "May 1 to Friday" have already begun, and are not the ones next year.
     const begun = findBegun(begin, end);
     if (begun) return { ...begun, ...whole };
@@ -1060,5 +1103,7 @@ function readTimes(from: Reading, to: Reading, context: Context): RangeReading {
     if (isBefore(start, afternoon)) end = afternoon;
   }
   // "22:00 - 2:00" ends on the next day.
-  return { start, end: isBefore(end, start) ? pointOn(end.day + 1, end.seconds, context) : end };
+  // So does "noon to noon", as "8 to 8" is as long as it can be.
+  const isWhole = first !== undefined && last !== undefined && end.instant === start.instant;
+  return { start, end: isWhole || isBefore(end, start) ? pointOn(end.day + 1, end.seconds, context) : end };
 }

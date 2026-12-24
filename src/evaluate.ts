@@ -32,6 +32,8 @@ export interface Context {
   anchor?: Point;
   /** Accepts "Fri, May 25" where that is another day of the week. */
   ignoresWeekday?: boolean;
+  /** What began before today is out of reach: on May 15, "10th - 20th" is about June. */
+  isAhead?: boolean;
   /** Amounts still count from today: "-7d .. +7d". */
   countsFromToday?: boolean;
 }
@@ -193,7 +195,13 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
     const isWhole = e.operations.length + e.deferred.length === 0 && !e.time && !e.endOfDay && !e.slice && !e.weekOf && !e.lasting;
     const unit = signature === '' ? e.half.unit : base.unit;
     if (!isWhole || !unit || unit === 'weekend' || base.exact || (e.half.unit && e.half.unit !== unit)) return null;
-    return evaluateHalf(e.half.isFirst, unit, base.day, context);
+    const half = evaluateHalf(e.half.isFirst, unit, base.day, context);
+    // In May, "H2" is that of last year where the past is preferred, just like "Q3".
+    if (signature !== '' || e.period || context.prefer === 'current') return half;
+    const isPassed = context.prefer === 'future' && half.end.day < base.day;
+    const isAhead = context.prefer === 'past' && half.start.day > base.day;
+    const other = shiftPeriod(unit, base.day, isPassed ? 1 : isAhead ? -1 : 0);
+    return isPassed || isAhead ? evaluateHalf(e.half.isFirst, unit, other, context) : half;
   }
   if (e.slice || e.weekOf || e.lasting) {
     if ((signature === '' && !(e.lasting && e.time)) || e.operations.length + e.deferred.length > 0 || base.end !== undefined || base.exact) return null;

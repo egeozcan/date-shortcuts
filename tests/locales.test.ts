@@ -92,7 +92,7 @@ describe.each(LOCALES)('the vocabulary of $tag', (locale) => {
   it('covers every phrase that it suggests', () => {
     const fill = (phrase: string, n: number) =>
       phrase
-        .replace(/\{weekday(?::(\d)[\d,]*)?\}/, (_, day = '3') => locale.weekdays[Number(day)]![0]!)
+        .replace(/\{weekday(?::(\d)[\d,]*)?\}/, (_, day = '1') => locale.weekdays[Number(day)]![0]!)
         .replace('{until}', locale.weekdays[5]![0]!)
         .replace('{month}', locale.months[6]![0]!)
         .replace('{d}', '12')

@@ -71,6 +71,8 @@ export interface Expression {
   isOrdinal?: true;
   /** The date was written in a way that is not that of the locale, so that "9-5" is more likely about hours. */
   isUnusual?: true;
+  /** Month and day are the two numbers in "2-4", which may be hours. */
+  isDashed?: true;
   /** The day is only meant if it is close by: "Fri 9" is the 9th if that is a Friday soon, and else 9 o'clock. */
   isNear?: true;
   weekday?: number;
@@ -267,7 +269,7 @@ export class Parser {
         return token.dotted && this.options.preferClock ? [] : this.date(i + 1, e, token);
       case 'shortYear':
         return (e.month !== undefined || e.quarter !== undefined) && e.year === undefined && !e.period
-          ? [[i + 1, { ...e, year: token.year, twoDigitYear: true }]]
+          ? [[i + 1, { ...e, year: token.year, ...(token.year < 100 && { twoDigitYear: true }) }]]
           : [];
       case 'toDate':
         return free(e) ? [[i + 1, { ...e, toDate: token.unit }]] : [];
@@ -342,6 +344,7 @@ export class Parser {
     const result: Expression = { ...e, month: date.month };
     if (date.unusual) result.isUnusual = true;
     if (date.unusual && e.weekday !== undefined) result.isNear = true;
+    if (date.unusual && date.dashed && date.day !== undefined && date.year === undefined) result.isDashed = true;
     if (date.day !== undefined) result.day = date.day;
     if (date.year !== undefined) result.year = date.year;
     if (date.twoDigitYear) result.twoDigitYear = true;
@@ -352,6 +355,8 @@ export class Parser {
     if (e.endOfDay || e.instant !== undefined) return [];
     // The two in "from 9h to 11h" do not add up.
     if (e.operations.some(isElapsed)) return [];
+    // The "2-4" in "2-4 in the afternoon" are hours, too.
+    if (time.part && e.isDashed && e.day! <= 12) return [];
     const isFirst = free(e) && e.operations.length === 0 && { isFirst: true as const };
     if (!e.time) return [[next, { ...e, time: { ...time, ...isFirst } }]];
     const both = combine(e.time, time);
@@ -696,7 +701,9 @@ export class Parser {
     const spoken = this.spokenClock(i, e, n);
     if (spoken) return spoken;
     const steps: Step[] = [];
-    // "first 40 days of June" is not the first of June and 40 days.
+    // "first 40 days of June" is not the first of June and 40 days, and "first 9" is no first at nine, unlike "1st 9".
+    const own = this.meaning(i);
+    const isWritten = own?.type === 'ordinal' && own.digits;
     let isDay = !isWeekday;
     // Nothing stands in between: the Portuguese "segunda a sexta" is Monday to Friday and not the second Friday.
     if (next?.type === 'weekday' && j === i + 1) {
@@ -728,7 +735,8 @@ export class Parser {
       // "first 3 days of June".
       const unit = this.meaning(j + 1);
       if (unit?.type === 'unit') steps.push(...slice(j + 2, e, unit.unit, 0, next.value, false));
-      if (unit ? unit.type === 'unit' && !['hour', 'minute'].includes(unit.unit) : isSmall(next)) isDay = false;
+      // In "June 1st 9-11", the first is that of June.
+      if (unit ? unit.type === 'unit' && !['hour', 'minute'].includes(unit.unit) : isSmall(next) && e.month === undefined && j === i + 1 && !isWritten) isDay = false;
     }
     if (canTakeDay(e, true) && isDay) steps.push([i + 1, { ...e, day: n, isOrdinal: true }]);
     return steps;
@@ -1054,6 +1062,9 @@ export class Parser {
       // "at five" and "eight in the evening", but not "tomorrow a": "a" is a number too.
       // In "from nine to eleven", nothing but the other half says that these are hours.
       const isHour = Number.isInteger(value) && (this.follows('at', i) || this.isNextToPart(i, e) || this.options.preferHour);
+      // The Spanish "cinco y media" says it with the minutes.
+      const isHalf = !isHour && next?.type === 'minutes' && next.value > 0 && value >= 1 && value <= 24 && this.meaning(i + 2)?.type !== 'unit';
+      if (isHalf) return [...steps, ...this.unmarkedTime(i + 1, e, value, 0, 0, false, 'at')];
       if (isHour) steps.push(...this.joinedMinutes(i, e, value, digits), ...this.unmarkedTime(i + 1, e, value, 0, 0, false, 'at'));
       return steps;
     }
@@ -1182,7 +1193,7 @@ export class Parser {
   }
 
   private shortYear(i: number, e: Expression, year: number): Step[] {
-    return e.year === undefined && !e.period && e.yearly === undefined ? [[i + 1, { ...e, year, twoDigitYear: true }]] : [];
+    return e.year === undefined && !e.period && e.yearly === undefined ? [[i + 1, { ...e, year, ...(year < 100 && { twoDigitYear: true }) }]] : [];
   }
 
   /** Three or more digits: a year, a date without separators, or a time without a colon. */

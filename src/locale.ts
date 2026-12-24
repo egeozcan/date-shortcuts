@@ -22,6 +22,11 @@ export interface LocaleWords {
   next?: string[];
   /** "coming", as in "the coming Friday": the closest one ahead. The same as "next" for weeks and months. */
   coming?: string[];
+  /**
+   * Those words for "next" and "coming" that count from the start of a range: "June 3 to the following Friday". They
+   * have to be in one of these lists as well.
+   */
+  following?: string[];
   /** The one after the next: "übernächste Woche". */
   afterNext?: string[];
   /** The one before the last: "vorletzte Woche". */
@@ -76,6 +81,11 @@ export interface LocaleWords {
   and?: string[];
   /** From a date up to today: "since Monday". */
   since?: string[];
+  /**
+   * Those words for "since" that mean "from … on" as well, like the Italian "da". With a date that is closer ahead
+   * than behind, they are not understood instead of going back to last year.
+   */
+  sinceOrFrom?: string[];
   /** From today up to a date: "until Friday". */
   until?: string[];
 
@@ -161,6 +171,8 @@ export interface Locale {
 export interface LocaleMessages {
   /** The text is not a date. */
   invalid: string;
+  /** The same in a field for ranges. */
+  invalidRange: string;
   /** The text is a date that does not exist: "February 30". */
   impossible: string;
   /** The text names another day of the week than that of its date: "Mon, May 24, 2024". */
@@ -173,6 +185,8 @@ export interface LocaleMessages {
   noRange: string;
   /** A required field is empty. */
   required: string;
+  /** The same in a field for ranges. */
+  requiredRange: string;
   /** `{limit}` is the first allowed date. */
   tooEarly: string;
   /** `{limit}` is the last allowed date. */
@@ -282,12 +296,14 @@ export function defineLocale(definition: LocaleDefinition): Locale {
     regions: {},
     messages: {
       invalid: 'This is not a date.',
+      invalidRange: definition.messages?.invalid ?? 'This is not a date range.',
       impossible: 'This date does not exist.',
       wrongWeekday: 'The day of the week does not match the date.',
       reversed: 'The end is before the start.',
       noTime: 'Enter a date without a time.',
       noRange: 'Enter a single date.',
       required: 'Enter a date.',
+      requiredRange: definition.messages?.required ?? 'Enter a date range.',
       tooEarly: 'The earliest date is {limit}.',
       tooLate: 'The latest date is {limit}.',
       ...definition.messages,
@@ -301,7 +317,7 @@ export function defineLocale(definition: LocaleDefinition): Locale {
 const WORDS = Object.keys({
   now: 0, today: 0, tomorrow: 0, yesterday: 0, dayAfterTomorrow: 0, dayBeforeYesterday: 0, next: 0, coming: 0, afterNext: 0,
   beforeLast: 0, last: 0, past: 0, ahead: 0, this: 0, ago: 0, in: 0, later: 0, within: 0, by: 0, before: 0, after: 0, starting: 0,
-  lasting: 0, start: 0, middle: 0, end: 0, half: 0, halfMonth: 0, halfYear: 0, to: 0, from: 0, and: 0, since: 0, until: 0, am: 0, pm: 0,
+  lasting: 0, start: 0, middle: 0, end: 0, half: 0, halfMonth: 0, halfYear: 0, to: 0, from: 0, and: 0, following: 0, since: 0, sinceOrFrom: 0, until: 0, am: 0, pm: 0,
   hourMark: 0, hours: 0, minutesPast: 0, minutesTo: 0, nthWorkday: 0, quarterMark: 0, at: 0, on: 0, filler: 0,
 } satisfies Record<keyof LocaleWords, 0>);
 const UNITS = Object.keys({
@@ -310,6 +326,11 @@ const UNITS = Object.keys({
 const DAY_PARTS = Object.keys({
   morning: 0, noon: 0, afternoon: 0, evening: 0, night: 0, midnight: 0, endOfDay: 0,
 } satisfies Record<DayPart, 0>);
+const ORDERS: readonly string[] = ['dmy', 'mdy', 'ymd'] satisfies Locale['order'][];
+const MESSAGES = Object.keys({
+  invalid: 0, invalidRange: 0, impossible: 0, wrongWeekday: 0, reversed: 0, noTime: 0, noRange: 0, required: 0, requiredRange: 0,
+  tooEarly: 0, tooLate: 0,
+} satisfies Record<keyof LocaleMessages, 0>);
 
 const KEYS = Object.keys({
   tag: 0, order: 0, hour12: 0, bareHours: 0, weekStart: 0, months: 0, weekdays: 0, units: 0, words: 0, dayParts: 0, minutes: 0,
@@ -327,6 +348,18 @@ function checkLocale(definition: LocaleDefinition): void {
   };
   for (const key of Object.keys(definition)) {
     if (!KEYS.includes(key)) throw new TypeError(`${key}: this is not one of ${KEYS.join(', ')}.`);
+  }
+  const { order } = definition;
+  if (order !== undefined && !ORDERS.includes(order)) throw new TypeError(`order: "${String(order)}" is not one of ${ORDERS.join(', ')}.`);
+  for (const [key, text] of Object.entries(definition.messages ?? {})) {
+    if (!MESSAGES.includes(key)) throw new TypeError(`messages: "${key}" is not one of ${MESSAGES.join(', ')}.`);
+    if (text !== undefined && typeof text !== 'string') throw new TypeError(`messages.${key}: expected a text.`);
+  }
+  for (const [region, units] of Object.entries(definition.regions ?? {})) {
+    for (const [key, list] of Object.entries(units)) {
+      if (!UNITS.includes(key)) throw new TypeError(`regions.${region}: "${key}" is not one of ${UNITS.join(', ')}.`);
+      checkList(`regions.${region}.${key}`, list);
+    }
   }
   for (const [phrase, minutes] of Object.entries(definition.minutes ?? {})) {
     if (!Number.isFinite(minutes)) throw new TypeError(`minutes.${phrase}: expected a number.`);

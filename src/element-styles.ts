@@ -22,8 +22,8 @@ export const styles = /* css */ `
     font: inherit;
   }
   .width { inline-size: 20em; max-inline-size: 100%; }
-  :host([mode=range]) .width, :host([mode^=datetime]) .width { inline-size: 25em; }
-  :host([mode=datetime-range]) .width { inline-size: 31em; }
+  :host([mode=range i]) .width, :host([mode^=datetime i]) .width { inline-size: 25em; }
+  :host([mode=datetime-range i]) .width { inline-size: 31em; }
   :host([hidden]) { display: none; }
   @supports (color: light-dark(red, red)) {
     :host {

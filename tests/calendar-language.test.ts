@@ -111,13 +111,17 @@ const PLANS: Cases = {
     'july 4th weekend 2023': '2023-07-01', 'weekend of dec 25 2023': '2023-12-23', 'weekend of may 22': '2024-05-25', 'weekend of may 26': '2024-05-25',
     'may 3rd weekend': '2024-05-18', 'first weekend of june': '2024-06-01', '2 weeks before june 5': '2024-05-22', '24q1': '2024-01-01', 'cob': '2024-05-15T17:00',
     'close of business friday': '2024-05-17T17:00', 'the following week': '2024-05-19', 'following monday': '2024-05-20',
+    'june 1st at 11': '2024-06-01T11:00',
   },
   de: {
     'morgen mittag 1': '2024-05-16T13:00', 'morgen mittag um 12:30': '2024-05-16T12:30', 'morgen Mittag um halb eins': '2024-05-16T12:30',
     'Montag Mittag 13 Uhr': '2024-05-20T13:00', 'heute mittag': '2024-05-15T12:00',
   },
   es: {
-    'mañana mediodía 1': '2024-05-16T13:00', 'la semana que entra': '2024-05-20',
+    'mañana mediodía 1': '2024-05-16T13:00', 'la semana que entra': '2024-05-20', 'mañana cinco y media': '2024-05-16T05:30',
+  },
+  it: {
+    '22 sett': '2024-09-22', 'sett 22': '2024-05-27',
   },
   fr: {
     'demain midi 1': '2024-05-16T13:00',
@@ -125,7 +129,7 @@ const PLANS: Cases = {
   tr: {
     'öğlen 1': '2024-05-15T13:00', "yarın öğlen 1'de": '2024-05-16T13:00', 'öğlen 3 haziran': '2024-06-03T12:00', '1 hazirandan önceki cuma': '2024-05-31',
     '1 hazirandan sonraki pazartesi': '2024-06-03', 'cumadan önceki gün': '2024-05-16', 'mayıstan önceki ay': '2024-04-01', '1 hazirandan 2 gün önce': '2024-05-30',
-    "20'sinden sonraki cuma": '2024-05-24',
+    "20'sinden sonraki cuma": '2024-05-24', 'beş buçuk': '2024-05-15T05:30',
   },
 };
 
@@ -138,6 +142,18 @@ const PERIODS: Cases = {
     '1st to 3rd quarter': '2024-01-01/2024-09-30', 'may 17, 2-4pm': '2024-05-17T14:00/2024-05-17T16:00', 'june 3, 9-17': '2024-06-03T09:00/2024-06-03T17:00',
     'until 9': '2024-05-15T10:00/2024-05-15T21:00', 'through friday': '2024-05-15/2024-05-17', 'monday through friday': '2024-05-20/2024-05-24',
     'h1 2024': '2024-01-01/2024-06-30', '2024 h2': '2024-07-01/2024-12-31',
+    // Hours before their day.
+    '9-5 on july 5': '2024-07-05T09:00/2024-07-05T17:00', 'from 9 to 5 on july 5': '2024-07-05T09:00/2024-07-05T17:00', '9-5 june 5th': '2024-06-05T09:00/2024-06-05T17:00',
+    '12-1 friday, july 5': '2024-07-05T12:00/2024-07-05T13:00', '11-1 on june 1st': '2024-06-01T11:00/2024-06-01T13:00', '9am - 5pm in 3 days': '2024-05-18T09:00/2024-05-18T17:00',
+    '8pm to midnight tomorrow': '2024-05-16T20:00/2024-05-17T00:00', '20:00-24:00 tomorrow': '2024-05-16T20:00/2024-05-17T00:00',
+    '10pm - 2am friday night': '2024-05-17T22:00/2024-05-18T02:00', '10pm - 2am today': '2024-05-15T22:00/2024-05-16T02:00',
+    '2-4 in the afternoon': '2024-05-15T14:00/2024-05-15T16:00', '8-10 at night': '2024-05-15T20:00/2024-05-15T22:00',
+    'noon to noon': '2024-05-15T12:00/2024-05-16T12:00', 'fri 5pm to 5pm': '2024-05-17T17:00/2024-05-18T17:00',
+    'Sun, Oct 1 – Tue, Oct 31, 1724': '1724-10-01/1724-10-31', 'fri, may 17 – sat, may 18, 1730': '2024-05-17/2024-05-18T17:30',
+    // "Following" counts from the start, and "next" from today.
+    'june 3 to the following friday': '2024-06-03/2024-06-07', 'may 20 to the following week': '2024-05-20/2024-06-01',
+    'june 3 to next friday': 'reversed_range', 'june 1 to tomorrow': 'reversed_range', '20 to next friday': '2024-05-20/2024-05-24',
+    'this monday to this friday': '2024-05-13/2024-05-17', 'dec 20 to next friday': '2023-12-20/2024-05-24',
   },
   de: {
     'Ende Mai bis heute': '2023-05-31/2024-05-15', 'Monatsende bis heute': 'reversed_range', '22.-24. KW': '2024-05-27/2024-06-16', '22. bis 24. KW': '2024-05-27/2024-06-16',
@@ -145,13 +161,19 @@ const PERIODS: Cases = {
   },
   es: {
     '1S24': '2024-01-01/2024-06-30', 'mañana a viernes': '2024-05-16/2024-05-17', '2 a 4 de la tarde': '2024-05-15T14:00/2024-05-15T16:00',
-    'lo que va de año': '2024-01-01/2024-05-15',
+    'lo que va de año': '2024-01-01/2024-05-15', '9 a 5 el 5 de julio': '2024-07-05T09:00/2024-07-05T17:00',
+    'del 3 de junio al viernes siguiente': '2024-06-03/2024-06-07',
+    // "Desde" is "since" for what has begun, and nothing yet for what has not.
+    'desde el lunes': '2024-05-13/2024-05-15', 'desde marzo': '2024-03-01/2024-05-15', 'desde el viernes': 'syntax', 'desde el 1 de junio': 'syntax',
+    'desde el 1 de junio hasta el 5': '2024-06-01/2024-06-05', 's1': '2024-01-01/2024-06-30', 's2': '2024-07-01/2024-12-31',
   },
   fr: {
     'du 1er au 3e trimestre': '2024-01-01/2024-09-30', 'fin mai à demain': 'reversed_range',
+    '3 juin au vendredi suivant': '2024-06-03/2024-06-07', '9-17 le 5 juillet': '2024-07-05T09:00/2024-07-05T17:00', '20h à minuit demain': '2024-05-16T20:00/2024-05-17T00:00',
   },
   it: {
     'dal primo al terzo trimestre': '2024-01-01/2024-09-30', 'dal venerdì alla domenica': '2024-05-17/2024-05-19',
+    'da lunedì': '2024-05-13/2024-05-15', 'da 3 giorni': '2024-05-12/2024-05-15', 'da venerdì': 'syntax', 'dal 1 giugno': 'syntax', 'dalle 9': '2024-05-15T09:00/2024-05-15T10:00', 's2': '2024-07-01/2024-12-31',
   },
   nl: {
     'morgen 15 uur voor 1 uur': '2024-05-16T15:00/2024-05-16T16:00', 'maandag voor 3 dagen': '2024-05-20/2024-05-22',
@@ -162,6 +184,7 @@ const PERIODS: Cases = {
   tr: {
     '22.-24. hafta': '2024-05-27/2024-06-16', 'mayıs sonu - bugün': '2023-05-31/2024-05-15', "ayın 20'sinden 24'üne kadar": '2024-05-20/2024-05-24',
     "haziranın 3'ünden 7'sine kadar": '2024-06-03/2024-06-07', "15'inden 20'sine": '2024-05-15/2024-05-20',
+    '9 ile 5 arası': '2024-05-15T09:00/2024-05-15T17:00', '9 ile 17 arası': '2024-05-09/2024-05-17',
   },
 };
 

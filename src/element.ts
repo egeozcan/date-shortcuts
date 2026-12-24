@@ -47,6 +47,9 @@ const TEXT_FIELDS =
   'input:is(:not([type]), [type=text], [type=search], [type=tel], [type=url], [type=email], [type=password], ' +
   '[type=date], [type=month], [type=week], [type=time], [type=datetime-local], [type=number])';
 
+/** What decides where the text in the field ends. */
+const GHOST_STYLES = ['font', 'letterSpacing', 'wordSpacing', 'textTransform', 'paddingInlineStart', 'paddingInlineEnd', 'paddingBlockStart', 'paddingBlockEnd'] as const;
+
 /** Errors of a text that may only be a part of something. All others mean that it says something impossible. */
 const UNFINISHED: ReadonlySet<string> = new Set<DateShortcutErrorCode>(['syntax', 'unknown_word']);
 
@@ -229,7 +232,7 @@ export class DateShortcutInputElement extends BaseElement {
 
   declare locale: string;
   declare timeZone: string;
-  declare prefer: string;
+  declare prefer: NonNullable<DateShortcutsOptions['prefer']> | '';
   declare min: string;
   declare max: string;
   declare defaultTime: string;
@@ -645,7 +648,7 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   get mode(): DateShortcutInputMode {
-    const mode = this.getAttribute('mode');
+    const mode = this.getAttribute('mode')?.toLowerCase();
     return mode === 'datetime' || mode === 'range' || mode === 'datetime-range' ? mode : 'date';
   }
 
@@ -840,6 +843,8 @@ export class DateShortcutInputElement extends BaseElement {
 
   /** Reads what was typed. */
   #read(text: string): Result | DateShortcutError {
+    // What the field wrote itself says less than the value does: which of two hours at the end of summer time it is, or which century.
+    if (this.#last && text === this.dates.format(this.#last) && !(this.#readWith(this.dates, this.#last.iso) instanceof DateShortcutError)) return this.#last;
     const result = this.#readWith(this.#readerFor(text), text);
     return this.#hasMovedStart(text, result) ? new DateShortcutError('reversed_range', 'The range ends before it starts.', text) : result;
   }
@@ -880,9 +885,11 @@ export class DateShortcutInputElement extends BaseElement {
   #keepsWeekdays(text: string): boolean {
     if (!this.#last) return false;
     const names = new Set(this.dates.locale.weekdays.flat().map(fold));
-    const list = (value: string) => fold(value).match(/[\p{L}\p{M}]+/gu) ?? [];
-    const [own, typed] = [list(this.dates.format(this.#last)), list(text)];
-    return own.length === typed.length && own.every((word, i) => word === typed[i] || !names.has(word) || !names.has(typed[i]!));
+    // With the comma or the period that the field puts after it: "Fri, " is what is left of its own text, "fri" is not.
+    const list = (value: string) => (value.match(/[\p{L}\p{M}]+[^\p{L}\p{M}\d\s]*/gu) ?? []).filter((word) => names.has(fold(word.replace(/[^\p{L}\p{M}]+$/u, ''))));
+    const own = list(this.dates.format(this.#last));
+    const typed = list(text);
+    return typed.length > 0 && typed.every((word) => own.includes(word) && own.splice(0, own.indexOf(word) + 1).length > 0);
   }
 
   #suggest(text: string): Suggestion[] {
@@ -1013,7 +1020,11 @@ export class DateShortcutInputElement extends BaseElement {
     // The browser brings the second one back when someone returns to the page.
     this.#internals.setFormValue(value, this.#rejected && !this.#isEditing ? REJECTED + this.#input.value : value);
     const { messages } = this.dates.locale;
-    const fail = (flags: ValidityStateFlags, message: string) => this.#internals.setValidity(flags, message, this.#input);
+    // As in the built-in fields, a message of the page's own comes first.
+    const custom = this.#customError;
+    const fail = (flags: ValidityStateFlags, message: string) =>
+      this.#internals.setValidity(custom ? { ...flags, customError: true } : flags, custom || message, this.#input);
+    const { invalid, required } = this.#isRange ? { invalid: messages.invalidRange, required: messages.requiredRange } : messages;
     // The value may have been set by a script, or the limits may have moved since.
     const error = this.#isEditing ? this.#draft : (this.#rejected ?? (this.#result ? this.#read(this.value) : null));
     if (error instanceof DateShortcutError) {
@@ -1024,11 +1035,11 @@ export class DateShortcutInputElement extends BaseElement {
       else if (error.code === 'time_not_allowed') fail({ badInput: true }, messages.noTime);
       else if (error.code === 'unexpected_range') fail({ badInput: true }, messages.noRange);
       else if (error.code === 'reversed_range') fail({ badInput: true }, messages.reversed);
-      else fail({ badInput: true }, UNFINISHED.has(error.code) ? messages.invalid : messages.impossible);
+      else fail({ badInput: true }, UNFINISHED.has(error.code) ? invalid : messages.impossible);
     } else if (this.required && !result) {
-      fail({ valueMissing: true }, messages.required);
-    } else if (this.#customError) {
-      fail({ customError: true }, this.#customError);
+      fail({ valueMissing: true }, required);
+    } else if (custom) {
+      fail({}, custom);
     } else {
       this.#internals.setValidity({});
       this.#clearError();
@@ -1191,6 +1202,7 @@ export class DateShortcutInputElement extends BaseElement {
 
   /** In a narrow field, the hint makes room for the text. */
   static #fit(elements: readonly DateShortcutInputElement[]): void {
+    for (const element of elements) element.#alignGhost();
     const sizes = elements.map((element) => {
       const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(element.#input);
       return {
@@ -1206,6 +1218,12 @@ export class DateShortcutInputElement extends BaseElement {
       element.#hint.classList.toggle('cut', room > 0 && typed + rest + hint > room);
       if (room > 0 && typed > room) write(element.#ghostRest, '');
     });
+  }
+
+  /** The completion looks like the text that it continues, also if a page has styled only `::part(input)`. */
+  #alignGhost(): void {
+    const [wanted, own] = [getComputedStyle(this.#input), getComputedStyle(this.#ghost)];
+    for (const name of GHOST_STYLES) if (own[name] !== wanted[name]) this.#ghost.style[name] = wanted[name];
   }
 
   /** True if the completion can be shown right behind the text. */

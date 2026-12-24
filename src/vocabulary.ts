@@ -10,7 +10,7 @@ export type Edge = 'start' | 'middle' | 'end';
 export type Meaning =
   | { type: 'number'; value: number; digits: string }
   /** `weekday` is set if the word names one too: "quinta" is the fifth and Thursday in Portuguese. */
-  | { type: 'ordinal'; value: number; weekday?: true }
+  | { type: 'ordinal'; value: number; digits?: true; weekday?: true }
   | { type: 'sign'; value: 1 | -1 }
   /** `padded` is set if the hour starts with a zero, and `comma` for "17,30", which is only a time after "at". */
   | { type: 'clock'; hour: number; minute: number; second: number; padded: boolean; comma?: true }
@@ -40,7 +40,7 @@ export type Meaning =
    * A `rolling` one ends or begins now: "past month", "within the next month". `nearby` is set if the word can also be
    * about another date, as in the Turkish "1 hazirandan önceki cuma", the Friday before June 1.
    */
-  | { type: 'relative'; value: Relative; coming?: true; rolling?: true; counts?: true; nearby?: true }
+  | { type: 'relative'; value: Relative; coming?: true; rolling?: true; counts?: true; nearby?: true; following?: true }
   /** An `alone` one can stand before a unit without a number. */
   | { type: 'ago'; alone?: true }
   /** `suffix` words only come after an amount: "3 days later". `later` ones do not say "from now". */
@@ -74,7 +74,7 @@ export type Meaning =
   | { type: 'to'; isEnding?: true }
   | { type: 'from' }
   | { type: 'and' }
-  | { type: 'since' }
+  | { type: 'since'; orFrom?: true }
   /** `at` is set if only a time can follow: "hasta las". */
   | { type: 'until'; at?: true; by?: true }
   /**
@@ -193,9 +193,10 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   const counting = new Set(templates.flatMap((template) => fold(/^(.*\S) \{n\}/.exec(template)?.[1] ?? '').split(' ').slice(-1)));
   // The Turkish "önceki" comes from "önce", and "sonraki" from "sonra".
   const nearby = words.from?.length ? [] : [...folded(words.ago, words.later)];
+  const followings = folded(words.following);
   const relative = (value: Relative, flags: { coming?: true; rolling?: true } = {}) =>
     (form: string): Meaning => ({
-      type: 'relative', value, ...flags, ...(counting.has(form.split(' ').at(-1)!) && { counts: true }), ...(nearby.some((word) => form.split(' ').at(-1)! !== word && form.split(' ').at(-1)!.startsWith(word)) && { nearby: true }),
+      type: 'relative', value, ...flags, ...(followings.has(form) && { following: true }), ...(counting.has(form.split(' ').at(-1)!) && { counts: true }), ...(nearby.some((word) => form.split(' ').at(-1)! !== word && form.split(' ').at(-1)!.startsWith(word)) && { nearby: true }),
     });
   // "in the last month" is up to now, but "in the last week of June" is not.
   add(words.past, relative(-1, { rolling: true }));
@@ -241,7 +242,8 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     add(names, { type: 'time', seconds: times[part], ...(PARTS.has(part) ? { part: true } : { twelve: true }) });
   }
   for (const [phrase, value] of Object.entries(locale.minutes)) add([phrase], { type: 'minutes', value });
-  add(words.since, { type: 'since' });
+  const openly = folded(words.sinceOrFrom);
+  add([...(words.since ?? []), ...(words.sinceOrFrom ?? [])], (form) => ({ type: 'since', ...(openly.has(form) && { orFrom: true }) }));
   add(words.until, (form) => ({ type: 'until', ...(ats.has(form) && { at: true }) }));
   add(words.from, { type: 'from' });
   const ands = words.and && [...words.and, '&'];

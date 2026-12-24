@@ -43,6 +43,7 @@ export const pt = defineLocale({
     dayAfterTomorrow: ['depois de amanhã'],
     dayBeforeYesterday: ['anteontem', 'antes de ontem'],
     next: ['próximo', 'próxima', 'próximos', 'próximas', 'que vem', 'seguinte'],
+    following: ['seguinte'],
     last: [
       'último', 'última', 'últimos', 'últimas', 'passado', 'passada', 'passados', 'passadas', 'anterior',
       ...rolling,
@@ -107,6 +108,7 @@ export const pt = defineLocale({
   ],
   ordinalSuffixes: ['o', 'a'],
   shortcuts: {
+    s1: 'primeiro semestre', s2: 'segundo semestre',
     'resto da semana': 'hoje - eow', 'resto do mês': 'hoje - eom', 'resto do trimestre': 'hoje - eoq',
     'resto do ano': 'hoje - eoy', 'resto do dia': 'agora - eod',
     'uma quinzena': '15 dias', 'meia hora': '30 minutos', 'uma hora e meia': '90 minutos', 'um quarto de hora': '15 minutos',
@@ -208,12 +210,14 @@ export const pt = defineLocale({
   },
   messages: {
     invalid: 'Isto não é uma data.',
+    invalidRange: 'Isto não é um período.',
     impossible: 'Esta data não existe.',
     wrongWeekday: 'O dia da semana não corresponde à data.',
     reversed: 'O fim é anterior ao início.',
     noTime: 'Informe uma data sem hora.',
     noRange: 'Informe uma única data.',
     required: 'Informe uma data.',
+    requiredRange: 'Informe um período.',
     tooEarly: 'A primeira data possível é {limit}.',
     tooLate: 'A última data possível é {limit}.',
   },
