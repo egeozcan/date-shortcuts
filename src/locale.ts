@@ -133,9 +133,10 @@ export interface Locale {
   shortcuts: Record<string, string>;
   /**
    * What to suggest, best first. `{n}` is a number, and `{day|days}` picks the singular or the plural by that
-   * number. `{weekday}`, `{month}` and `{d}` (a day of the month) are filled in too; `{weekday:0,6}` stands for
-   * Sunday and Saturday only, for languages that need another form for some days. `{until}` is the weekday that a
-   * range from `{weekday}` is likely to end on: "from {weekday} to {until}".
+   * number, or one of more forms, in the order in which counting reaches them: `{tydzień|tygodnie|tygodni}`.
+   * `{weekday}`, `{month}` and `{d}` (a day of the month) are filled in too; `{weekday:0,6}` stands for Sunday and
+   * Saturday only, for languages that need another form for some days. `{until}` is the weekday that a range from
+   * `{weekday}` is likely to end on: "from {weekday} to {until}".
    */
   phrases: string[];
   /** Like `phrases`, but for ranges. The entries of `phrases` are suggested after these. */
