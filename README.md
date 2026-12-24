@@ -193,7 +193,7 @@ Some phrases have no single right meaning. These are the choices made here:
 - **Two numbers after a weekday** are hours if they can be: `mon 9-11`. In locales with am and pm, they go up to 12, so there `fri 17-19` are days.
 - **After a period is after its end**: `day after the weekend` is Monday, and `3 days after next week` counts from its last day. `3 days from next week` counts from its first.
 - **`until june` includes June**, and `until friday` includes Friday. `by june` ends on its first day.
-- **A night belongs to the day it begins on**: `tonight at 1` and `friday night at 1am` are early the next morning, `10pm - 2am friday` ends on Saturday, and `tonight at midnight` is the end of today. `tomorrow 2 at night` is early tomorrow.
+- **A night belongs to the day it begins on**: `tonight at 1` and `friday night at 1am` are early the next morning, `10pm - 2am friday` ends on Saturday (but `5pm - 9am friday` on Friday), and `tonight at midnight` is the end of today. `tomorrow 2 at night` is early tomorrow.
 - **`9-5` is a range for `parseRange`** where dates have slashes or dots. Where they have dashes, as in Dutch, it is May 9.
 - **`9 to 5` is a working day**, from 9:00 to 17:00, also where people count to 24. `9 to 17` are days of the month unless there is an hour or a day next to them.
 - **`mon - fri 9 to 5`** is an error, because those are five ranges and not one. `3 to 7 june at noon` begins with the 3rd and ends at noon on the 7th.
@@ -210,7 +210,7 @@ Some phrases have no single right meaning. These are the choices made here:
 - **A number after a month** is a day in English: `oct 25`. In languages that write the day first, it is a year if it is one of the next: `Okt 25` is October 2025, and `Mai 20` is May 20.
 - **The same twice** is as long as it can be: `saturday to saturday` is a week, `8 to 8` twelve hours, and `noon to noon` a day.
 - **`next` and `following` at the end of a range** differ: `june 3 to the following friday` ends on June 7, while `next friday` counts from today and is before June 3, so `june 3 to next friday` is an error.
-- **Since or from?** The Italian `da` and the Spanish `desde` mean both. `da lunedì` is since Monday. A day that is still to come needs an end: `dal 1 giugno al 5 giugno`.
+- **Since or from?** The Italian `da` and the Spanish `desde` mean both. `da lunedì` is since Monday. A day that is still to come needs an end: `dal 1 giugno al 5 giugno`. `since 9` is nine o'clock, like `until 9`, where people use am and pm; the day is `since the 9th`.
 - **Counting months stays within the month**: `1/31 +1m` is the last day of February.
 
 ## Completion
@@ -225,11 +225,11 @@ Some phrases have no single right meaning. These are the choices made here:
 | `hint` | How far away it is, `in 9 days`, or how long a range is, `7 days`. |
 | `result` | What `parse(text)` or `parseRange(text)` returns. |
 
-It takes a few milliseconds on a desktop computer, so there is no need to delay it.
+It usually takes one to five milliseconds on a desktop computer, and rarely more than 20, so there is no need to delay it.
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 93 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 95 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -392,7 +392,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 81 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 63 kB for one:
+`createDateShortcuts` contains all languages, about 84 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 65 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';

@@ -37,7 +37,8 @@ export const fr = defineLocale({
     yesterday: ['hier'],
     dayAfterTomorrow: ['après-demain'],
     dayBeforeYesterday: ['avant-hier'],
-    next: ['prochain', 'prochaine', 'prochains', 'prochaines', 'suivant', 'suivante', 'qui vient'],
+    next: ['prochain', 'prochaine', 'prochains', 'prochaines', 'suivant', 'suivante'],
+    coming: ['qui vient', 'qui viennent'],
     following: ['suivant', 'suivante'],
     beforeLast: ['avant-dernier', 'avant-dernière'],
     last: ['dernier', 'dernière', 'derniers', 'dernières', 'passé', 'passée', 'précédent', 'précédente', ...rolling],
@@ -59,7 +60,7 @@ export const fr = defineLocale({
     halfYear: ['semestre', 's'],
     to: ['à', 'au', "jusqu'au", "jusqu'à", "jusqu'en"],
     untilDay: ['au', "jusqu'au", "d'ici au"],
-    from: ['de', 'du', 'entre'],
+    from: ['de', 'du', 'entre', 'à partir de', "à partir d'", 'à partir du', 'depuis'],
     and: ['et'],
     since: ['depuis'],
     until: ["d'ici", "d'ici à", "d'ici au", "d'ici la", "d'ici le", "jusqu'au", "jusqu'à", "jusqu'en"],
@@ -93,7 +94,7 @@ export const fr = defineLocale({
   ],
   shortcuts: {
     // "S3" and "S01" are weeks.
-    s1: 'premier semestre', s2: 'second semestre', 'le jour suivant': 'demain',
+    s1: 'premier semestre', s2: 'second semestre', 'le jour suivant': 'demain', 'fin de journée': 'eod', 'en fin de journée': 'eod', 'midi moins le quart': '11h45', 'midi moins quart': '11h45',
     'reste de la semaine': 'auj - eow', 'reste du mois': 'auj - eom', 'reste du trimestre': 'auj - eoq',
     "reste de l'année": 'auj - eoy', 'reste de la journée': 'maintenant - eod',
     "quart d'heure": '15 minutes', "un quart d'heure": '15 minutes', "trois quarts d'heure": '45 minutes',

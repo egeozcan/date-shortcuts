@@ -75,8 +75,54 @@ const PERIODS: Both = {
   pt: { 'semana retrasada': ['2024-04-28', '2024-04-28/2024-05-04'], 'no dia seguinte': ['2024-05-16', '2024-05-16/2024-05-16'], 'logo à noite': ['2024-05-15T20:00', '2024-05-15T20:00/2024-05-15T20:00'] },
 };
 
+/** The two halves of a range, where one of them says something about the other. */
+const HALVES: Both = {
+  en: {
+    '10pm - 6am friday': ['unexpected_range', '2024-05-17T22:00/2024-05-18T06:00'], '10pm friday - 6am': ['unexpected_range', '2024-05-17T22:00/2024-05-18T06:00'],
+    '5pm - 9am friday': ['unexpected_range', '2024-05-16T17:00/2024-05-17T09:00'], '10pm - 6am tomorrow': ['unexpected_range', '2024-05-16T22:00/2024-05-17T06:00'],
+    'monday - may 17': ['unexpected_range', '2024-05-13/2024-05-17'],
+    'h1-2024': ['unexpected_range', '2024-01-01/2024-06-30'], 'h2-24': ['unexpected_range', '2024-07-01/2024-12-31'], "h1 '24": ['unexpected_range', '2024-01-01/2024-06-30'],
+    'q4-23': ['2023-10-01', '2023-10-01/2023-12-31'], '4q-23': ['2023-10-01', '2023-10-01/2023-12-31'], '4q 23': ['2023-10-01', '2023-10-01/2023-12-31'],
+    'q4 - 23': ['unexpected_range', '2024-10-01/2024-10-23'],
+    'since 9': ['unexpected_range', '2024-05-15T09:00/2024-05-15T10:00'], 'since 11': ['unexpected_range', '2024-05-14T11:00/2024-05-15T10:00'], 'since the 9th': ['unexpected_range', '2024-05-09/2024-05-15'],
+  },
+  de: { 'heute, morgen': ['syntax', 'syntax'] },
+  es: { 'a partir del lunes hasta el viernes': ['unexpected_range', '2024-05-20/2024-05-24'], 'hoy, mañana': ['syntax', 'syntax'] },
+  fr: {
+    "à partir du 3 juin jusqu'au 7 juin": ['unexpected_range', '2024-06-03/2024-06-07'], "depuis lundi jusqu'à vendredi": ['unexpected_range', '2024-05-20/2024-05-24'],
+    'depuis lundi': ['unexpected_range', '2024-05-13/2024-05-15'], "d'ici vendredi à 12h": ['2024-05-17T12:00', '2024-05-15T10:00/2024-05-17T12:00'],
+  },
+  it: { 'a partire da lunedì fino a venerdì': ['unexpected_range', '2024-05-20/2024-05-24'], 'entro domani alle 17': ['2024-05-16T17:00', '2024-05-15T10:00/2024-05-16T17:00'] },
+  nl: { 'tussen 10-6 en 14-6': ['unexpected_range', '2024-06-10/2024-06-14'] },
+  pt: { 'a partir de segunda até sexta': ['unexpected_range', '2024-05-20/2024-05-24'] },
+};
+
+/** What people say more often than they write it. */
+const SPOKEN: Both = {
+  en: {
+    'ten thirty': ['2024-05-15T10:30', '2024-05-15T10:30/2024-05-15T10:30'], 'nine fifteen to ten thirty': ['unexpected_range', '2024-05-15T09:15/2024-05-15T10:30'], 'ten thirty days': ['syntax', 'syntax'],
+    'weekend next week': ['2024-05-25', '2024-05-25/2024-05-26'], 'first business day after june 1': ['2024-06-03', '2024-06-03/2024-06-03'],
+    'next business day after friday': ['2024-05-20', '2024-05-20/2024-05-20'], 'last business day before june 1': ['2024-05-31', '2024-05-31/2024-05-31'],
+  },
+  de: { 'morgen um 24': ['2024-05-17T00:00', '2024-05-17T00:00/2024-05-17T00:00'] },
+  es: {
+    'hoy al mediodía': ['2024-05-15T12:00', '2024-05-15T12:00/2024-05-15T12:00'], 'a las 24': ['2024-05-16T00:00', '2024-05-16T00:00/2024-05-16T00:00'], 'por la mañana el 3': ['2024-06-03T09:00', '2024-06-03T09:00/2024-06-03T09:00'],
+    'mañana a las 12 del día': ['2024-05-16T12:00', '2024-05-16T12:00/2024-05-16T12:00'], 'la semana entrante': ['2024-05-20', '2024-05-20/2024-05-26'], 'lunes temprano': ['2024-05-20T09:00', '2024-05-20T09:00/2024-05-20T09:00'],
+  },
+  fr: {
+    'ce soir à 9h du soir': ['2024-05-15T21:00', '2024-05-15T21:00/2024-05-15T21:00'], 'la semaine qui vient': ['2024-05-20', '2024-05-20/2024-05-26'],
+    'demain midi moins le quart': ['2024-05-16T11:45', '2024-05-16T11:45/2024-05-16T11:45'], 'vendredi en fin de journée': ['2024-05-17T23:59', '2024-05-17T23:59/2024-05-17T23:59'],
+  },
+  it: { 'domani in serata': ['2024-05-16T18:00', '2024-05-16T18:00/2024-05-16T18:00'], 'alle sei e tre quarti': ['2024-05-15T06:45', '2024-05-15T06:45/2024-05-15T06:45'] },
+  nl: { 'om twintig over acht': ['2024-05-15T08:20', '2024-05-15T08:20/2024-05-15T08:20'], 'rond de middag': ['2024-05-15T12:00', '2024-05-15T12:00/2024-05-15T12:00'] },
+  pt: {
+    'hoje à tarde': ['2024-05-15T15:00', '2024-05-15T15:00/2024-05-15T15:00'], 'semana de segunda': ['2024-05-19', '2024-05-19/2024-05-25'],
+    'amanhã por volta das 15h': ['2024-05-16T15:00', '2024-05-16T15:00/2024-05-16T15:00'],
+  },
+};
+
 describe('what is due', () => {
-  it.each([...rows(WITHIN), ...rows(HOURS), ...rows(PERIODS)])('in %s: "%s"', (locale, input, date, range) => {
+  it.each([...rows(WITHIN), ...rows(HOURS), ...rows(PERIODS), ...rows(HALVES), ...rows(SPOKEN)])('in %s: "%s"', (locale, input, date, range) => {
     const dates = engine({ locale });
     expect([read(dates, input), readRange(dates, input)]).toEqual([date, range]);
   });

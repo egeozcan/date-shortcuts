@@ -390,9 +390,24 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
   }
   const stray = slashes.find((i) => !joins(lexemes[i - 1], lexemes[i + 1]));
   if (stray !== undefined) throw unknown(lexemes[stray]!.start, lexemes[stray]!.end);
-  for (const i of hyphens) {
+  for (const i of hyphens.reverse()) {
     if (joins(lexemes[i - 1], lexemes[i + 1])) lexemes[i]!.readings.push([{ type: 'filler' }]);
+    // The number in "h1-2024", "h2-24" and "4q-23" can only be a year.
+    const isHalf = lexemes[i - 1]!.readings.some(([first]) => first?.type === 'half' && first.unit === 'year');
+    const isQuarter = isQuarterMark(lexemes[i - 1]) && lexemes[i - 2]?.readings.some(([first]) => first?.type === 'number');
+    if ((isHalf || isQuarter) && lexemes[i + 1]?.readings.some(([first]) => isYearNumber(first))) lexemes.splice(i, 1);
   }
+  lexemes.forEach((lexeme, i) => {
+    // And so can the 23 in "q4-23".
+    const pair = isQuarterMark(lexemes[i - 1]) && lexeme.readings.find(([, sign, year]) => sign?.type === 'sign' && isYearNumber(year));
+    if (pair) lexeme.readings = [[pair[0]!, pair[2]!]];
+  });
+  lexemes.forEach((lexeme, i) => {
+    // "heute, morgen" and "hoy, mañana" are two days, and "morgen" is no morning there.
+    const isListed = lexemes[i - 1]?.readings.some(([first]) => first?.type === 'filler' && first.mark) && lexemes[i - 2]?.readings.some(([first]) => first?.type === 'relativeDay' || first?.type === 'weekday');
+    const others = lexeme.readings.filter(([first]) => first?.type !== 'time');
+    if (isListed && others.some(([first]) => first?.type === 'relativeDay')) lexeme.readings = others;
+  });
   sortMonths(lexemes);
   return lexemes;
 
@@ -503,6 +518,13 @@ function sortMonths(lexemes: Lexeme[]): void {
     }
   });
 }
+
+const isQuarterMark = (lexeme: Lexeme | undefined): boolean =>
+  lexeme?.readings.some(([first]) => first?.type === 'quarterMark' || (first?.type === 'unit' && first.unit === 'quarter' && first.short === true)) ?? false;
+
+/** True for 24 and 2024, but not for 4 and 12. */
+const isYearNumber = (meaning: Meaning | undefined): boolean =>
+  meaning?.type === 'number' && (meaning.digits.length === 2 ? meaning.value > 12 : meaning.digits.length === 4 && isPlausibleYear(meaning.value));
 
 /** True for the hyphens in "17-May-2024", "2024-Q3" and "W12-2024", but not for the one in "Mon-Fri". */
 function joins(before: Lexeme | undefined, after: Lexeme | undefined): boolean {

@@ -4,6 +4,10 @@ import { engine } from './helpers';
 
 /** What the first suggestions are for unfinished input. "Now" is Wednesday, May 15, 2024, 10:00. */
 const DATES: [locale: string, input: string, expected: string[]][] = [
+  ['en', 'tw', ['two days', 'two weeks', 'twelve days']], ['en', 'thr', ['three days', 'three weeks']], ['en', 'th', ['thursday', 'this morning']], ['de', 'zw', ['zwei Tage', 'zwei Wochen']],
+  ['en', 'second tuesday', ['second tuesday', 'second tuesday of the month']], ['es', 'segundo lunes', ['segundo lunes', 'segundo lunes del mes']], ['en', 'june 1', ['june 1', 'june 10', 'june 11']],
+  ['pt', 'às 5 da ', ['às 5 da manhã', 'às 5 da tarde']], ['pt', 'às 5 da t', ['às 5 da tarde']], ['it', 'alle 5 del ', ['alle 5 del pomeriggio']], ['de', 'um 9 uhr a', ['um 9 uhr abends']],
+  ['es', 'esta s', ['esta s']], ['es', 'este s', ['este sábado', 'este septiembre']], ['fr', 'cette a', ['cette après-midi']], ['de', 'nächste M', ['nächsten Montag']], ['it', 'questo d', ['questo dicembre']],
   // The last word is in none of the phrases, but in the vocabulary.
   ['en', '3 days b', ['3 days before today']], ['en', 'in tw', ['in two days', 'in twelve days']], ['en', 'june 15t', ['june 15th']],
   ['en', 'prev ', ['prev Friday', 'prev week', 'prev month']], ['en', 'half p', ['half past 11', 'half past 12', 'half past 1']],
@@ -76,6 +80,7 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['pt', 'no ', ['no próximo mês', 'no próximo ano']], ['pt', 'no di', ['no dia seguinte', 'no dia 1 de maio']], ['pt', 'amanhã de ', ['amanhã de manhã']], ['pt', '1º ', ['1º de junho', '1º de julho']],
   ['it', '1° ', ['1° giugno', '1° luglio']], ['es', 'a las 5 d', ['a las 5 d', 'a las 5 de la tarde']], ['tr', 'haftaya ', ['haftaya Pazartesi', 'haftaya Cuma']],
   // The hour is given, so the rest of the day is what is missing.
+  ['tr', 'haziranın ilk p', ['haziranın ilk pazartesisi']], ['tr', 'haziranın s', ['haziranın son günü', 'haziranın son cuması']],
   // Months, and not "first Monday of the morning".
   ['en', 'first monday of', ['first monday of next month', 'first monday of the month', 'first monday of July']], ['en', 'last workday of', ['last workday of the month', 'last workday of July']],
   ['es', 'primer lunes de', ['primer lunes de mayo', 'primer lunes de junio']], ['pt', 'primeira segunda de', ['primeira segunda de maio']], ['fr', 'premier lundi de', ['premier lundi de mai', 'premier lundi de juin']],
@@ -85,6 +90,11 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
 ];
 
 const RANGES: typeof DATES = [
+  ['en', 'week c', ['week commencing Monday']], ['en', 'jan -', ['jan - February', 'jan - March']], ['en', 'tomorrow 2-4', ['tomorrow 2-4pm', 'tomorrow 2-4am']], ['en', 'h1-2', ['h1-q2']],
+  ['en', 'mon-fir', ['mon-Friday']], ['en', 'mon - tuh', ['mon - Thursday']], ['it', 'dalle 9 a', ['dalle 9 alle 17:00', 'dalle 9 alle 12:00']],
+  ['pt', 'das 9 a', ['das 9 às 17:00']], ['es', 'desde las 9 a', ['desde las 9 a las 17:00']],
+  ['tr', '3 hazirandan ', ['3 hazirandan 7 hazirana', '3 hazirandan 10 hazirana']], ['tr', '28 hazirandan 3 t', ['28 hazirandan 3 temmuza']], ['tr', 'hazirandan t', ['hazirandan temmuza']],
+  ['tr', 'bugünden c', ['bugünden cumaya']], ['tr', 'haziranın ilk ', ['haziranın ilk haftası', 'haziranın ilk yarısı']],
   ['en', '3-7 ', ['3-7 June', '3-7 July', '3-7 days']], ['fr', 'du 3 au 7 ', ['du 3 au 7 juin', 'du 3 au 7 juillet']], ['es', '3-7 ', ['3-7 de junio']], ['de', '3.-7. ', ['3.-7. Juni', '3.-7. Juli']],
   ['en', 'within the ', ['within the week', 'within the month']],
   ['en', 'last ho', ['last hour', 'last 3 hours']], ['en', 'next 3 h', ['next 3 hours']], ['en', '9-', ['9-5pm']], ['en', '5/20 - 5/', ['5/20 - 5/21', '5/20 - 5/24']],

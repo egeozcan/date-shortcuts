@@ -460,7 +460,7 @@ function timeOf(e: Expression, context: Context): number | null {
   if (e.endOfDay) return context.endOfDay;
   if (!e.time) return null;
   const { hour, minute, second, bare } = e.time;
-  if (hour === 24 && minute === 0 && second === 0 && !bare) return DAY_SECONDS;
+  if (hour === 24 && minute === 0 && second === 0 && bare !== 'alone') return DAY_SECONDS;
   if (!(hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59)) {
     throw new EvaluationError('invalid_time', 'This time does not exist.');
   }

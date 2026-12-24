@@ -1635,6 +1635,16 @@ describe('a page that changes around the field', () => {
     expect(await host().locator('[part=description]').textContent()).toBe('Irgendein Tag');
   });
 
+  it('follows a description that comes and goes', async () => {
+    await open('<form><date-shortcut-input aria-describedby="help problem"></date-shortcut-input><p id="help">Any day</p></form>');
+    const description = () => host().locator('[part=description]').textContent();
+    expect(await description()).toBe('Any day');
+    await page.evaluate(() => document.querySelector('form')!.insertAdjacentHTML('beforeend', '<div id="problem"><p>Too late.</p><p>Try <b>Mon</b>day.</p><p style="display: none">secret</p></div>'));
+    await expect.poll(description).toBe('Any day Too late. Try Monday.');
+    await page.evaluate(() => document.querySelector('#problem')!.remove());
+    await expect.poll(description).toBe('Any day');
+  });
+
   it('follows the language of the shadow tree that it is in', async () => {
     await open('<div id="outer"></div>');
     const read = await page.evaluate(async () => {

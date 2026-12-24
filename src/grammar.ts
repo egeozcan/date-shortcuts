@@ -276,7 +276,7 @@ export class Parser {
         if ((token.dotted || token.dashed) && this.follows('at', i)) return [];
         return token.dotted && this.options.preferClock ? [] : this.date(i + 1, e, token);
       case 'shortYear':
-        return (e.month !== undefined || e.quarter !== undefined) && e.year === undefined && !e.period
+        return (e.month !== undefined || e.quarter !== undefined || e.half?.unit === 'year') && e.year === undefined && !e.period
           ? [[i + 1, { ...e, year: token.year, ...(token.year < 100 && { twoDigitYear: true }) }]]
           : [];
       case 'toDate':
@@ -560,6 +560,8 @@ export class Parser {
         // "el próximo día 20".
         steps.push([this.skip(j + 1) + 1, { ...e, day: (following as Extract<Meaning, { type: 'number' }>).value, yearly: value }]);
       } else if (next.unit === 'workday' || next.unit === 'day') {
+        // "next workday after Friday" and "last workday before June 1".
+        if (next.unit === 'workday' && free(e) && ((value === 1 && following?.type === 'after') || (value === -1 && following?.type === 'before'))) steps.push([j, e]);
         if (value !== 0 && (next.unit === 'workday' || value === 1)) {
           steps.push([j + 1, { ...operate(e, { type: 'shift', unit: next.unit, amount: value }), count: 'forbidden' }]);
         }
@@ -648,6 +650,12 @@ export class Parser {
     if (relative && isOf && unit === 'week' && this.meaning(this.skip(relative.next))?.type === 'weekday') {
       // "week of next Monday" is about that Monday, and not about next week.
       steps.push([j, { ...e, weekOf: true }]);
+    }
+    const ofWeek = this.meaning(this.skip(j + 1));
+    const nextWeek = this.meaning(j);
+    if (unit === 'weekend' && isBlank(e) && nextWeek?.type === 'relative' && Math.abs(nextWeek.value) <= 1 && ofWeek?.type === 'unit' && ofWeek.unit === 'week') {
+      // "weekend next week".
+      steps.push([this.skip(j + 1) + 1, { ...operate(e, { type: 'nth', n: 1, of: 'weekend' }), period: { unit: 'week', offset: nextWeek.value } }]);
     }
     if (relative) {
       const { value, coming } = relative;
@@ -755,8 +763,8 @@ export class Parser {
       return n <= 2 ? half(j + 1, e, n === 1, next.unit) : [];
     } else if (next?.type === 'unit') {
       if (next.unit === 'workday' || next.unit === 'day' || next.unit === 'weekend') {
-        // "first weekend after June 5" is just the weekend after it.
-        if (n === 1 && next.unit === 'weekend' && ['before', 'after'].includes(this.meaning(this.skip(j + 1))?.type ?? '')) steps.push([j, e]);
+        // "first weekend after June 5" and "first workday after June 5" are just the ones after it.
+        if (n === 1 && next.unit !== 'day' && ['before', 'after'].includes(this.meaning(this.skip(j + 1))?.type ?? '')) steps.push([j, e]);
         // "July 4th weekend" is that of July 4, but "June 1st weekend" the first one.
         if (next.unit === 'weekend' && n > 3 && this.hasNamedMonth(i, e) && canTakeDay(e, true)) return [[i + 1, { ...e, day: n, isOrdinal: true }]];
         const counted = operate(e, { type: 'nth', n, of: next.unit });
@@ -990,7 +998,8 @@ export class Parser {
       const year = this.meaning(i + 2);
       const isLong = year?.type === 'number' && year.digits.length === 4 && isPlausibleYear(year.value);
       if (isLong) steps.push([i + 3, { ...e, quarter: value, year: year.value }]);
-      if (year?.type === 'number' && year.digits.length === 2 && !this.tokens[i + 2]!.spaced) {
+      const isYear = year?.type === 'number' && year.digits.length === 2 && (!this.tokens[i + 2]!.spaced || (year.value > 12 && i + 3 === this.tokens.length));
+      if (isYear) {
         return [[i + 3, { ...e, quarter: value, year: year.value, twoDigitYear: true }]];
       }
     }
@@ -1093,7 +1102,9 @@ export class Parser {
       const half = this.isMinutesWord(i + 1) ? (next as Extract<Meaning, { type: 'number' }>).value : null;
       const noon = this.meaning(i + 2);
       if (half !== null && half >= 10 && noon?.type === 'meridiem') return this.time(i + 3, e, to24Hours(value, noon.pm), half);
-      if (half !== null && half >= 10 && value <= 24 && (this.follows('at', i) || this.options.preferHour)) {
+      // "ten thirty" can be nothing else.
+      const isClock = half !== null && half % 5 === 0 && value >= 1 && value <= 12 && !e.time;
+      if (half !== null && half >= 10 && value <= 24 && (this.follows('at', i) || this.options.preferHour || isClock)) {
         return this.unmarkedTime(i + 2, e, value, half, 0, false, 'at');
       }
       // "cinco de mayo", but not "a May".
@@ -1191,6 +1202,8 @@ export class Parser {
       if (e.day === undefined) return day();
       return digits.length === 2 && !preferHour && !this.isRatherHour(value, digits) ? this.shortYear(i, e, value) : [...hour(), ...this.shortYear(i, e, value)];
     }
+    // "por la mañana el 3" and "de manhã no dia 3".
+    if (e.time?.part && free(e) && this.follows('on', i) && !this.follows('at', i) && next?.type !== 'time') return day();
     if (this.isNextToPart(i, e)) {
       // "el 17 por la tarde" and "vendredi 17 au soir" name a day, but "Freitag 8 abends" and "17 abends" an hour.
       const isNear = !e.time && value > 12 && e.weekday !== undefined && e.weekdayRelative === undefined && canTakeDay(e);
@@ -1201,8 +1214,8 @@ export class Parser {
     const previous = this.meaning(i - 1);
     if (e.day !== undefined && e.month !== undefined && digits.length === 1 && previous?.type === 'filler' && previous.mark && !this.options.preferHour) return [];
     if (free(e) && hour12 && value <= 12 && this.follows('by', i) && !e.operations.length) return [...hour('at'), ...day()];
-    // "Q3 24".
-    if (e.quarter !== undefined && digits.length === 2 && value > 12 && free(e, 'quarter')) return this.shortYear(i, e, value);
+    // "Q3 24" and "H1 24".
+    if ((e.quarter !== undefined || (e.half?.unit === 'year' && e.half.relative === undefined)) && digits.length === 2 && value > 12 && free(e, 'quarter')) return this.shortYear(i, e, value);
     if (e.weekday !== undefined && e.weekdayRelative === undefined && free(e, 'weekday')) {
       // "Fri 17" is a day if there is such a Friday soon, and otherwise a time if it can be one.
       // Between "from" and "to", hours go up to 24 everywhere: "jueves de 13 a 15".
@@ -1396,7 +1409,12 @@ function combine(a: Time, b: Time): Time | null {
     return { hour, minute, second, twelve: true, isExact: true, ...first };
   }
   const [part, exact] = a.part ? [a, b] : [b, a];
-  if (exact.part || (exact.isExact && !exact.twelve)) return null;
+  // "ce soir à 9h du soir" says the same thing twice.
+  if (!exact.part && exact.isExact && !exact.twelve) {
+    const isWithin = part.hour >= 18 ? exact.hour >= part.hour - 3 || exact.hour < 6 : part.hour < 12 ? exact.hour <= 12 : exact.hour >= 12 && exact.hour < 20;
+    return isWithin ? exact : null;
+  }
+  if (exact.part) return null;
   const { minute, second, style } = exact;
   // Without am and pm, the 12 in "tonight at 12" is midnight.
   const hour = part.hour >= 18 && style && exact.hour === 12 ? 0 : exact.hour;

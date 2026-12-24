@@ -86,7 +86,7 @@ export const nl = defineLocale({
   },
   minutes: {
     half: -30, 'kwart over': 15, 'kwart voor': -15, 'vijf voor': -5, '5 voor': -5, 'tien voor': -10, '10 voor': -10,
-    'vijf over': 5, '5 over': 5, 'tien over': 10, '10 over': 10, 'vijf voor half': -35, '5 voor half': -35,
+    'vijf over': 5, '5 over': 5, 'tien over': 10, '10 over': 10, 'twintig over': 20, '20 over': 20, 'twintig voor': -20, 'vijf voor half': -35, '5 voor half': -35,
     'tien voor half': -40, '10 voor half': -40, 'vijf over half': -25, '5 over half': -25, 'tien over half': -20,
     '10 over half': -20,
   },
@@ -110,7 +110,7 @@ export const nl = defineLocale({
     'rest van de week': 'vandaag - eow', 'rest van de maand': 'vandaag - eom',
     'rest van het kwartaal': 'vandaag - eoq', 'rest van het jaar': 'vandaag - eoy',
     'rest van de dag': 'nu - eod',
-    vanochtend: 'vandaag ochtend', vanmiddag: 'vandaag middag', vanavond: 'vandaag avond', vannacht: 'vandaag nacht',
+    'rond de middag': '12:00', 'tussen de middag': '12:00', vanochtend: 'vandaag ochtend', vanmiddag: 'vandaag middag', vanavond: 'vandaag avond', vannacht: 'vandaag nacht',
     vanmorgen: 'vandaag ochtend', gisterochtend: 'gisteren ochtend', gistermiddag: 'gisteren middag',
     gisteravond: 'gisteren avond', gisterenavond: 'gisteren avond', gisterenmiddag: 'gisteren middag', gisterennamiddag: 'gisteren namiddag',
     gisterenochtend: 'gisteren ochtend', gisterenmorgen: 'gisteren ochtend', morgennamiddag: 'morgen namiddag', morgenvoormiddag: 'morgen voormiddag',

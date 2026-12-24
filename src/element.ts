@@ -216,7 +216,11 @@ function translateFunction<T extends unknown[]>(get: (...args: T) => string, wan
 function visibleText(element: Element): string {
   return [...element.childNodes].map((node) => {
     if (node instanceof Text) return node.data;
-    return node instanceof Element && !node.matches('[hidden], [aria-hidden="true"]') ? visibleText(node) : '';
+    if (!(node instanceof Element) || node.matches('[hidden], [aria-hidden="true"]')) return '';
+    const { display } = getComputedStyle(node);
+    if (display === 'none') return '';
+    // Two paragraphs are not one word.
+    return display.startsWith('inline') && node.localName !== 'br' ? visibleText(node) : ` ${visibleText(node)} `;
   }).join('');
 }
 
@@ -1223,7 +1227,7 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   #updateLabel(): void {
-    const textOf = (elements: readonly Element[]) => elements.map((element) => visibleText(element).trim()).filter(Boolean).join(' ');
+    const textOf = (elements: readonly Element[]) => elements.map((element) => visibleText(element).replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
     const descriptions = this.#referenced('aria-describedby');
     const names = this.#referenced('aria-labelledby');
     // A label that wraps the field contains nothing of its text, which lives in the shadow tree.
@@ -1236,10 +1240,15 @@ export class DateShortcutInputElement extends BaseElement {
     }
     // A page that is translated changes its labels.
     this.#names?.disconnect();
-    for (const element of [...descriptions, ...names, ...labels]) {
-      this.#names ??= new MutationObserver(() => this.#updateLabel());
-      this.#names.observe(element, { subtree: true, childList: true, characterData: true });
-    }
+    const texts = [...descriptions, ...names, ...labels];
+    this.#names = new MutationObserver((changes) => {
+      const isChanged = changes.some(({ target }) => texts.some((element) => element.contains(target)));
+      const referenced = [...this.#referenced('aria-describedby'), ...this.#referenced('aria-labelledby')];
+      if (isChanged || referenced.length !== texts.length - labels.length || referenced.some((element, i) => element !== texts[i])) this.#updateLabel();
+    });
+    for (const element of texts) this.#names.observe(element, { subtree: true, childList: true, characterData: true });
+    // The message of a form comes and goes.
+    if (this.hasAttribute('aria-describedby') || this.hasAttribute('aria-labelledby')) this.#names.observe(this.getRootNode(), { subtree: true, childList: true });
   }
 
   /** Reads the current text and offers completions for it. */
@@ -1439,10 +1448,12 @@ export class DateShortcutInputElement extends BaseElement {
     const zoom = (list as { currentCSSZoom?: number }).currentCSSZoom ?? 1;
     const box = this.#field.getBoundingClientRect();
     const field = { left: box.left / zoom, right: box.right / zoom, top: box.top / zoom, bottom: box.bottom / zoom, width: box.width / zoom };
-    const windowWidth = window.innerWidth / zoom;
     const [top, bottom] = this.#visible().map((y) => y / zoom) as [number, number];
     // Measured at the edge of the window, so that the last position does not limit the size.
-    Object.assign(style, { left: '0', top: '0', minWidth: `${field.width}px`, maxHeight: '', width: 'max-content', maxWidth: 'none' });
+    Object.assign(style, { left: '0', top: '0', minWidth: `${field.width}px`, maxHeight: '', width: '100%', maxWidth: 'none' });
+    // Without the scrollbar, unlike the width of the window.
+    const windowWidth = list.offsetWidth;
+    style.width = 'max-content';
     list.classList.remove('narrow');
     list.classList.toggle('narrow', list.offsetWidth > windowWidth - 2 * gap);
     Object.assign(style, { width: '', maxWidth: '' });

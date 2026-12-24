@@ -69,7 +69,7 @@ export const pt = defineLocale({
     halfYear: ['semestre', 's'],
     to: ['a', 'às', 'à', 'ao', 'até', 'até o', 'até às', 'até as'],
     untilDay: ['a', 'ao', 'até o'],
-    from: ['de', 'do', 'da', 'das', 'desde', 'desde as', 'entre', 'entre as'],
+    from: ['de', 'do', 'da', 'das', 'desde', 'desde as', 'entre', 'entre as', 'a partir de', 'a partir do', 'a partir da'],
     and: ['e'],
     since: ['desde', 'desde as', 'desde o'],
     until: ['até', 'até o', 'até as', 'até às'],
@@ -78,7 +78,7 @@ export const pt = defineLocale({
     am: ['da madrugada'],
     quarterMark: ['t'],
     // Not "à": without its accent, it is the "a" in "dia 17 a 19".
-    at: ['às', 'das', 'até às', 'até as', 'desde as', 'entre as', 'pelas'],
+    at: ['às', 'das', 'até às', 'até as', 'desde as', 'entre as', 'pelas', 'por volta das', 'lá pelas'],
     later: ['depois', 'mais tarde'],
     on: ['no dia'],
     filler: [
@@ -86,10 +86,10 @@ export const pt = defineLocale({
     ],
   },
   dayParts: {
-    morning: ['manhã', 'cedo'],
+    morning: ['manhã', 'cedo', 'na parte da manhã'],
     noon: ['meio-dia'],
-    afternoon: ['tarde'],
-    night: ['noite'],
+    afternoon: ['tarde', 'na parte da tarde'],
+    night: ['noite', 'na parte da noite'],
     midnight: ['meia-noite'],
   },
   minutes: {

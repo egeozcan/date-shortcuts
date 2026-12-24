@@ -157,7 +157,7 @@ export const en = defineLocale({
     'last {n} {year|years}', 'next {n} {week|weeks}', 'next {n} {month|months}', 'this weekend', 'next weekend',
     'last weekend', 'last {n} {hour|hours}', 'last {n} {minute|minutes}', 'week to date',
     'first half of {month}', 'second half of {month}', 'first half of the year', 'second half of the year', 'first week of {month}', 'last week of {month}', 'first weekend of {month}', 'last weekend of {month}', 'first {n} {day|days} of {month}',
-    'last {n} {day|days} of {month}', 'week of {month} {d}', 'week beginning Monday', 'week beginning {weekday}', 'week starting Monday', 'week starting {weekday}', 'first {n} {week|weeks} of {month}', 'first {n} {month|months} of the year', 'last {n} {month|months} of the year', '{n} {week|weeks} starting {weekday}', '{weekday} to {until}',
+    'last {n} {day|days} of {month}', 'week of {month} {d}', 'week beginning Monday', 'week beginning {weekday}', 'week starting Monday', 'week starting {weekday}', 'week commencing Monday', 'first {n} {week|weeks} of {month}', 'first {n} {month|months} of the year', 'last {n} {month|months} of the year', '{n} {week|weeks} starting {weekday}', '{weekday} to {until}',
     'from {weekday} to {until}', 'between {weekday} and {until}', 'since {weekday}', 'until {weekday}', 'q1', 'q2', 'q3',
     'q4', '{month}', 'year to date', 'month to date', 'past week', 'past month', 'past year', 'past {n} {day|days}', 'past {n} {week|weeks}',
     'past {n} {month|months}', 'past {n} {hour|hours}', 'rest of the week', 'rest of the month', 'rest of the year',

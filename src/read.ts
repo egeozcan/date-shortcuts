@@ -189,6 +189,12 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
   if (can(lexemes[0]!, 'ordinal') && lexemes.length > 2 && can(lexemes[1]!, 'to') && lexemes[2]!.readings.some(([first]) => first?.type === 'relative' && first.value === -1)) return misplaced(lexemes[1]!, options.input);
   const week = readWeekOf(lexemes, context, options);
   if (week) return week;
+  // The Dutch "tussen 10-6 en 14-6" is about two days, and neither from ten to six nor from two to six.
+  const isDashedDay = (half: readonly Lexeme[]) => half.every((lexeme, i) => (i === half.length - 1 ? lexeme.readings.some(([first]) => first?.type === 'date' && first.dashed) : can(lexeme, 'filler')));
+  for (const [left, right] of cuts(can(lexemes[0]!, 'from') ? lexemes.slice(1) : lexemes, ['to', 'and'])) {
+    const days = isDashedDay(left) && isDashedDay(right) && readHalves(left, right, context, options);
+    if (days && !(days instanceof DateShortcutError) && days.start.seconds === null) return days;
+  }
   const daily = dailyHours(lexemes, context, options);
   if (daily > 0) return misplaced(lexemes[daily]!, options.input);
 
@@ -283,6 +289,8 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
   const wordSplit = (body: readonly Lexeme[], words: Meaning['type'][], hasHours = false): RangeReading | null => {
     const isFramed = words.includes('and');
     for (const [left, right, word] of cuts(body, words)) {
+      // "entro domani alle 17" and "d'ici vendredi à 12h" last until then.
+      if (isAt(word) && can(lexemes[0]!, 'until') && !can(lexemes[0]!, 'from')) continue;
       // The "e" in "tra 2 ore e 15 minuti" adds something up.
       if (can(word, 'and') && !can(word, 'to') && isHourAndMinutes(left, right)) continue;
       if (areElapsed(left, right, word)) {
@@ -294,7 +302,7 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
         if (!(whole instanceof DateShortcutError)) return whole;
       }
       // "de lundi au 24" and "de hoy al 20".
-      const isUntilDay = right.length === 1 && word.readings.some(([first]) => first?.type === 'to' && first.day);
+      const isUntilDay = right.length === 1 && (isNumber(right[0]!) || can(right[0]!, 'ordinal')) && word.readings.some(([first]) => first?.type === 'to' && first.day);
       if (isUntilDay && left.some((lexeme) => can(lexeme, 'weekday') || can(lexeme, 'relativeDay'))) {
         const range = attempt(readHalves(left, [{ ...word, readings: [[{ type: 'filler', on: true }]] }, ...right], context, options));
         if (range) return range;
@@ -407,7 +415,7 @@ function readWeekOf(lexemes: readonly Lexeme[], context: Context, options: ReadO
   const from = ++i;
   while (i < lexemes.length && (can(lexemes[i]!, 'filler') || can(lexemes[i]!, 'from')) && !can(lexemes[i]!, 'number')) i++;
   const isDay = i > from && lexemes[i] && ['number', 'ordinal', 'month', 'date'].some((type) => can(lexemes[i]!, type as Meaning['type']));
-  if (!isDay || lexemes.slice(i).some((lexeme) => can(lexeme, 'unit'))) return null;
+  if (!isDay || lexemes.slice(i).some((lexeme) => can(lexeme, 'unit') && !can(lexeme, 'to'))) return null;
   const isPair = lexemes.slice(i + 1).some((lexeme) => can(lexeme, 'to') || can(lexeme, 'sign')) || /\d[-–—]\d/.test(options.input);
   if (!isPair) return null;
   const days = readRange(lexemes.slice(i), context, options);
@@ -575,7 +583,9 @@ function isWorkingDay(first: Lexeme, last: Lexeme): boolean {
 function readSince(lexemes: readonly Lexeme[], attempt: Attempt, options: ReadOptions, marker: Lexeme): ReadResult<RangeReading> {
   const context: Context = { ...attempt.context, prefer: 'past' };
   if (!attempt.preferHour) lexemes = asDuration(lexemes, context);
-  let from = readDate(lexemes, { ...attempt, context }, options);
+  // "since 9" is since nine o'clock where people say it like that, as in "until 9".
+  const isShort = options.hour12 && lexemes.length === 1 && (hourIn(lexemes[0]!) ?? 24) <= 12;
+  let from = readDate(lexemes, { ...attempt, context, preferHour: attempt.preferHour || isShort }, options);
   if (from instanceof DateShortcutError) return from;
   const isLength = isAmount(from.expression);
   if (isLength) {
@@ -596,6 +606,8 @@ function readSince(lexemes: readonly Lexeme[], attempt: Attempt, options: ReadOp
     const isAhead = ({ day, seconds, instant }: Point) => (seconds === null ? day >= context.today : instant >= context.now);
     if (isAhead(start) || (!(nearest instanceof DateShortcutError) && isAhead(nearest.start))) return misplaced(marker, options.input);
   }
+  // At 10 am, "since 5" is since five in the morning.
+  if (isShort && start.instant > context.now && start.seconds! >= 12 * 3600) start = pointOn(start.day, start.seconds! - 12 * 3600, context);
   // At 10 pm, "since 11pm" began yesterday.
   if (isTimeOnly(from.expression) && start.instant > context.now) start = pointOn(start.day - 1, start.seconds, context);
   const end = start.seconds === null ? wholeDay(context) : rightNow(context);
@@ -1015,9 +1027,9 @@ function joinHalves(
     const isHour = to.day <= (options.hour12 ? 12 : 23) || (from.relativeDay !== undefined && /^\s*[-–—]\s*$/.test(between));
     if (isHour && /^\d+$/.test(options.input.slice(right[0]!.start, right[0]!.end))) return misplaced(right[0]!, options.input);
   }
-  // On a Wednesday the 15th, "Monday to the 16th" has begun, and does not last until next month.
+  // On a Wednesday the 15th, "Monday to the 16th" and "Monday to May 16" have begun, and do not last until next month or year.
   const isWeekdayOnly = from.weekday !== undefined && isOpen(from) && !isOpenDate(from) && start.start.day > context.today;
-  if (isWeekdayOnly && to.day !== undefined && to.month === undefined && end.start.day - start.start.day > 21) {
+  if (isWeekdayOnly && to.day !== undefined && to.year === undefined && end.start.day - start.start.day > 21) {
     const begun = { ...start, start: onDay(start.start, start.start.day - 7, context), end: onDay(start.end, start.end.day - 7, context) };
     const rest = readEnd(begun);
     if (!(rest instanceof DateShortcutError) && rest.start.day > begun.start.day && rest.start.day - begun.start.day < 7) [start, end] = [begun, rest];
@@ -1038,10 +1050,10 @@ function joinHalves(
     }
     const times = readTimes(onSameDay, end, context);
     if (times.end.day === times.start.day && times.start.instant < times.end.instant) return times;
-    // "10pm - 2am Friday" is the night that begins on Friday, and "8pm - midnight tomorrow" is over when tomorrow is.
-    const isNight = times.start.seconds! >= 18 * 3600 && times.end.seconds! < 6 * 3600;
-    const isTonight = isNight && to.relativeDay === 0 && context.prefer !== 'past';
-    if ((isNight && to.relativeDay === undefined) || isTonight || times.end.seconds === 0) return times;
+    // "10pm - 6am Friday" is the night that begins on Friday, and so is "5pm - 1am Friday", but "5pm - 9am Friday" is over
+    // on that day.
+    const isNight = times.start.seconds! >= 20 * 3600 ? times.end.seconds! <= 12 * 3600 : times.start.seconds! >= 12 * 3600 && times.end.seconds! < 6 * 3600;
+    if (isNight && !(to.relativeDay === 0 && context.prefer === 'past')) return times;
     return { start: pointOn(times.start.day - 1, times.start.seconds, context), end: onDay(times.end, end.end.day, context) };
   }
 

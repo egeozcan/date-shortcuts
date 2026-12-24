@@ -37,7 +37,7 @@ export const es = defineLocale({
     yesterday: ['ayer'],
     dayAfterTomorrow: ['pasado mañana'],
     dayBeforeYesterday: ['anteayer', 'antes de ayer', 'antier'],
-    next: ['próximo', 'próxima', 'próximos', 'próximas', 'que viene', 'siguiente', 'siguientes'],
+    next: ['próximo', 'próxima', 'próximos', 'próximas', 'que viene', 'siguiente', 'siguientes', 'entrante'],
     following: ['siguiente'],
     last: [
       'último', 'última', 'últimos', 'últimas', 'pasado', 'pasada', 'pasados', 'pasadas', 'anterior', 'anteriores',
@@ -61,7 +61,7 @@ export const es = defineLocale({
     halfYear: ['semestre', 's'],
     to: ['a', 'al', 'hasta', 'hasta el', 'a las', 'a la', 'hasta la', 'hasta las'],
     untilDay: ['al', 'hasta el'],
-    from: ['de', 'del', 'desde', 'desde el', 'entre', 'entre el', 'de la', 'de las', 'desde la', 'desde las', 'entre las'],
+    from: ['de', 'del', 'desde', 'desde el', 'entre', 'entre el', 'de la', 'de las', 'desde la', 'desde las', 'entre las', 'a partir de', 'a partir del'],
     and: ['y'],
     sinceOrFrom: ['desde', 'desde el', 'desde la', 'desde las'],
     until: ['hasta', 'hasta el', 'hasta la', 'hasta las', 'de aquí a', 'de aquí al', 'de aquí a la'],
@@ -76,7 +76,7 @@ export const es = defineLocale({
   },
   dayParts: {
     // The whole phrase, because "mañana" alone is tomorrow first.
-    morning: ['mañana', 'de la mañana', 'por la mañana', 'en la mañana', 'a la mañana'],
+    morning: ['mañana', 'de la mañana', 'por la mañana', 'en la mañana', 'a la mañana', 'temprano'],
     noon: ['mediodía'],
     afternoon: ['tarde'],
     night: ['noche'],
@@ -105,7 +105,8 @@ export const es = defineLocale({
     'el día siguiente': 'mañana', 'al día siguiente': 'mañana',
     // Days are "el 1", so "la 1" is an hour.
     'la 1': 'a las 1', 'la una': 'a las 1', 'hasta la 1': 'hasta las 1', 'hasta la una': 'hasta las 1',
-    'lo que va de año': 'ytd', 'lo que va del año': 'ytd', 'lo que va de mes': 'mtd', 'lo que va del mes': 'mtd', 'lo que va de semana': 'wtd', 'en lo que va de año': 'ytd', 'en lo que va del año': 'ytd',
+    'lo que va de año': 'ytd', 'lo que va del año': 'ytd', 'lo que va de mes': 'mtd', 'lo que va del mes': 'mtd', 'lo que va de semana': 'wtd', 'en lo que va de año': 'ytd', 'en lo que va del año': 'ytd', 'en lo que va de mes': 'mtd', 'en lo que va del mes': 'mtd', 'en lo que va de semana': 'wtd',
+    'a las 12 del día': '12:00', '12 del día': '12:00', 'las 12 del día': '12:00',
     'la semana que entra': 'próxima semana', 'el mes que entra': 'próximo mes', 'el año que entra': 'próximo año',
     'resto de la semana': 'hoy - eow', 'resto del mes': 'hoy - eom', 'resto del trimestre': 'hoy - eoq',
     'resto del año': 'hoy - eoy', 'resto del día': 'ahora - eod',

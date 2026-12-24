@@ -29,6 +29,21 @@ function hourForms(): Record<string, string> {
   ]));
 }
 
+/** The forms of the months that mean "to", "from" and "of". */
+const MONTHS = [
+  ['ocağa', 'ocaktan', 'ocağın'], ['şubata', 'şubattan', 'şubatın'], ['marta', 'marttan', 'martın'], ['nisana', 'nisandan', 'nisanın'],
+  ['mayısa', 'mayıstan', 'mayısın'], ['hazirana', 'hazirandan', 'haziranın'], ['temmuza', 'temmuzdan', 'temmuzun'], ['ağustosa', 'ağustostan', 'ağustosun'],
+  ['eylüle', 'eylülden', 'eylülün'], ['ekime', 'ekimden', 'ekimin'], ['kasıma', 'kasımdan', 'kasımın'], ['aralığa', 'aralıktan', 'aralığın'],
+] as const;
+
+/** "hazirandan" goes on with "temmuza", and "haziranın" with "son günü". */
+function monthContinuations(): Record<string, string[]> {
+  return Object.fromEntries(MONTHS.flatMap(([to, from, of], i) => {
+    const later = [1, 2, 3, 6].map((count) => MONTHS[(i + count) % 12]![0]);
+    return [[from, [`{d} ${to}`, `{d} ${later[0]}`, ...later]], [of, ['ilk günü', 'son günü', 'ilk haftası', 'son haftası', 'ilk pazartesisi', 'son cuması', 'ilk yarısı', 'ikinci yarısı', 'ortası', 'sonu', 'başı']]];
+  }));
+}
+
 /** Turkish. */
 export const tr = defineLocale({
   tag: 'tr',
@@ -122,7 +137,7 @@ export const tr = defineLocale({
     'yılın geri kalanı': 'bugün - eoy', 'günün geri kalanı': 'şimdi - eod',
     ...ablatives(), ...hourForms(), haftaya: 'gelecek hafta', 'gelecek haftaya': 'gelecek hafta', 'bu gece': 'bugün gece', 'bu sabah': 'bugün sabah', 'yarım saat': '30 dakika',
     'çeyrek saat': '15 dakika', başından: 'başı dan', sonundan: 'sonu dan', ortasından: 'ortası dan', 'haftaya bugün': '7 gün sonra',
-    seneye: 'gelecek yıl',
+    seneye: 'gelecek yıl', yılbaşı: '1 ocak',
   },
   phrases: [
     'bugün', 'yarın', '{weekday}', 'gelecek {weekday}', 'gelecek hafta', 'gelecek ay', 'ay sonu',
@@ -152,6 +167,11 @@ export const tr = defineLocale({
     'pazartesiden beri', 'dünden beri', 'önümüzdeki hafta sonu', 'önümüzdeki {n} gün',
     'önümüzdeki {n} hafta', 'önümüzdeki {n} ay', "9'dan 17'ye", 'gelecek haftaya kadar', 'yılın ilk yarısı', 'yılın ikinci yarısı', 'haftanın geri kalanı', 'ayın geri kalanı', 'yılın geri kalanı', 'günün geri kalanı',
   ],
+  continuations: {
+    ...monthContinuations(),
+    bugünden: ['cumaya', 'yarına', 'pazara', 'pazartesiye', 'gelecek cumaya', 'ay sonuna', 'yıl sonuna', 'gelecek haftaya'],
+    yarından: ['cumaya', 'pazara', 'pazartesiye', 'gelecek cumaya', 'ay sonuna', 'yıl sonuna'],
+  },
   messages: {
     invalid: 'Bu bir tarih değil.',
     invalidRange: 'Bu bir tarih aralığı değil.',
