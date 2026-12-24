@@ -125,6 +125,7 @@ export const nl = defineLocale({
     invalid: 'Dit is geen datum.',
     impossible: 'Deze datum bestaat niet.',
     wrongWeekday: 'De dag van de week klopt niet met de datum.',
+    reversed: 'Het einde ligt voor het begin.',
     noTime: 'Voer een datum zonder tijd in.',
     noRange: 'Voer één datum in.',
     required: 'Voer een datum in.',

@@ -125,6 +125,7 @@ export const fr = defineLocale({
     invalid: "Ce n'est pas une date.",
     impossible: "Cette date n'existe pas.",
     wrongWeekday: 'Le jour de la semaine ne correspond pas à la date.',
+    reversed: 'La fin est avant le début.',
     noTime: 'Saisissez une date sans heure.',
     noRange: 'Saisissez une seule date.',
     required: 'Saisissez une date.',

@@ -920,6 +920,81 @@ describe('the words of the developer', () => {
 });
 
 describe('a framework that sets the value again and again', () => {
+  it('does not close the list or touch the text', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await host().evaluate((element) => {
+      const field = element as DateShortcutInputElement;
+      let state = '';
+      field.addEventListener('change', () => (state = field.value));
+      field.addEventListener('preview', () => (field.value = state));
+    });
+    await field().click();
+    await page.keyboard.press('ArrowDown');
+    expect(await options().first().getAttribute('aria-selected')).toBe('true');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-16');
+    await field().click();
+    await set({ value: '2024-05-16' });
+    expect(await options().count()).toBe(8);
+
+  });
+
+  it('may keep a shortcut as its state', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await set({ value: 'today' });
+    await field().click();
+    await page.keyboard.type('next f');
+    await set({ value: 'today' });
+    expect(await field().inputValue()).toBe('next f');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-24');
+    // Now it is news again.
+    await set({ value: 'today' });
+    expect(await value()).toBe('2024-05-15');
+  });
+
+  it('may do so while it is told of a preview', async () => {
+    await open('<date-shortcut-input id="a"></date-shortcut-input>');
+    await host().evaluate((element) => {
+      const field = element as DateShortcutInputElement;
+      let state = '';
+      field.addEventListener('change', () => (state = field.value));
+      field.addEventListener('preview', () => (field.value = state));
+    });
+    await field().click();
+    await page.keyboard.type('fri');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-17');
+    expect(await takeLog(page)).toEqual(['input a 2024-05-17', 'change a 2024-05-17']);
+  });
+
+  it('may set the value before the other properties', async () => {
+    await open('');
+    const values = await page.evaluate(() =>
+      [{ value: 'this month', mode: 'range' }, { value: '3/5/2024', locale: 'en-GB' }, { value: 'march', prefer: 'past' }].map((properties) => {
+        const element = document.createElement('date-shortcut-input') as DateShortcutInputElement;
+        document.body.append(Object.assign(element, properties));
+        return element.value;
+      }),
+    );
+    expect(values).toEqual(['2024-05-01/2024-05-31', '2024-05-03', '2024-03-01']);
+  });
+
+  it('may change the value that was just chosen', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await host().evaluate((element) => {
+      const field = element as DateShortcutInputElement;
+      field.addEventListener('change', () => (field.value = `${field.value.slice(0, 7)}-01`));
+    });
+    await field().click();
+    await page.keyboard.type('fri');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-01');
+    await page.keyboard.type('jun 3');
+    expect(await field().inputValue()).toBe('jun 3');
+  });
+
   it('does not take a mistake away before it is corrected', async () => {
     await open('<form><date-shortcut-input name="due"></date-shortcut-input></form><input>');
     await field().fill('blah');
@@ -1012,6 +1087,44 @@ describe('the list', () => {
     const isRightToLeft = await page.locator('[part=option-text]').first().evaluate((text) => getComputedStyle(text).direction);
     expect(isRightToLeft).toBe('ltr');
     expect(await host().getByRole('listbox').getAttribute('lang')).toBe('en');
+  });
+
+  it('keeps clear of an on-screen keyboard', async () => {
+    await open('<div style="height: 200px"></div><date-shortcut-input></date-shortcut-input>', { viewport: { width: 400, height: 700 } });
+    await page.evaluate(() => Object.defineProperty(window, 'visualViewport', { value: { offsetTop: 0, height: 380 } }));
+    await field().click();
+    const { y, height } = await box();
+    expect(y + height).toBeLessThanOrEqual(380);
+  });
+
+  it('wraps what is too long for a small screen', async () => {
+    for (const locale of ['en', 'de', 'es', 'fr', 'it', 'nl', 'pt', 'tr']) {
+      await page?.context().close();
+      await open(`<date-shortcut-input mode="datetime-range" locale="${locale}"></date-shortcut-input>`, { viewport: { width: 320, height: 700 } });
+      await field().fill('5.5. 9:00 - ');
+      await field().fill(`${locale === 'en' ? 'mon' : locale === 'tr' ? 'pzt' : 'lun'} 9:00 - `);
+      expect(await host().locator('[part=list]').evaluate((list) => list.scrollWidth - list.clientWidth)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it('hides when the field is scrolled out of sight', async () => {
+    await open('<div style="height: 200px; overflow: auto"><date-shortcut-input></date-shortcut-input><p style="height: 900px"></p></div>');
+    await field().click();
+    expect(await host().getByRole('listbox').isVisible()).toBe(true);
+    await page.evaluate(() => (document.querySelector('div')!.scrollTop = 500));
+    await expect.poll(() => host().locator('[part=list]').isVisible()).toBe(false);
+    await page.evaluate(() => (document.querySelector('div')!.scrollTop = 0));
+    await expect.poll(() => host().locator('[part=list]').isVisible()).toBe(true);
+  });
+
+  it('keeps the highlight on the same date when the options change', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    const chosen = await host().locator('[aria-selected=true]').textContent();
+    await set({ min: 'tomorrow' });
+    expect(await host().locator('[aria-selected=true]').textContent()).toBe(chosen);
   });
 
   it('is not cut off by its surroundings and stays on a small screen', async () => {

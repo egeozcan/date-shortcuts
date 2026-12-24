@@ -128,6 +128,7 @@ export const pt = defineLocale({
     invalid: 'Isto não é uma data.',
     impossible: 'Esta data não existe.',
     wrongWeekday: 'O dia da semana não corresponde à data.',
+    reversed: 'O fim é anterior ao início.',
     noTime: 'Informe uma data sem hora.',
     noRange: 'Informe uma única data.',
     required: 'Informe uma data.',

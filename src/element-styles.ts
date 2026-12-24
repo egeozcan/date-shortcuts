@@ -84,7 +84,7 @@ export const styles = /* css */ `
   .narrow {
     grid-template-columns: minmax(0, 1fr) auto;
     [part=option-text] { white-space: pre-wrap; }
-    [part=option-label] { grid-row: 2; grid-column: 1 / -1; color: var(--_muted); font-size: 0.9em; }
+    [part=option-label] { grid-row: 2; grid-column: 1 / -1; color: var(--_muted); font-size: 0.9em; white-space: normal; }
     [part=option][aria-selected=true] [part=option-label] { color: inherit; }
     [part=option-hint] { grid-column: 2; }
   }

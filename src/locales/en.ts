@@ -111,6 +111,7 @@ export const en = defineLocale({
     invalid: 'This is not a date.',
     impossible: 'This date does not exist.',
     wrongWeekday: 'The day of the week does not match the date.',
+    reversed: 'The end is before the start.',
     noTime: 'Enter a date without a time.',
     noRange: 'Enter a single date.',
     required: 'Enter a date.',

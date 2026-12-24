@@ -131,6 +131,8 @@ export interface LocaleMessages {
   impossible: string;
   /** The text names another day of the week than that of its date: "Mon, May 24, 2024". */
   wrongWeekday: string;
+  /** The end of a range is before its start. */
+  reversed: string;
   /** There is a time where only a day is wanted. */
   noTime: string;
   /** There is a range where a single date is wanted. */
@@ -246,6 +248,7 @@ export function defineLocale(definition: LocaleDefinition): Locale {
       invalid: 'This is not a date.',
       impossible: 'This date does not exist.',
       wrongWeekday: 'The day of the week does not match the date.',
+      reversed: 'The end is before the start.',
       noTime: 'Enter a date without a time.',
       noRange: 'Enter a single date.',
       required: 'Enter a date.',

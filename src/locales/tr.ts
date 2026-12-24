@@ -125,6 +125,7 @@ export const tr = defineLocale({
     invalid: 'Bu bir tarih değil.',
     impossible: 'Böyle bir tarih yok.',
     wrongWeekday: 'Haftanın günü bu tarihle uyuşmuyor.',
+    reversed: 'Bitiş, başlangıçtan önce.',
     noTime: 'Saat olmadan bir tarih girin.',
     noRange: 'Tek bir tarih girin.',
     required: 'Bir tarih girin.',
