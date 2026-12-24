@@ -72,6 +72,10 @@ export interface LocaleWords {
 
   /** Words for an amount of hours that go with times as well: "17 horas". From 13 on, it is taken for a time. */
   hours?: string[];
+  /** What follows the hour and the minutes, if a language puts it there: the Turkish "5'i 10 geçe" is ten past five. */
+  minutesPast?: string[];
+  /** The same for minutes before the hour: "5'e 10 var". */
+  minutesTo?: string[];
 
   /** Workday of the month: with "wd", "2wd" is the second workday of the month and "-1wd" the last. */
   nthWorkday?: string[];

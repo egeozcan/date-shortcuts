@@ -24,9 +24,10 @@ export type Meaning =
   /**
    * Some words for units have another meaning, which decides where they can stand. `glued` ones only count right
    * after a number: "2a" is two years in Spanish, but "2 a 5" is a range. `mark` ones are also in `hourMark`,
-   * and `at` ones in `at`. `clock` is set for "horas", which goes with times, too.
+   * and `at` ones in `at`. `clock` is set for "horas", which goes with times, too. `plural` is only set where the
+   * phrases of the language say so: "{day|days}".
    */
-  | { type: 'unit'; unit: Unit; short: boolean; glued?: true; mark?: true; at?: true; clock?: true }
+  | { type: 'unit'; unit: Unit; short: boolean; glued?: true; mark?: true; at?: true; clock?: true; plural?: true }
   /** `unit` is set if the word is a unit too: "sett" is September or a week in Italian. */
   | { type: 'month'; month: number; unit?: true }
   /** The year in "May '25". */
@@ -54,7 +55,10 @@ export type Meaning =
   | { type: 'time'; seconds: number; part?: true; twelve?: true }
   /** Minutes after or before a full hour: "half past", "y cuarto". */
   | { type: 'minutes'; value: number }
-  | { type: 'meridiem'; pm: boolean }
+  /** What stands behind the hour and the minutes in Turkish: "5'i 10 geçe", "5'e 10 var". */
+  | { type: 'minuteMark'; value: 1 | -1 }
+  /** `seconds` is the time for "tomorrow am", where nothing says which hour. */
+  | { type: 'meridiem'; pm: boolean; seconds?: number }
   | { type: 'hourMark' }
   | { type: 'quarterMark' }
   | { type: 'nthWorkday' }
@@ -151,11 +155,12 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   // "12 Uhr am Montag" is noon in German.
   const [am, pm] = meridiems(locale.tag);
   const isFree = (word: string) => !small.has(fold(word));
-  add([...(words.am ?? []), ...['am', 'a.m.', 'a. m.', am].filter(isFree)], { type: 'meridiem', pm: false });
-  add([...(words.pm ?? []), ...['pm', 'p.m.', 'p. m.', pm].filter(isFree)], { type: 'meridiem', pm: true });
+  add([...(words.am ?? []), ...['am', 'a.m.', 'a. m.', am].filter(isFree)], (form) => ({ type: 'meridiem', pm: false, ...(form.length > 1 && { seconds: times.morning }) }));
+  add([...(words.pm ?? []), ...['pm', 'p.m.', 'p. m.', pm].filter(isFree)], (form) => ({ type: 'meridiem', pm: true, ...(form.length > 1 && { seconds: times.afternoon }) }));
   const marks = folded(words.hourMark);
   const ats = folded(words.at);
   const clocks = folded(words.hours);
+  const plurals = pluralsOf(locale.phrases);
   for (const [unit, names] of Object.entries(locale.units) as [Unit, string[]][]) {
     add(names, (form) => ({
       type: 'unit',
@@ -165,6 +170,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
       ...(marks.has(form) && { mark: true }),
       ...(ats.has(form) && { at: true }),
       ...(clocks.has(form) && { clock: true }),
+      ...(plurals.has(form) && { plural: true }),
     }));
   }
   add([...(words.quarterMark ?? []), 'q'], { type: 'quarterMark' });
@@ -195,6 +201,9 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     add(names, (form) => ({ type: 'ordinal', value: i + 1, ...(weekdays.has(form) && { weekday: true }) })),
   );
   locale.numbers.forEach((names, i) => add(names, { type: 'number', value: i + 1, digits: '' }));
+  // Without its accents, the Turkish "geçe" is the word for the night, too.
+  add(words.minutesPast, { type: 'minuteMark', value: 1 });
+  add(words.minutesTo, { type: 'minuteMark', value: -1 });
   for (const [part, names] of Object.entries(locale.dayParts) as [DayPart, string[]][]) {
     add(names, { type: 'time', seconds: times[part], ...(PARTS.has(part) ? { part: true } : { twelve: true }) });
   }
@@ -242,6 +251,13 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     yearDot: hasYearDot(locale.tag),
     shortOrder: locale.order === 'ymd' ? (isDayFirst(locale.tag) ? 'dmy' : 'mdy') : locale.order,
   };
+}
+
+/** The words that only stand behind the bar in "{day|days}". */
+function pluralsOf(phrases: readonly string[]): Set<string> {
+  const pairs = phrases.flatMap((phrase) => [...phrase.matchAll(/\{([^|{}]+)\|([^{}]+)\}/g)]);
+  const singulars = new Set(pairs.map(([, one]) => fold(one!)));
+  return new Set(pairs.map(([, , other]) => fold(other!)).filter((form) => !singulars.has(form)));
 }
 
 /** What Intl puts between the parts of a date, so that it can be read back: "1 januari 2024 kl. 17:05". */

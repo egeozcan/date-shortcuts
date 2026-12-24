@@ -1,4 +1,5 @@
 import { defineLocale } from '../locale';
+import { largerNumbers } from './numbers';
 
 /** Spanish. */
 export const es = defineLocale({
@@ -76,8 +77,9 @@ export const es = defineLocale({
     ['un', 'uno', 'una'], ['dos'], ['tres'], ['cuatro'], ['cinco'], ['seis'], ['siete'], ['ocho'], ['nueve'],
     ['diez'], ['once'], ['doce'], ['trece'], ['catorce'], ['quince'], ['dieciséis'], ['diecisiete'], ['dieciocho'],
     ['diecinueve'], ['veinte'],
-    ['veintiuno', 'veintiún'], ['veintidós'], ['veintitrés'], ['veinticuatro'], ['veinticinco'], ['veintiséis'],
+    ['veintiuno', 'veintiún', 'veintiuna'], ['veintidós'], ['veintitrés'], ['veinticuatro'], ['veinticinco'], ['veintiséis'],
     ['veintisiete'], ['veintiocho'], ['veintinueve'], ['treinta'], ['treinta y uno', 'treinta y un'],
+    ...largerNumbers({ 40: 'cuarenta', 45: 'cuarenta y cinco', 50: 'cincuenta', 60: 'sesenta', 90: 'noventa', 100: 'cien' }),
   ],
   ordinals: [
     ['primer', 'primero', 'primera', 'primeros', 'primeras'], ['segundo', 'segunda'], ['tercer', 'tercero', 'tercera'],
@@ -85,6 +87,8 @@ export const es = defineLocale({
   ],
   ordinalSuffixes: ['o', 'a', 'er', 'ro', 'do', 'to'],
   shortcuts: {
+    'resto de la semana': 'hoy - eow', 'resto del mes': 'hoy - eom', 'resto del trimestre': 'hoy - eoq',
+    'resto del año': 'hoy - eoy', 'resto del día': 'ahora - eod',
     'esta noche': 'hoy noche', anoche: 'ayer noche', 'esta tarde': 'hoy tarde', 'esta mañana': 'hoy a la mañana', 'media hora': '30 minutos', 'un cuarto de hora': '15 minutos',
     'cuarto de hora': '15 minutos', 'tres cuartos de hora': '45 minutos', 'medio año': '6 meses',
     'hora y media': '90 minutos', 'una hora y media': '90 minutos',
@@ -100,7 +104,7 @@ export const es = defineLocale({
     'fin de año', 'próximo día hábil', 'próximo fin de semana', 'próximo trimestre', 'próximo año', 'ayer',
     '{weekday} pasado', 'semana pasada', 'mes pasado', 'año pasado', 'hace {n} {día|días}', 'hace {n} {semana|semanas}',
     'hace {n} {mes|meses}', 'hace {n} {año|años}', 'este {weekday}', '{weekday} de la próxima semana',
-    'este fin de semana', 'anteayer', 'principio de mes', 'principio del próximo mes', 'principio de trimestre',
+    'este fin de semana', 'fin de semana', 'anteayer', 'principio de mes', 'principio del próximo mes', 'principio de trimestre',
     'principio del próximo trimestre', 'principio de año', 'principio del próximo año', 'fin del mes pasado',
     'fin de {month}', 'primer {weekday} del próximo mes', 'último {weekday} del mes', 'último día hábil del mes',
     'último día hábil del próximo mes', 'primer día hábil del próximo mes', 'último día hábil',
@@ -128,6 +132,8 @@ export const es = defineLocale({
     'desde hace {n} {día|días}', 'primera semana de {month}', 'última semana de {month}', 'semana del {d} de {month}',
   ],
   continuations: {
+    'por la': ['mañana', 'tarde', 'noche'],
+    'de la': ['mañana', 'tarde', 'noche'],
     hace: [
       '{n} {día|días}', '{n} {semana|semanas}', '{n} {mes|meses}', '{n} {año|años}', '{n} {hora|horas}',
       '{n} {minuto|minutos}', 'un día', 'una semana', 'un mes', 'un año', 'una hora', 'media hora',

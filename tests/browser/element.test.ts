@@ -1213,3 +1213,135 @@ describe('the list', () => {
     expect(await options().count()).toBe(8);
   });
 });
+
+describe('a page that changes around the field', () => {
+  it('tells the page when a rejected text becomes a value', async () => {
+    await open('<date-shortcut-input id="a" min="2024-05-20"></date-shortcut-input>');
+    await field().fill('5/17/2024');
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('');
+    await takeLog(page);
+    await set({ min: '2024-05-01' });
+    expect(await value()).toBe('2024-05-17');
+    expect(await takeLog(page)).toEqual(['input a 2024-05-17', 'change a 2024-05-17']);
+  });
+
+  it('says nothing about that if the page has set another value in the meantime', async () => {
+    await open('<date-shortcut-input id="a" min="2024-05-20"></date-shortcut-input>');
+    await field().fill('5/17/2024');
+    await page.keyboard.press('Tab');
+    await takeLog(page);
+    await host().evaluate((element) => {
+      const input = element as DateShortcutInputElement;
+      input.min = '2024-05-01';
+      input.value = '2024-05-22';
+    });
+    expect(await value()).toBe('2024-05-22');
+    expect(await takeLog(page)).toEqual([]);
+  });
+
+  it('keeps the message and the caret when options are set again', async () => {
+    await open('<date-shortcut-input required></date-shortcut-input>');
+    await field().fill('xyzzy');
+    await page.keyboard.press('Tab');
+    expect(await message()).toBe('This is not a date.');
+    await set({ options: { weekStart: 1 } });
+    await set({ options: { weekStart: 1 } });
+    await set({ max: '2030-01-01' });
+    expect(await message()).toBe('This is not a date.');
+
+    await set({ value: '2024-05-17' });
+    await field().click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Escape');
+    await set({ options: { weekStart: 1, shortcuts: { payday: '25th' } } });
+    await page.keyboard.press('Backspace');
+    expect(await field().inputValue()).toBe('Fri, May 17, 202');
+  });
+
+  it('notices options that were changed in place', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await host().evaluate((element) => {
+      const input = element as DateShortcutInputElement;
+      input.options = { shortcuts: { payday: '25th' } };
+      const { options } = input;
+      options.shortcuts!.payday = '26th';
+      input.options = options;
+    });
+    await field().fill('payday');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-26');
+  });
+
+  it('shows the new message of setCustomValidity', async () => {
+    await open('<date-shortcut-input value="2024-05-17"></date-shortcut-input>');
+    const complain = (text: string) => host().evaluate((element, text) => {
+      const input = element as DateShortcutInputElement;
+      input.setCustomValidity(text);
+      input.reportValidity();
+    }, text);
+    await field().focus();
+    await page.keyboard.press('Tab');
+    await complain('Taken');
+    expect(await message()).toBe('Taken');
+    await host().evaluate((element) => (element as DateShortcutInputElement).setCustomValidity('Closed'));
+    expect(await message()).toBe('Closed');
+    await host().evaluate((element) => (element as DateShortcutInputElement).setCustomValidity(''));
+    expect(await message()).toBe('');
+  });
+
+  it('keeps the day of a value with a time where there is no room for one', async () => {
+    await open('<date-shortcut-input value="2024-05-20T10:00"></date-shortcut-input>');
+    expect(await value()).toBe('2024-05-20');
+    await set({ value: '2024-05-21T10:00:00Z' });
+    expect(await value()).toBe('2024-05-21');
+    await set({ mode: 'range', value: '2024-05-20T10:00/2024-05-22T12:00' });
+    expect(await value()).toBe('2024-05-20/2024-05-22');
+  });
+
+  it('warns about a value that cannot be read', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    const warning = page.waitForEvent('console', (entry) => entry.type() === 'warning');
+    await set({ value: 'xyzzy' });
+    expect((await warning).text()).toContain('"xyzzy" is not a date');
+  });
+
+  it('takes the attributes that JSX writes on a server', async () => {
+    await open('<date-shortcut-input mode="datetime" timeZone="Asia/Tokyo" defaultTime="09:00"></date-shortcut-input>');
+    await field().fill('today');
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('2024-05-15T09:00');
+  });
+
+  it('checks relative limits again when someone comes back to the page', async () => {
+    await open('<date-shortcut-input value="today" min="today"></date-shortcut-input>');
+    const isValid = () => host().evaluate((element) => (element as DateShortcutInputElement).validity.valid);
+    expect(await isValid()).toBe(true);
+    await page.clock.setFixedTime(new Date('2024-05-16T10:00:00Z'));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    expect(await isValid()).toBe(false);
+  });
+
+  it('closes the list when Enter sends the form', async () => {
+    await open('<form><date-shortcut-input name="due"></date-shortcut-input><button>Send</button></form>');
+    await page.evaluate(() => document.querySelector('form')!.addEventListener('submit', (event) => event.preventDefault()));
+    await field().click();
+    expect(await options().count()).toBe(8);
+    await page.keyboard.press('Enter');
+    expect(await options().count()).toBe(0);
+  });
+});
+
+describe('touch', () => {
+  it('does not move a button away from under a tap', async () => {
+    await open('<date-shortcut-input style="display: flex"></date-shortcut-input><button style="height: 24px">Next</button>', { isMobile: true, hasTouch: true });
+    await page.evaluate(() => {
+      document.querySelector('button')!.addEventListener('click', () => document.body.setAttribute('data-clicked', ''));
+    });
+    await field().tap();
+    await page.keyboard.type('xyzzy');
+    await page.getByRole('button').tap({ position: { x: 10, y: 4 } });
+    expect(await page.locator('body').getAttribute('data-clicked')).toBe('');
+    await expect.poll(message).toBe('This is not a date.');
+  });
+});

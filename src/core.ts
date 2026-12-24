@@ -243,7 +243,35 @@ class Engine implements DateShortcuts {
     return this.rangeAt(input, this.context());
   }
 
+  /**
+   * Where only the past is allowed, "March" is the last one, whatever `prefer` says, and the other way around. With
+   * limits on both sides of today, a date outside of them is a mistake.
+   */
+  private withinLimits<T>(context: Context, read: (context: Context) => T): T {
+    try {
+      return read(context);
+    } catch (error) {
+      if (!(error instanceof DateShortcutError)) throw error;
+      const { min, max } = this.limitsAt(context);
+      const isPast = error.code === 'too_late' && max !== null && max.day <= context.today;
+      const isFuture = error.code === 'too_early' && min !== null && min.day >= context.today;
+      const prefer = isPast ? 'past' : isFuture ? 'future' : context.prefer;
+      if (prefer === context.prefer || context.prefer === 'current') throw error;
+      const other = attempt(() => read({ ...context, prefer }));
+      if (!other.ok) throw error;
+      return other.value;
+    }
+  }
+
   private dateAt(input: string, context: Context): DateResult {
+    return this.withinLimits(context, (preferred) => this.readDateAt(input, preferred));
+  }
+
+  private rangeAt(input: string, context: Context): RangeResult {
+    return this.withinLimits(context, (preferred) => this.readRangeAt(input, preferred));
+  }
+
+  private readDateAt(input: string, context: Context): DateResult {
     const lexemes = this.lex(input, context);
     if (isSplitRange(lexemes, context, this.readOptions(input))) throw unexpectedRange(input);
     const reading = readDate(lexemes, { context }, this.readOptions(input));
@@ -254,7 +282,7 @@ class Engine implements DateShortcuts {
     return toDateResult(point, reading.precision, this.timeZone);
   }
 
-  private rangeAt(input: string, context: Context): RangeResult {
+  private readRangeAt(input: string, context: Context): RangeResult {
     // A default time is meant for appointments; a range of days covers them from start to end.
     const reading = readRange(this.lex(input, context), { ...context, defaultTime: null }, this.readOptions(input));
     if (reading instanceof DateShortcutError) throw reading;

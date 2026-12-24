@@ -15,7 +15,7 @@ npm install date-shortcut-parser
 
 ## Quick start
 
-In a page, after `import 'date-shortcut-parser/element'` in a script of yours:
+In a page, after `import 'date-shortcut-parser/element'` in a script of yours, or without a bundler after `<script type="module" src="https://cdn.jsdelivr.net/npm/date-shortcut-parser@2/dist/element.js"></script>`:
 
 ```html
 <label for="due">Due</label>
@@ -148,6 +148,9 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `last week of june`, `last 7 days of june` | 2024-06-24/2024-06-30 |
 | `week of may 20` | 2024-05-19/2024-05-25 |
 | `week starting may 20`, `week beginning monday` | 2024-05-20/2024-05-26 |
+| `the week before june 5` | 2024-05-29/2024-06-04 |
+| `this and next week` | 2024-05-12/2024-05-25 |
+| `sat and sun` | 2024-05-18/2024-05-19 |
 | `2 weeks starting monday` | 2024-05-20/2024-06-02 |
 | `rest of the month` | 2024-05-15/2024-05-31 |
 | `now until 5pm` | 2024-05-15T10:00/2024-05-15T17:00 |
@@ -171,6 +174,9 @@ Some phrases have no single right meaning. These are the choices made here:
 - **Four digits are a day** if they can be one: `0930` is September 30, `1730` is a time, and so is `mon 0930`. Completion offers `09:30` as well.
 - **Hours without am or pm** are in the afternoon from 1 to 6 where people use am and pm: `tomorrow at 5` is 17:00. `05:00` and `5am` are in the morning, and other locales always count to 24.
 - **A number after a weekday** is the day of the month if that weekday falls on it within five weeks: `fri 17`. If not, it is an hour where it can be one: `fri 5` is Friday at 17:00. `fri at 17` is always an hour.
+- **Two numbers after a weekday** are hours if they can be: `mon 9-11`. In locales with am and pm, they go up to 12, so there `fri 17-19` are days.
+- **After a period is after its end**: `day after the weekend` is Monday, and `3 days after next week` counts from its last day. `3 days from next week` counts from its first.
+- **`until june` includes June**, and `until friday` includes Friday.
 - **A night belongs to the day it begins on**: `tonight at 1` and `friday night at 1am` are early the next morning, and `tonight at midnight` is the end of today. `tomorrow 2 at night` is early tomorrow.
 - **`9-5` is a range for `parseRange`** where dates have slashes or dots. Where they have dashes, as in Dutch, it is May 9.
 - **`9 to 5` is a working day**, from 9:00 to 17:00, also where people count to 24. `9 to 17` are days of the month unless there is an hour or a day next to them.
@@ -197,7 +203,7 @@ It takes a few milliseconds on a desktop computer, so there is no need to delay 
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`. It brings all eight languages, about 60 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 65 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -213,15 +219,15 @@ Attributes have a property of the same name, such as `timeZone` for `time-zone` 
 
 | Property | |
 | :--- | :--- |
-| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
+| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut; one that cannot be read leaves the field empty, with a warning in the console. Without a time in `mode`, only the day of a value is used. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
 | `clear()` | Empties the field, including a text that is not a date, for which `value` is empty already. |
 | `result` | The complete [result](#results) or `null`. |
 | `valueAsDate` | The date, or the start of the range, as a `Date`. Read-only. |
-| `options` | Options without an attribute: `{ shortcuts, holidays, weekend, … }`. |
+| `options` | Options without an attribute: `{ shortcuts, holidays, weekend, … }`. Setting equal ones again does nothing. |
 | `suggestion` | The highlighted suggestion or `null`. |
 | `dates` | The engine behind the field. |
 
-`input` and `change` fire when a date is chosen, not on every key. If a script submits the form before that, the field first takes what the text says. `preview` fires when another suggestion is highlighted; use it to show the date in a calendar next to the field.
+`input` and `change` fire when the value changes because a date was chosen, corrected or removed, not on every key. That includes a text that was rejected and becomes a date because `min` has changed. If a script submits the form before that, the field first takes what the text says. `preview` fires when another suggestion is highlighted; use it to show the date in a calendar next to the field.
 
 | Key | |
 | :--- | :--- |
@@ -240,30 +246,33 @@ It also works on right-to-left pages. The element needs a browser from 2023 or l
 
 ### In a framework
 
-It is an ordinary element, so there is nothing to install. The property `value` can be bound to state in both directions. A text that is rejected leaves `value` empty, and `change` tells you so. `preview` does not bubble, so listen to it on the element itself.
+It is an ordinary element, so there is nothing to install. The property `value` can be bound to state in both directions. A text that is rejected leaves `value` empty, and `change` tells you so if there was a date before. `preview` does not bubble, so listen to it on the element itself.
 
-**React 19**: `onChange`, `onpreview` in lower case, and any property as a prop: `options={{ weekStart: 1 }}`. For TypeScript, tell JSX about it once:
+**React 19**: `onChange`, `onpreview` in lower case, and properties as props: `options={{ weekStart: 1 }}`.
 
 ```tsx
-import type { DateShortcutInputElement } from 'date-shortcut-parser/element';
-import type { DetailedHTMLProps, HTMLAttributes } from 'react';
+<date-shortcut-input value={due} min="today" onChange={(event) => setDue(event.currentTarget.value)} />
+```
 
-type Props = DetailedHTMLProps<HTMLAttributes<DateShortcutInputElement>, DateShortcutInputElement> &
-  Partial<Pick<DateShortcutInputElement, 'value' | 'mode' | 'min' | 'max' | 'name' | 'required' | 'disabled' | 'options'>> & {
-    onpreview?: (event: Event) => void;
-  };
+If the page is rendered on a server, or the element is defined after React has rendered, React writes attributes instead of properties. That is enough for everything but `options`; set those through a `ref`:
+
+```tsx
+<date-shortcut-input ref={(element) => { if (element) element.options = { weekStart: 1 }; }} />
+```
+
+For TypeScript, tell JSX about the element once:
+
+```tsx
+import type { DateShortcutInputElement, DateShortcutInputProps } from 'date-shortcut-parser/element';
+import type { HTMLAttributes, RefAttributes } from 'react';
 
 declare module 'react' {
   namespace JSX {
     interface IntrinsicElements {
-      'date-shortcut-input': Props;
+      'date-shortcut-input': DateShortcutInputProps & HTMLAttributes<DateShortcutInputElement> & RefAttributes<DateShortcutInputElement>;
     }
   }
 }
-```
-
-```tsx
-<date-shortcut-input value={due} min="today" onChange={(event) => setDue(event.currentTarget.value)} />
 ```
 
 **Vue 3**: `<date-shortcut-input v-model="due">`, with `compilerOptions: { isCustomElement: (tag) => tag === 'date-shortcut-input' }` in the options of the Vue plugin.
@@ -284,7 +293,7 @@ declare module 'react' {
 | `timeZone` | Where "today" and all times are, as an IANA name. Default: that of the system. |
 | `now` | A date, a number, or a function that returns one. Default: the clock. |
 | `prefer` | Which date an open input means: `future` (default), `past`, `nearest`, or `current` for the one in the current week, month or year. |
-| `min`, `max` | Limits, as ISO dates or shortcuts: `today`, `+1y`. Relative ones move with the time. A function that returns one is called every time. |
+| `min`, `max` | Limits, as ISO dates or shortcuts: `today`, `+1y`. Relative ones move with the time. A function that returns one is called every time. If only the past or only the future is allowed, open dates are there, whatever `prefer` says: with `max: 'today'`, `march` is the last one. |
 | `defaultTime` | Time for dates without one: `09:00`. Without it they have none. Ranges ignore it. |
 | `allowTime` | `false` accepts dates only. |
 | `shortcuts` | Your own words: `{ payday: '25th.', xmas: 'dec 25' }`. They can refer to each other and are suggested first. A function gets `{ today }` and returns the text. |
@@ -340,7 +349,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 52 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 38 kB for one:
+`createDateShortcuts` contains all languages, about 56 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 41 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';
@@ -354,7 +363,7 @@ const createDateShortcuts = createFactory(de);
 A locale is a list of words. The names of months and weekdays, the order of dates, the clock and the first day of the week come from `Intl` unless you give them:
 
 ```ts
-import { defineLocale } from 'date-shortcut-parser/core';
+import { createDateShortcuts, defineLocale } from 'date-shortcut-parser';
 
 const sv = defineLocale({
   tag: 'sv',
@@ -366,7 +375,7 @@ const sv = defineLocale({
 createDateShortcuts({ locale: sv }).parse('om 3 dagar');
 ```
 
-There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. Where a word decides about the form of the next one, `continuations` lists what can follow it: `{ sedan: ['i {weekday}s', 'förra veckan'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. To add words to a built-in language, spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
+There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. Where a word decides about the form of the next one, `continuations` lists what can follow it, as in German: `{ vor: ['{n} Tagen', 'einer Woche'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. To add words to a built-in language, spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
 
 ## Coming from version 1
 

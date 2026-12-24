@@ -1,4 +1,5 @@
 import { defineLocale } from '../locale';
+import { largerNumbers } from './numbers';
 
 /** "nächst" to "nächste", "nächster", "nächsten", "nächstes", "nächstem". */
 function inflect(...stems: string[]): string[] {
@@ -91,10 +92,13 @@ export const de = defineLocale({
     ['einundzwanzig'], ['zweiundzwanzig'], ['dreiundzwanzig'], ['vierundzwanzig'],
     ['fünfundzwanzig', 'fuenfundzwanzig'], ['sechsundzwanzig'], ['siebenundzwanzig'], ['achtundzwanzig'],
     ['neunundzwanzig'], ['dreißig'], ['einunddreißig'],
+    ...largerNumbers({ 40: 'vierzig', 45: 'fünfundvierzig', 50: 'fünfzig', 60: 'sechzig', 90: 'neunzig', 100: 'hundert' }),
   ],
   ordinals: [inflect('erst'), inflect('zweit'), inflect('dritt'), inflect('viert'), inflect('fünft', 'fuenft')],
   ordinalDot: true,
   shortcuts: {
+    'Rest der Woche': 'heute - eow', 'Rest des Monats': 'heute - eom', 'Rest des Quartals': 'heute - eoq',
+    'Rest des Jahres': 'heute - eoy', 'Rest des Tages': 'jetzt - eod', heuer: 'dieses Jahr',
     ...compounds(),
     'halbe stunde': '30 minuten', 'halben stunde': '30 minuten', 'einer halben stunde': '30 minuten',
     'anderthalb stunden': '90 minuten', 'eineinhalb stunden': '90 minuten', 'zweieinhalb stunden': '150 minuten',
@@ -121,7 +125,7 @@ export const de = defineLocale({
     'Ende letzten Monats', 'Ende {month}', 'erster {weekday} nächsten Monats', 'letzter {weekday} des Monats',
     'letzter Arbeitstag des Monats', 'letzter Arbeitstag nächsten Monats', 'erster Arbeitstag nächsten Monats',
     'letzter Arbeitstag', 'letztes Wochenende', 'letztes Quartal',
-    'letzter Tag des Monats', 'erster Tag des nächsten Monats', 'letzter {weekday} im Monat', 'Ende des Monats',
+    'letzter Tag des Monats', 'erster Tag des nächsten Monats', 'letzter {weekday} im Monat', 'erster {weekday} im Monat', 'Ende des Monats',
     'Ende des Jahres', 'Ende des Quartals', 'am {weekday}', 'am {d}. {month}', 'am nächsten {weekday}',
     'am Wochenende', 'am Monatsende', 'im {month}', 'übernächste Woche', 'übernächsten {weekday}', 'in einem Tag',
     'in einer Woche', 'in einem Monat', 'in einem Jahr', 'in einer Stunde', 'in einem halben Jahr', 'ein Tag', 'eine Woche', 'einen Monat',
@@ -144,6 +148,8 @@ export const de = defineLocale({
     'kommende Woche', 'erste Woche im {month}', 'letzte Woche im {month}', 'Woche vom {d}. {month}',
   ],
   continuations: {
+    'bis zum': ['{d}. {month}', 'Monatsende', 'Ende der Woche', 'Wochenende', 'Jahresende', 'Quartalsende'],
+    am: ['{weekday}', 'Abend', 'Vormittag', 'Nachmittag', '{d}. {month}', 'Monatsende', 'Wochenende', 'Monatsanfang'],
     vor: [
       '{n} {Tag|Tagen}', '{n} {Woche|Wochen}', '{n} {Monat|Monaten}', '{n} {Jahr|Jahren}', '{n} {Stunde|Stunden}',
       '{n} {Minute|Minuten}', 'einem Tag', 'einer Woche', 'einem Monat', 'einem Jahr', 'einer Stunde',

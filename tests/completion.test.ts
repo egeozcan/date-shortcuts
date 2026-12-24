@@ -19,6 +19,10 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   // Only what goes with an amount or a day.
   ['en', 'in 3 d', ['in 3 days', 'in 3 business days']], ['de', '17. M', ['17. Mai', '17. März']], ['pt', '17 de m', ['17 de maio', '17 de março']],
   ['en', 'tomorrow at 5', ['tomorrow at 5pm', 'tomorrow at 5am']],
+  ['en', '15th of the ', ['15th of the month']], ['en', 'a week a', ['a week ago']], ['en', 'in ha', ['in half an hour']],
+  ['en', 'third t', ['third tuesday of next month', 'third thursday of next month']], ['en', 'q', ['q1', 'q2', 'q3', 'q4']],
+  ['en', 'start of the ', ['start of the month', 'start of the week']], ['de', 'erster Montag des ', ['erster Montag des Monats']],
+  ['es-MX', 'mañana a las 9', ['mañana a las 9am']], ['pt', 'dia 15 do ', ['dia 15 do mês']],
   // Something else that four digits can be, and a word that lacks a letter.
   ['en', '0930', ['0930', '09:30']], ['en', 'tody', ['today']],
 ];
@@ -26,7 +30,8 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
 const RANGES: typeof DATES = [
   ['en', 'may 1 - ', ['may 1 - today', 'may 1 - tomorrow', 'may 1 - Friday']], ['en', 'last 24 ho', ['last 24 hours']],
   ['en', 'today u', ['today until tomorrow', 'today until Friday']], ['en', 'past ', ['past week', 'past month', 'past year']],
-  ['en', 'rest of ', ['rest of the week']], ['en', 'first 3 days of ', ['first 3 days of May', 'first 3 days of June']],
+  ['en', 'rest of ', ['rest of the week']], ['en', 'from june 5 ', ['from june 5 to next month']],
+  ['en', 'week of ', ['week of May 19', 'week of May 26']], ['en', 'year t', ['year to date']], ['en', 'first 3 days of ', ['first 3 days of May', 'first 3 days of June']],
   ['en', '2 weeks starting ', ['2 weeks starting today']], ['de', 'heute b', ['heute bis Freitag', 'heute bis morgen']],
   ['de', 'Juni bis ', ['Juni bis Juli', 'Juni bis August']], ['de', 'seit ', ['seit Freitag', 'seit 3 Tagen']],
   ['fr', 'depuis la ', ['depuis la semaine dernière']], ['fr', "jusqu'à ", ["jusqu'à vendredi", "jusqu'à samedi", "jusqu'à demain"]],

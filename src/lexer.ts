@@ -252,7 +252,9 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     throw new DateShortcutError('syntax', `A date shortcut has at most ${MAX_INPUT_LENGTH} characters.`, input);
   }
   const { vocabulary } = options;
-  const { text, map } = foldWithMap(input);
+  const folded = foldWithMap(input);
+  const { map } = folded;
+  const text = withHyphens(folded.text, vocabulary);
   const lexemes: Lexeme[] = [];
   /** Dashes with no space around them, which may only hold a date together: "17-May-2024". */
   const hyphens: number[] = [];
@@ -362,6 +364,17 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
 }
 
 /**
+ * Phones and word processors turn a hyphen into a dash: "17\u201305\u20132024", "sexta\u2013feira". Elsewhere a dash
+ * stands between the halves of a range.
+ */
+function withHyphens(text: string, { phrases }: Vocabulary): string {
+  if (!/[\u2013\u2014]/.test(text)) return text;
+  return text
+    .replace(/(?<!\d)(\d{4}|\d{1,2})[\u2013\u2014](\d{1,2})[\u2013\u2014](\d{4}|\d{1,2})(?!\d)/g, '$1-$2-$3')
+    .replace(/(\p{L}+)[\u2013\u2014](\p{L}+)/gu, (all, a, b) => (phrases.has(`${a}-${b}`) ? `${a}-${b}` : all));
+}
+
+/**
  * Puts the more likely meaning of words that are months, too, first.
  * "mar" is Tuesday and March in Spanish and Italian. Tuesday comes first, except where something next to it goes
  * with a month: "15 mar", "mar 2024", "ene-mar", "fin de mar".
@@ -374,8 +387,22 @@ function sortMonths(lexemes: Lexeme[]): void {
     while (has(lexemes[i], 'filler') && !has(lexemes[i], 'to', 'and', 'until'));
     return i;
   };
+  const isAt = (i: number) => lexemes[i]?.readings.some(([first]) => first!.type === 'filler' && first!.at) ?? false;
+  const isHourWord = (i: number): boolean => {
+    if (has(lexemes[i + 1], 'number') || (has(lexemes[i + 1], 'filler') && has(lexemes[i + 2], 'number'))) return false;
+    const before = lexemes[i - 1]?.readings.some(([first]) => first!.type === 'unit' && first!.unit === 'day' && !first!.plural);
+    if (before) return true;
+    // "de juin \u00e0 sept" goes on until September.
+    if (isAt(i - 1)) return !lexemes.slice(0, i - 1).some((other) => has(other, 'month') && !has(other, 'number'));
+    return has(lexemes[i - 1], 'and') && has(lexemes[i - 2], 'number') && isAt(i - 3);
+  };
   lexemes.forEach((lexeme, i) => {
     if (!has(lexeme, 'month')) return;
+    if (has(lexeme, 'number') && isHourWord(i)) {
+      // The Portuguese "dez" is ten in "às dez", "às três e dez" and "dia dez", and else December.
+      lexeme.readings = lexeme.readings.filter(([first]) => first!.type !== 'month');
+      return;
+    }
     // "sept" is September and seven in French: "sept jours", "les sept derniers jours".
     const following = has(lexemes[i + 1], 'relative') ? lexemes[i + 2] : lexemes[i + 1];
     if (has(lexeme, 'number') && has(following, 'unit') && !has(following, 'month')) {

@@ -36,7 +36,7 @@ const DATES: Record<string, Record<string, string>> = {
     // A number next to a weekday.
     'fri 17': '2024-05-17', 'fri 13': '2024-09-13', 'wed 22': '2024-05-22', 'fri 9': '2024-05-17T09:00', 'fri 5': '2024-05-17T17:00',
     // Numbers that say too little.
-    'next week 5': 'syntax', '2024 5': 'syntax', '17 2024': 'syntax', '5 17': 'syntax', 'may 17 and 18': 'syntax', 'month 5': 'syntax',
+    'next week 5': 'syntax', '2024 5': 'syntax', '17 2024': 'syntax', '5 17': 'syntax', 'may 17 and 18': 'unexpected_range', 'month 5': 'syntax',
     'last quarter 2024 5': 'syntax', '1.5 days': 'invalid_date', '1.5 years': '2025-11-15', '2.5y': '2026-11-15',
     // Joined with hyphens.
     '17-May-2024': '2024-05-17', '17-may-24': '2024-05-17', 'may-17-2024': '2024-05-17', '2024-may-17': '2024-05-17',
@@ -104,7 +104,7 @@ const DATES: Record<string, Record<string, string>> = {
     'kommenden Freitag': '2024-05-17', 'nächsten Freitag': '2024-05-24', 'kommende Woche': '2024-05-20', 'kommenden Monat': '2024-06-01',
     'Mitte Juni': '2024-06-15', 'in einer halben Stunde': '2024-05-15T10:30', 'ab Montag': 'syntax', '2.5 Jahre': '2026-11-15',
     'Tag nach Freitag': '2024-05-18', '24 Uhr': '2024-05-16T00:00',
-    'in 5 Min.': '2024-05-15T10:05', 'in 2 Std.': '2024-05-15T12:00', 'in 2 Wo.': '2024-05-29', 'heute und morgen': 'syntax',
+    'in 5 Min.': '2024-05-15T10:05', 'in 2 Std.': '2024-05-15T12:00', 'in 2 Wo.': '2024-05-29', 'heute und morgen': 'unexpected_range',
     'im Jahr 2023': '2023-01-01', 'laufende Woche': '2024-05-13', 'in einer Viertelstunde': '2024-05-15T10:15',
   },
   fr: {
@@ -215,7 +215,7 @@ const RANGES: Record<string, Record<string, string>> = {
     'until midnight': '2024-05-15T10:00/2024-05-16T00:00', 'until 2am': '2024-05-15T10:00/2024-05-16T02:00', 'since 11pm': '2024-05-14T23:00/2024-05-15T10:00',
     '5pm - 2h': '2024-05-15T15:00/2024-05-15T15:00',
     // Days.
-    '15 next month': '2024-06-15/2024-06-15', 'may 17 and 18': 'syntax', 'last 2 weekends': 'syntax', 'month to date': '2024-05-01/2024-05-15',
+    '15 next month': '2024-06-15/2024-06-15', 'may 17 and 18': '2024-05-17/2024-05-18', 'last 2 weekends': 'syntax', 'month to date': '2024-05-01/2024-05-15',
     'coming 7 days': '2024-05-15/2024-05-21', 'since 2024 years': 'out_of_range', '28 - 3': '2024-05-28/2024-06-03',
     // Years.
     '2020-2023': '2020-01-01/2023-12-31', '2023-2024': '2023-01-01/2024-12-31', '2020 - 2023': '2020-01-01/2023-12-31', '2020 to 2023': '2020-01-01/2023-12-31',

@@ -1,4 +1,5 @@
 import { defineLocale } from '../locale';
+import { largerNumbers } from './numbers';
 
 /** French. */
 export const fr = defineLocale({
@@ -73,11 +74,14 @@ export const fr = defineLocale({
     ['vingt'],
     ['vingt et un', 'vingt-et-un'], ['vingt-deux'], ['vingt-trois'], ['vingt-quatre'], ['vingt-cinq'],
     ['vingt-six'], ['vingt-sept'], ['vingt-huit'], ['vingt-neuf'], ['trente'], ['trente et un', 'trente-et-un'],
+    ...largerNumbers({ 40: 'quarante', 45: 'quarante-cinq', 50: 'cinquante', 60: 'soixante', 90: 'quatre-vingt-dix', 100: 'cent' }),
   ],
   ordinals: [
     ['premier', 'première', 'premiers', 'premières'], ['deuxième', 'second', 'seconde'], ['troisième'], ['quatrième'], ['cinquième'],
   ],
   shortcuts: {
+    'reste de la semaine': 'auj - eow', 'reste du mois': 'auj - eom', 'reste du trimestre': 'auj - eoq',
+    "reste de l'année": 'auj - eoy', 'reste de la journée': 'maintenant - eod',
     "quart d'heure": '15 minutes', "un quart d'heure": '15 minutes', "trois quarts d'heure": '45 minutes',
     'demi-heure': '30 minutes', 'une demi-heure': '30 minutes', 'en huit': '+1s', 'en 8': '+1s', 'en quinze': '+2s', 'en huit jours': 'dans 8 jours', 'en 8 jours': 'dans 8 jours',
     'en quinze jours': 'dans 15 jours', 'quinzaine': '15 jours',
@@ -124,6 +128,7 @@ export const fr = defineLocale({
     'dernière semaine du mois', 'semaine du {d} {month}',
   ],
   continuations: {
+    'dans la': ['matinée', 'soirée'],
     'il y a': [
       '{n} {jour|jours}', '{n} {semaine|semaines}', '{n} mois', '{n} {an|ans}', '{n} {heure|heures}',
       '{n} {minute|minutes}', 'un jour', 'une semaine', 'un mois', 'un an', 'une heure', 'une demi-heure',

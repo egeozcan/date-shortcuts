@@ -140,7 +140,8 @@ export class Formatter {
     const moment = toMs(value.date);
     if (value.time !== null && Math.abs(moment - now) < DAY_MS / 2) {
       const minutes = Math.round((moment - now) / 60_000);
-      if (Math.abs(minutes) < 60) return this.relativeFormat.format(minutes, 'minute');
+      // "in 90 minutes" says more than "in 2 hours".
+      if (Math.abs(minutes) < 120 && (minutes === 0 || minutes % 60 !== 0)) return this.relativeFormat.format(minutes, 'minute');
       return this.relativeFormat.format(Math.round(minutes / 60), 'hour');
     }
     const distance = Math.abs(days);

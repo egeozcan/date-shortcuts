@@ -1,4 +1,5 @@
 import { defineLocale } from '../locale';
+import { largerNumbers } from './numbers';
 
 /** "vrijdagavond" is "vrijdag avond". */
 function compounds(): Record<string, string> {
@@ -83,10 +84,14 @@ export const nl = defineLocale({
     ['negentien'], ['twintig'],
     ['eenentwintig'], ['tweeëntwintig'], ['drieëntwintig'], ['vierentwintig'], ['vijfentwintig'], ['zesentwintig'],
     ['zevenentwintig'], ['achtentwintig'], ['negenentwintig'], ['dertig'], ['eenendertig'],
+    ...largerNumbers({ 40: 'veertig', 45: 'vijfenveertig', 50: 'vijftig', 60: 'zestig', 90: 'negentig', 100: 'honderd' }),
   ],
   ordinals: [['eerste'], ['tweede'], ['derde'], ['vierde'], ['vijfde']],
   ordinalSuffixes: ['e', 'de', 'ste'],
   shortcuts: {
+    'rest van de week': 'vandaag - eow', 'rest van de maand': 'vandaag - eom',
+    'rest van het kwartaal': 'vandaag - eoq', 'rest van het jaar': 'vandaag - eoy',
+    'rest van de dag': 'nu - eod',
     vanochtend: 'vandaag ochtend', vanmiddag: 'vandaag middag', vanavond: 'vandaag avond', vannacht: 'vandaag nacht',
     vanmorgen: 'vandaag ochtend', gisterochtend: 'gisteren ochtend', gistermiddag: 'gisteren middag',
     gisteravond: 'gisteren avond', kwartier: '15 minuten', 'een kwartier': '15 minuten', 'half jaar': '6 maanden', 'een half jaar': '6 maanden',
@@ -142,5 +147,11 @@ export const nl = defineLocale({
     required: 'Voer een datum in.',
     tooEarly: 'De vroegste datum is {limit}.',
     tooLate: 'De laatste datum is {limit}.',
+  },
+  continuations: {
+    sinds: ['{weekday}', 'gisteren', '{n} {dag|dagen}', '{n} {week|weken}', '{n} {maand|maanden}', 'vorige week', 'vorige maand', 'begin van de maand', '{month}', '{d} {month}', 'vorig jaar'],
+    tot: ['{weekday}', 'morgen', 'eind van de maand', 'volgende week', 'volgende maand', 'volgende {weekday}', 'eind van de week', 'overmorgen', 'vandaag', '{month}', '{d} {month}', 'eind van het jaar'],
+    'tot en met': ['{weekday}', 'morgen', 'eind van de maand', 'volgende week', 'volgende {weekday}', 'eind van de week', 'overmorgen', 'vandaag', '{month}', '{d} {month}', 'volgende maand', 'eind van het jaar'],
+    vanaf: ['morgen', 'vandaag', '{weekday}', 'volgende week', 'volgende maand', '{month}', '{d} {month}'],
   },
 });

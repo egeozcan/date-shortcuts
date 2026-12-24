@@ -141,7 +141,9 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
   let unit = base.unit;
   let elapsed = 0;
   let snapped = false;
-  for (const operation of operations) {
+  for (const [i, operation] of operations.entries()) {
+    const isLonger = operation.type === 'shift' && unit !== null && isUnitOf(operation.unit) && LENGTHS[operation.unit] >= LENGTHS[unit];
+    if (e.isAfter && i === e.operations.length && unit !== null && !isLonger) day = endOf(unit, day, context.weekStart, context.calendar.weekend);
     const result = operate(operation, day, unit, context);
     if (result === null) return null;
     if (typeof result === 'object') {
@@ -181,6 +183,21 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
 
   const seconds = explicitTime ?? context.defaultTime;
   const start = pointOn(day, seconds, context);
+  const [only] = operations;
+  if (e.isPeriod && explicitTime === null && base.unit !== null && operations.length === 1 && only!.type === 'shift' && isUnitOf(only!.unit)) {
+    // "the month before June" is May, and "the week after June" the first one of July.
+    const next = endOf(base.unit, base.day, context.weekStart, context.calendar.weekend) + 1;
+    const [first, last] = only!.amount < 0 ? [day, base.day - 1] : [next, (shift(only!.unit, 1, next, context) as EpochDay) - 1];
+    checkRange(first);
+    checkRange(last);
+    return { start: pointOn(first, seconds, context), end: pointOn(last, seconds, context), precision: only!.unit, isSpan: false };
+  }
+  if (e.isPeriod && explicitTime === null && base.unit === null) {
+    // "the week before June 5" ends the day before.
+    const [first, last] = day < base.day ? [day, base.day - 1] : [base.day + 1, day];
+    const bounds = [first, last].map((point) => pointOn(point, seconds, context)) as [Point, Point];
+    return { start: bounds[0], end: bounds[1], after: start, precision: 'day', isSpan: false };
+  }
   if (unit !== null && explicitTime === null) {
     const last = endOf(unit, day, context.weekStart, context.calendar.weekend);
     checkRange(last);
@@ -603,11 +620,13 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
     }
 
     case 'p': {
-      const { unit, coming } = e.period!;
+      const { unit, coming, isOpen } = e.period!;
       let { offset } = e.period!;
       // The coming weekend is this one until it begins.
       if (coming && unit === 'weekend' && startOf(unit, today, weekStart, weekend) > today) offset = 0;
-      return { day: shiftPeriod(unit, startOf(unit, today, weekStart, weekend), offset), unit };
+      const start = shiftPeriod(unit, startOf(unit, today, weekStart, weekend), offset);
+      if (isOpen && prefer === 'past' && start > today) return { day: shiftPeriod(unit, start, -1), unit };
+      return { day: start, unit };
     }
 
     case 't':

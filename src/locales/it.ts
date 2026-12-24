@@ -1,4 +1,5 @@
 import { defineLocale } from '../locale';
+import { largerNumbers } from './numbers';
 
 /** Italian. */
 export const it = defineLocale({
@@ -55,12 +56,12 @@ export const it = defineLocale({
     hourMark: ['h'],
     hours: ['ore'],
     quarterMark: ['t'],
-    at: ['alle', "all'", 'ore', 'alle ore', 'dalle', 'dalle ore', 'fino alle', 'fino alle ore', 'tra le', 'fra le', 'verso le'],
+    at: ['alle', "all'", 'ore', 'alle ore', 'dalle', 'dalle ore', 'fino alle', 'fino alle ore', 'tra le', 'fra le', 'verso le', 'le', 'entro le', 'per le'],
     later: ['dopo', 'più tardi'],
     on: ['il'],
     filler: [
       'il', 'lo', 'la', 'le', 'i', 'gli', "l'", "d'", 'del', 'dello', 'della', "dell'", 'a', 'ad', 'al',
-      'nel', 'nello', 'nella', 'nei', 'negli', 'nelle', 'di', 'entro', 'entro il', 'entro la', 'entro le',
+      'nel', 'nello', 'nella', 'nei', 'negli', 'nelle', 'di', 'entro', 'entro il', 'entro la',
     ],
   },
   dayParts: {
@@ -78,12 +79,15 @@ export const it = defineLocale({
     ['diciotto'], ['diciannove'], ['venti'],
     ['ventuno', 'ventun'], ['ventidue'], ['ventitré'], ['ventiquattro'], ['venticinque'], ['ventisei'],
     ['ventisette'], ['ventotto'], ['ventinove'], ['trenta'], ['trentuno'],
+    ...largerNumbers({ 40: 'quaranta', 45: 'quarantacinque', 50: 'cinquanta', 60: 'sessanta', 90: 'novanta', 100: 'cento' }),
   ],
   ordinals: [
     ['primo', 'prima', 'primi', 'prime'], ['secondo', 'seconda'], ['terzo', 'terza'], ['quarto', 'quarta'], ['quinto', 'quinta'],
   ],
   ordinalSuffixes: ['o', 'a'],
   shortcuts: {
+    'resto della settimana': 'oggi - eow', 'resto del mese': 'oggi - eom', 'resto del trimestre': 'oggi - eoq',
+    "resto dell'anno": 'oggi - eoy', 'resto della giornata': 'adesso - eod',
     stamattina: 'oggi mattina', stasera: 'oggi sera', stanotte: 'oggi notte', domattina: 'domani mattina',
     "un quarto d'ora": '15 minuti', "quarto d'ora": '15 minuti', "tre quarti d'ora": '45 minuti',
     "mezz'ora": '30 minuti', 'mezza ora': '30 minuti', "un'ora e mezza": '90 minuti',
@@ -128,9 +132,10 @@ export const it = defineLocale({
     "l'anno scorso", "l'anno prossimo", 'il prossimo trimestre', 'il prossimo weekend',
     'da {weekday}', 'fino a {weekday}', 'T1', 'T2', 'T3', 'T4', '{month}',
     'da {n} {giorno|giorni}', 'da {n} {settimana|settimane}', 'prima settimana di {month}', 'ultima settimana di {month}',
-    'settimana del {d} {month}',
+    'settimana del {d} {month}', "fino all'anno prossimo",
   ],
   continuations: {
+    "fino all'": ['anno prossimo'],
     da: [
       '{weekday}', 'ieri', '{n} {giorno|giorni}', '{n} {settimana|settimane}', '{n} {mese|mesi}', '{month}',
       '{weekday:1,2,3,4,5,6} scorso', 'una settimana', 'un mese', 'un anno', 'inizio mese', 'inizio anno',

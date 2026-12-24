@@ -17,6 +17,7 @@ export const styles = /* css */ `
     font: inherit;
   }
   :host([mode=range]), :host([mode^=datetime]) { inline-size: 25em; }
+  :host([mode=datetime-range]) { inline-size: 31em; }
   :host([hidden]) { display: none; }
   @supports (color: light-dark(red, red)) {
     :host {
@@ -59,6 +60,8 @@ export const styles = /* css */ `
     pointer-events: none;
   }
   [part=hint]:empty { display: none; }
+  /* Still has a width, which tells when there is room for it again. */
+  [part=hint].cut { position: absolute; inset-inline-end: 0; visibility: hidden; }
   [part=message] { margin-block-start: 0.3em; color: var(--_error); font-size: 0.85em; }
   [part=list] {
     display: grid; grid-template-columns: 1fr auto auto; align-content: start; column-gap: 1em;
@@ -74,12 +77,13 @@ export const styles = /* css */ `
     padding: 0.45em 0.6em; border-radius: calc(var(--_radius) - 2px); cursor: default; white-space: nowrap;
   }
   [part=option]:hover { background: color-mix(in srgb, var(--_text) 9%, var(--_background)); }
+  [part=option]:hover [part=option-hint] { color: color-mix(in srgb, var(--_text) 72%, var(--_background)); }
   [part=option][aria-selected=true] { background: var(--_accent); color: var(--_accent-text); }
   [part=option-text] { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; white-space: pre; }
   [part=option-typed] { font-weight: 400; }
   [part=option-label] { font-variant-numeric: tabular-nums; }
   [part=option-hint] { color: var(--_muted); font-size: 0.85em; text-align: end; }
-  [part=option][aria-selected=true] [part=option-hint] { color: inherit; }
+  [part=option][aria-selected=true] [part=option-hint] { color: inherit !important; }
   /* Too narrow for three columns: the date goes below the text. */
   .narrow {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -133,7 +133,7 @@ const RANGES: Record<string, Record<string, string>> = {
     "13'ten 17'ye": '2024-05-15T13:00/2024-05-15T17:00', 'hafta sonunda': '2024-05-18/2024-05-19',
     'haziranın ilk 3 günü': '2024-06-01/2024-06-03', 'haziranın son haftası': '2024-06-24/2024-06-30',
     '20 mayıs haftası': '2024-05-20/2024-05-26', "15 mayıs'tan 20 mayıs'a": '2024-05-15/2024-05-20',
-    'pazartesi 10-12': '2024-06-10/2024-06-12',
+    'pazartesi 10-12': '2024-05-20T10:00/2024-05-20T12:00',
   },
 };
 

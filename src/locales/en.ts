@@ -1,4 +1,5 @@
 import { defineLocale } from '../locale';
+import { largerNumbers } from './numbers';
 
 /** English. "en" follows the conventions of the United States; use "en-GB" and the like for others. */
 export const en = defineLocale({
@@ -36,7 +37,7 @@ export const en = defineLocale({
     beforeLast: ['second to last', '2nd to last', 'next to last', 'penultimate'],
     next: ['next', 'nxt'],
     coming: ['coming', 'upcoming', 'this coming', 'this upcoming'],
-    last: ['last', 'previous', 'prev'],
+    last: ['last', 'previous', 'prev', 'prior'],
     past: ['past', 'trailing'],
     this: ['this', 'current'],
     ago: ['ago'],
@@ -80,12 +81,22 @@ export const en = defineLocale({
     ['eleven'], ['twelve'], ['thirteen'], ['fourteen'], ['fifteen'], ['sixteen'], ['seventeen'], ['eighteen'],
     ['nineteen'], ['twenty'], ['twenty-one'], ['twenty-two'], ['twenty-three'], ['twenty-four'], ['twenty-five'],
     ['twenty-six'], ['twenty-seven'], ['twenty-eight'], ['twenty-nine'], ['thirty'], ['thirty-one'],
+    ...largerNumbers({ 40: 'forty', 45: 'forty-five', 50: 'fifty', 60: 'sixty', 90: 'ninety', 100: 'a hundred' }),
   ],
-  ordinals: [['first'], ['second'], ['third'], ['fourth'], ['fifth']],
+  ordinals: [
+    ['first'], ['second'], ['third'], ['fourth'], ['fifth'], ['sixth'], ['seventh'], ['eighth'], ['ninth'], ['tenth'],
+    ['eleventh'], ['twelfth'], ['thirteenth'], ['fourteenth'], ['fifteenth'], ['sixteenth'], ['seventeenth'],
+    ['eighteenth'], ['nineteenth'], ['twentieth'], ['twenty-first'], ['twenty-second'], ['twenty-third'],
+    ['twenty-fourth'], ['twenty-fifth'], ['twenty-sixth'], ['twenty-seventh'], ['twenty-eighth'], ['twenty-ninth'],
+    ['thirtieth'], ['thirty-first'],
+  ],
   ordinalSuffixes: ['st', 'nd', 'rd', 'th'],
   shortcuts: {
     tonight: 'today night', tonite: 'today night', 'rest of the week': 'today - end of week',
-    'rest of the month': 'today - end of month', 'rest of the year': 'today - end of year', 'rest of the day': 'now - eod',
+    'rest of the month': 'today - end of month', 'rest of the quarter': 'today - end of quarter',
+    'rest of the year': 'today - end of year', 'rest of the day': 'now - eod', 'rest of today': 'now - eod',
+    'rest of this week': 'today - end of week', 'rest of this month': 'today - end of month',
+    'rest of this quarter': 'today - end of quarter', 'rest of this year': 'today - end of year',
     'half an hour': '30 minutes', 'half hour': '30 minutes',
     'an hour and a half': '90 minutes', 'quarter of an hour': '15 minutes', 'a quarter of an hour': '15 minutes',
     'three quarters of an hour': '45 minutes', '3 quarters of an hour': '45 minutes', 'half a year': '6 months',
@@ -106,10 +117,15 @@ export const en = defineLocale({
     'start of next year', 'mid {month}', 'end of last month', 'end of {month}', 'first {weekday} of next month',
     'last {weekday} of the month', 'last workday of the month', 'last workday of next month',
     'first workday of next month', 'last workday', 'last weekend', 'last quarter',
-    'end of the month', 'end of the week', 'end of the quarter', 'end of the year', 'last day of the month', 'first day of next month', 'in a day', 'in a week', 'in a month', 'in a year',
+    'end of the month', 'end of the week', 'end of the quarter', 'end of the year', 'last day of the month',
+    'first day of next month', 'start of the month', 'start of the week', 'start of the quarter', 'start of the year',
+    'beginning of the month', 'beginning of the year', 'beginning of next month', 'first day of the month',
+    'first {weekday} of the month', 'a week ago', 'a month ago', 'a year ago', 'on {weekday}', 'in half an hour',
+    'in a day', 'in a week', 'in a month', 'in a year',
     'in an hour', 'week after next', 'last night', 'next business day', '{n} {business day|business days}',
     'in {n} {business day|business days}', 'a week from now', 'a week from {weekday}', '{n} {week|weeks} from {weekday}',
     '{n} {day|days} from now', '{n} {week|weeks} from now', '{n} {month|months} from now', 'second to last {weekday} of the month',
+    'q1', 'q2', 'q3', 'q4',
   ],
   rangePhrases: [
     'this week', 'last 7 days', 'this month', 'last {n} {day|days}', 'last week', 'last month', 'last 30 days',
@@ -119,7 +135,7 @@ export const en = defineLocale({
     'last weekend', 'last {n} {hour|hours}', 'first week of {month}', 'last week of {month}', 'first {n} {day|days} of {month}',
     'last {n} {day|days} of {month}', 'week of {month} {d}', '{n} {week|weeks} starting {weekday}', '{weekday} to {until}',
     'from {weekday} to {until}', 'between {weekday} and {until}', 'since {weekday}', 'until {weekday}', 'q1', 'q2', 'q3',
-    'q4', '{month}', 'past week', 'past month', 'past year', 'past {n} {day|days}', 'past {n} {week|weeks}',
+    'q4', '{month}', 'year to date', 'month to date', 'past week', 'past month', 'past year', 'past {n} {day|days}', 'past {n} {week|weeks}',
     'past {n} {month|months}', 'past {n} {hour|hours}', 'rest of the week', 'rest of the month', 'rest of the year',
     'rest of the day',
   ],
@@ -133,5 +149,8 @@ export const en = defineLocale({
     required: 'Enter a date.',
     tooEarly: 'The earliest date is {limit}.',
     tooLate: 'The latest date is {limit}.',
+  },
+  continuations: {
+    'in the': ['morning', 'afternoon', 'evening'],
   },
 });

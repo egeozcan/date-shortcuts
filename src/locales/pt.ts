@@ -1,4 +1,5 @@
 import { defineLocale } from '../locale';
+import { largerNumbers } from './numbers';
 
 /** Portuguese. "pt" follows the conventions of Brazil. */
 export const pt = defineLocale({
@@ -23,7 +24,7 @@ export const pt = defineLocale({
     day: ['d', 'dia', 'dias'],
     workday: ['du', 'dia útil', 'dias úteis'],
     week: ['s', 'sem', 'semana', 'semanas', 'sem.'],
-    weekend: ['fim de semana', 'fins de semana', 'final de semana', 'finais de semana', 'fds'],
+    weekend: ['fim de semana', 'fim-de-semana', 'fins-de-semana', 'fins de semana', 'final de semana', 'finais de semana', 'fds'],
     month: ['m', 'mês', 'meses'],
     quarter: ['trim', 'trimestre', 'trimestres', 'trim.'],
     year: ['a', 'ano', 'anos'],
@@ -49,7 +50,7 @@ export const pt = defineLocale({
     after: ['depois de', 'depois do', 'depois da', 'após'],
     starting: ['a partir de', 'a partir do', 'a partir da'],
     start: ['início', 'começo'],
-    middle: ['meados', 'meio'],
+    middle: ['meados', 'meio', 'em meados'],
     end: ['fim', 'final'],
     to: ['a', 'às', 'à', 'ao', 'até', 'até o', 'até as', 'até às'],
     from: ['de', 'do', 'da', 'das', 'desde', 'desde as', 'entre', 'entre as'],
@@ -83,8 +84,9 @@ export const pt = defineLocale({
     ['um', 'uma'], ['dois', 'duas'], ['três'], ['quatro'], ['cinco'], ['seis'], ['sete'], ['oito'], ['nove'],
     ['dez'], ['onze'], ['doze'], ['treze'], ['catorze', 'quatorze'], ['quinze'], ['dezesseis', 'dezasseis'],
     ['dezessete', 'dezassete'], ['dezoito'], ['dezenove', 'dezanove'], ['vinte'],
-    ['vinte e um'], ['vinte e dois'], ['vinte e três'], ['vinte e quatro'], ['vinte e cinco'], ['vinte e seis'],
+    ['vinte e um', 'vinte e uma'], ['vinte e dois'], ['vinte e três'], ['vinte e quatro'], ['vinte e cinco'], ['vinte e seis'],
     ['vinte e sete'], ['vinte e oito'], ['vinte e nove'], ['trinta'], ['trinta e um'],
+    ...largerNumbers({ 40: 'quarenta', 45: 'quarenta e cinco', 50: 'cinquenta', 60: 'sessenta', 90: 'noventa', 100: 'cem' }),
   ],
   ordinals: [
     ['primeiro', 'primeira', 'primeiros', 'primeiras'], ['segundo', 'segunda', '2ª'], ['terceiro', 'terceira', '3ª'],
@@ -92,6 +94,8 @@ export const pt = defineLocale({
   ],
   ordinalSuffixes: ['o', 'a'],
   shortcuts: {
+    'resto da semana': 'hoje - eow', 'resto do mês': 'hoje - eom', 'resto do trimestre': 'hoje - eoq',
+    'resto do ano': 'hoje - eoy', 'resto do dia': 'agora - eod',
     'meia hora': '30 minutos', 'uma hora e meia': '90 minutos', 'um quarto de hora': '15 minutos',
     'três quartos de hora': '45 minutos', 'meio ano': '6 meses', 'à uma hora': 'às 1:00', 'à 1 hora': 'às 1:00',
     'à 1h': 'às 1:00', 'esta noite': 'hoje noite',
@@ -106,7 +110,7 @@ export const pt = defineLocale({
     'depois de amanhã', 'final da semana', 'final da próxima semana', 'fim do próximo mês', 'fim do trimestre',
     'fim do ano', 'próximo dia útil', 'próximo fim de semana', 'próximo trimestre', 'próximo ano', 'ontem',
     '{weekday:1,2,3,4,5} passada', '{weekday:0,6} passado', 'semana passada', 'mês passado', 'ano passado', 'há {n} {dia|dias}', 'há {n} {semana|semanas}',
-    'há {n} {mês|meses}', 'há {n} {ano|anos}', 'esta {weekday:1,2,3,4,5}', 'este {weekday:0,6}', '{weekday} da próxima semana', 'este fim de semana',
+    'há {n} {mês|meses}', 'há {n} {ano|anos}', 'esta {weekday:1,2,3,4,5}', 'este {weekday:0,6}', '{weekday} da próxima semana', 'este fim de semana', 'fim de semana',
     'anteontem', 'início do mês', 'início do próximo mês', 'início do trimestre', 'início do próximo trimestre',
     'início do ano', 'início do próximo ano', 'fim do mês passado', 'fim de {month}',
     'primeira {weekday:1,2,3,4,5} do próximo mês', 'primeiro {weekday:0,6} do próximo mês',
@@ -136,6 +140,7 @@ export const pt = defineLocale({
     'até {weekday}', 'primeira semana de {month}', 'última semana de {month}', 'semana de {d} de {month}', 'T1', 'T2', 'T3', 'T4', '{month}',
   ],
   continuations: {
+    'à': ['tarde', 'noite'],
     'há': [
       '{n} {dia|dias}', '{n} {semana|semanas}', '{n} {mês|meses}', '{n} {ano|anos}', '{n} {hora|horas}',
       '{n} {minuto|minutos}', 'um dia', 'uma semana', 'um mês', 'um ano', 'uma hora', 'meia hora',

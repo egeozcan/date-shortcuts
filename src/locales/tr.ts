@@ -1,4 +1,5 @@
 import { defineLocale } from '../locale';
+import { largerNumbers } from './numbers';
 
 /** "pazartesiden" is "from Monday", "marttan" "from March" and "geçen haftadan beri" "since last week". */
 function ablatives(): Record<string, string> {
@@ -67,12 +68,14 @@ export const tr = defineLocale({
     and: ['ve', 'ile'],
     since: ['beri', "'dan beri", "'den beri", "'tan beri", "'ten beri", 'dan beri', 'den beri'],
     until: ['kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'dek'],
+    minutesPast: ['geçe', 'geçiyor'],
+    minutesTo: ['kala', 'var'],
     nthWorkday: ['ig'],
     quarterMark: ['ç'],
     at: ['saat'],
     on: ["'de", "'da", "'te", "'ta"],
     filler: [
-      'günü', 'gününe', 'ayı', 'ayına', 'yılı', 'yılına', 'tarihi', 'tarihinde', 'de', 'da', "'a", "'e", "'ya", "'ye", "'ın",
+      "'yi", "'yı", 'günü', 'gününe', 'ayı', 'ayına', 'yılı', 'yılına', 'tarihi', 'tarihinde', 'de', 'da', "'a", "'e", "'ya", "'ye", "'ın",
       "'in", "'un", "'ün", "'nın", "'nin", 'kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'arası', 'arasında', 'dan', 'den',
     ],
   },
@@ -86,16 +89,19 @@ export const tr = defineLocale({
   },
   minutes: { buçuk: 30, buçukta: 30, buçuğa: 30 },
   numbers: [
-    ['bir'], ['iki'], ['üç'], ['dört'], ['beş'], ['altı'], ['yedi'], ['sekiz'], ['dokuz'], ['on'], ['on bir'],
-    ['on iki'], ['on üç'], ['on dört'], ['on beş'], ['on altı'], ['on yedi'], ['on sekiz'], ['on dokuz'], ['yirmi'],
+    ['bir', 'birde'], ['iki', 'ikide'], ['üç', 'üçte'], ['dört', 'dörtte'], ['beş', 'beşte'], ['altı', 'altıda'], ['yedi', 'yedide'], ['sekiz', 'sekizde'], ['dokuz', 'dokuzda'], ['on', 'onda'], ['on bir', 'on birde'],
+    ['on iki', 'on ikide'], ['on üç'], ['on dört'], ['on beş'], ['on altı'], ['on yedi'], ['on sekiz'], ['on dokuz'], ['yirmi'],
     ['yirmi bir'], ['yirmi iki'], ['yirmi üç'], ['yirmi dört'], ['yirmi beş'], ['yirmi altı'], ['yirmi yedi'],
     ['yirmi sekiz'], ['yirmi dokuz'], ['otuz'], ['otuz bir'],
+    ...largerNumbers({ 40: 'kırk', 45: 'kırk beş', 50: 'elli', 60: 'altmış', 90: 'doksan', 100: 'yüz' }),
   ],
   ordinals: [['ilk', 'birinci'], ['ikinci'], ['üçüncü'], ['dördüncü'], ['beşinci']],
   ordinalSuffixes: ["'inci", "'ıncı", "'üncü", "'uncu", "'nci", "'ncı", "'si", "'sı", "'i", "'ı", "'ü", "'u", "'inde", "'ında", "'ünde", "'unda", "'sinde",
     "'sında"],
   ordinalDot: true,
   shortcuts: {
+    'haftanın geri kalanı': 'bugün - eow', 'ayın geri kalanı': 'bugün - eom',
+    'yılın geri kalanı': 'bugün - eoy', 'günün geri kalanı': 'şimdi - eod',
     ...ablatives(), haftaya: 'gelecek hafta', 'bu gece': 'bugün gece', 'bu sabah': 'bugün sabah', 'yarım saat': '30 dakika',
     'çeyrek saat': '15 dakika',
   },
