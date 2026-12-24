@@ -22,6 +22,8 @@ In a page, after `import 'date-shortcut-parser/element'` in a script of yours, o
 <date-shortcut-input id="due" name="due" min="today" required></date-shortcut-input>
 ```
 
+It takes whole days. With `mode="datetime"` it takes `next fri 5pm` as well, and with `mode="range"` it takes `mon - fri`.
+
 In code:
 
 ```ts
@@ -212,9 +214,10 @@ Some phrases have no single right meaning. These are the choices made here:
 - **Midnight is where a day begins**: `friday midnight` is the first moment of Friday.
 - **A number after a month and a day** is a year if it has two digits: `may 17 24`. `may 17 at 10` is an hour.
 - **A number after a month** is a day in English: `oct 25`. In languages that write the day first, it is a year if it is one of the next: `Okt 25` is October 2025, and `Mai 20` is May 20.
-- **The same twice** is as long as it can be: `saturday to saturday` is a week, `8 to 8` twelve hours, and `noon to noon` a day.
+- **The same twice** is as long as it can be: `saturday to saturday` is a week, `next saturday to saturday` as well, `8 to 8` twelve hours, and `noon to noon` a day.
 - **`next` and `following` at the end of a range** differ: `june 3 to the following friday` ends on June 7, while `next friday` counts from today and is before June 3, so `june 3 to next friday` is an error.
 - **Since or from?** The Italian `da` and the Spanish `desde` mean both. `da lunedì` is since Monday. A day that is still to come needs an end: `dal 1 giugno al 5 giugno`. `since 9` is nine o'clock, like `until 9`, where people use am and pm; the day is `since the 9th`.
+- **Until which nine?** Where people count to 24, `bis um 9` and `hasta las 9` at ten in the morning are until 21:00, because people often say it like that. Written like a time, as in `bis 9 Uhr`, `hasta las 9:00` or `jusqu'à 9h30`, it is the next morning.
 - **Counting months stays within the month**: `1/31 +1m` is the last day of February.
 
 ## Completion
@@ -233,7 +236,7 @@ It usually takes one to five milliseconds on a desktop computer, and rarely more
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 98 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 101 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -242,7 +245,7 @@ It usually takes one to five milliseconds on a desktop computer, and rarely more
 | `locale` | Default: the closest `lang` attribute, followed when it changes, or English if that language is not available. |
 | `time-zone`, `prefer`, `min`, `max`, `default-time` | See [options](#options). |
 | `name`, `form`, `required`, `disabled`, `readonly`, `autofocus`, `placeholder`, `title`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. Without a label, the `title` names the field. In a modal `<dialog>`, browsers may focus something else first; call `focus()` after `showModal()`. |
-| `autocomplete`, `inputmode`, `enterkeyhint` | For the browser and the keyboard on the screen. `autocomplete` is `off` by default, so that the browser does not cover the suggestions with its own. |
+| `autocomplete`, `inputmode`, `enterkeyhint` | For the browser and the keyboard on the screen. `autocomplete` is `off` by default, so that the browser does not cover the suggestions with its own. It is a property too. |
 
 Shortcuts in `value`, `min`, `max` and your own `shortcuts` may be in English on any page, whatever its language: `min="today"` works in a German field as well. If the field follows the language of the page, English also wins where a text means something in both languages: `dec 25` is Christmas in French too, where it would be December 2025. Dates in numbers alone are read as people there write them: `5/3` is March 5 on a French page. With a `locale`, that language wins. What people type is only read in the language of the field.
 
@@ -399,7 +402,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 87 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 67 kB for one:
+`createDateShortcuts` contains all languages, about 89 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 70 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';
@@ -425,7 +428,7 @@ const sv = defineLocale({
 createDateShortcuts({ locale: sv }).parse('om 3 dagar');
 ```
 
-There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. The same happens if your own names of months or weekdays leave out those that `Intl` uses, so list both. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. `{dag|dagar}` picks the singular or the plural; a language with more forms lists them in the order in which counting reaches them, as in the Polish `{tydzień|tygodnie|tygodni}` for 1, 2 and 5. Where a word decides about the form of the next one, `continuations` lists what can follow it, as in German: `{ vor: ['{n} Tagen', 'einer Woche'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. A list or a field that does not exist throws a `TypeError`. A phrase that cannot be read with your words is never offered, so if one is missing from the suggestions, pass it to `parse` to see why. To add words to a built-in language, import it from `date-shortcut-parser` and spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
+There is no grammar to write: word order is left open. The input element says a few things of its own, such as what is wrong with an input; they are in English until you translate them with `messages`. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. The same happens if your own names of months or weekdays leave out those that `Intl` uses, so list both. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. `{dag|dagar}` picks the singular or the plural; a language with more forms lists them in the order in which counting reaches them, as in the Polish `{tydzień|tygodnie|tygodni}` for 1, 2 and 5. Where a word decides about the form of the next one, `continuations` lists what can follow it, as in German: `{ vor: ['{n} Tagen', 'einer Woche'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. A list or a field that does not exist throws a `TypeError`. A phrase that cannot be read with your words is never offered, so if one is missing from the suggestions, pass it to `parse` to see why. To add words to a built-in language, import it from `date-shortcut-parser` and spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
 
 ## Coming from version 1
 

@@ -378,7 +378,9 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     if (found) continue;
 
     const rest = text.slice(position);
-    if (isDigit(char)) {
+    if (/^[-=]>/.test(rest)) {
+      push(2, [[{ type: 'to' }]], true);
+    } else if (isDigit(char)) {
       const { length: digits, readings } = readDigits(rest, vocabulary);
       push(digits, readings);
     } else if (char === '+') {

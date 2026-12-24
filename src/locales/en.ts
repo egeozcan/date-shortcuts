@@ -130,7 +130,11 @@ export const en = defineLocale({
     'week to date': 'wtd', 'month to date': 'mtd', 'quarter to date': 'qtd', 'year to date': 'ytd',
     'this week to date': 'wtd', 'this month to date': 'mtd', 'this quarter to date': 'qtd', 'this year to date': 'ytd',
     'this week so far': 'wtd', 'this month so far': 'mtd', 'this quarter so far': 'qtd', 'this year so far': 'ytd', 'to date': 'to today',
-    'this time tomorrow': 'in 24 hours', 'this time yesterday': '24 hours ago',
+    'this time tomorrow': 'now + 1 day', 'same time tomorrow': 'now + 1 day', 'this time yesterday': 'now - 1 day', 'just now': 'now', 'right now': 'now',
+    'quarter after next': 'q after next', plus: '+',
+    ...Object.fromEntries(['all', 'the entire', 'the whole'].flatMap((word) => ['week', 'month', 'quarter', 'year'].flatMap((unit) => [
+      [`${word} ${unit}`, `this ${unit}`], ...(word === 'all' ? [[`all this ${unit}`, `this ${unit}`], [`all next ${unit}`, `next ${unit}`]] : []),
+    ]))),
     'end of today': 'eod', 'end of tomorrow': 'tomorrow eod', 'last full week': 'last week', 'last full month': 'last month', 'last full quarter': 'last quarter', 'last full year': 'last year',
     'week-to-date': 'wtd', 'month-to-date': 'mtd', 'quarter-to-date': 'qtd', 'year-to-date': 'ytd',
   },
@@ -172,7 +176,7 @@ export const en = defineLocale({
     'past {n} {month|months}', 'past {n} {hour|hours}', 'rest of the week', 'rest of the month', 'rest of the year',
     'rest of the day', 'quarter to date', 'last hour', 'past hour', 'next hour', 'next {n} {hour|hours}',
     'for {n} {day|days}', 'for {n} {week|weeks}', 'for {n} {hour|hours}', 'for a week', 'for a month', 'for an hour', 'for {n} {month|months}',
-    'up to {weekday}', 'up to {month} {d}', '{n} {day|days} ending {weekday}', '{n} {week|weeks} ending {weekday}',
+    'up to {weekday}', 'up to {month} {d}', 'all week', 'all month', 'all year', 'all next week', 'all next month', '{n} {day|days} ending {weekday}', '{n} {week|weeks} ending {weekday}',
   ],
   messages: {
     invalid: 'This is not a date.',
@@ -206,6 +210,11 @@ export const en = defineLocale({
     coming: ['{weekday}', 'weekend', 'week', 'month', '{n} {day|days}'],
     upcoming: ['{weekday}', 'weekend', 'week', 'month', '{n} {day|days}'],
     through: ['{weekday}', 'tomorrow', 'end of month', 'end of week', 'next week', 'next {weekday}', '{month} {d}', '{month}', 'end of year'],
+    'first quarter of': ['the year', 'next year', 'last year'],
+    'second quarter of': ['the year', 'next year', 'last year'],
+    'third quarter of': ['the year', 'next year', 'last year'],
+    'fourth quarter of': ['the year', 'next year', 'last year'],
+    'last quarter of': ['the year', 'next year', 'last year'],
     ending: ['{weekday}', 'today', 'yesterday', 'last {weekday}', '{month} {d}', 'end of month', '{month}'],
     'up to': ['today', 'tomorrow', '{weekday}', 'end of month', 'end of week', '{month} {d}', '{month}', 'end of year'],
     by: [

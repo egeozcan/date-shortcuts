@@ -62,6 +62,7 @@ export const it = defineLocale({
     halfYear: ['semestre', 's'],
     to: ['a', 'ad', 'al', 'alle', 'alla', "all'", 'alle ore', 'fino a', 'fino ad', 'fino al', 'fino alla', 'fino alle', "fino all'", 'fino alle ore'],
     untilDay: ['al', 'fino al'],
+    onDay: ['al', 'dal', 'fino al', 'entro il', 'a partire dal'],
     from: ['da', 'dal', 'dalla', 'dalle', 'dalle ore', "dall'", 'tra', 'fra', 'tra le', 'fra le', 'a partire da', 'a partire dal', 'a partire dalla'],
     and: ['e'],
     sinceOrFrom: ['da', 'dal', 'dalla', 'dalle', "dall'", 'dalle ore'],
@@ -110,6 +111,7 @@ export const it = defineLocale({
     "resto dell'anno": 'oggi - eoy', 'resto della giornata': 'adesso - eod',
     stamattina: 'oggi mattina', stamani: 'oggi mattina', stamane: 'oggi mattina', mezzora: '30 minuti', stasera: 'oggi sera', stanotte: 'oggi notte', domattina: 'domani mattina',
     "un quarto d'ora": '15 minuti', "quarto d'ora": '15 minuti', "tre quarti d'ora": '45 minuti',
+    'una settimana da oggi': 'tra una settimana', 'un mese da oggi': 'tra un mese', "l'una": 'alle 1', 'tutta la settimana': 'questa settimana', 'tutto il mese': 'questo mese', "tutto l'anno": "quest'anno",
     'il giorno seguente': 'domani', 'il giorno successivo': 'domani', "all'una": 'alle 1', "fino all'una": 'fino alle 1',
     "mezz'ora": '30 minuti', 'mezza ora': '30 minuti', "un'ora e mezza": '90 minuti',
   },
@@ -176,6 +178,7 @@ export const it = defineLocale({
     ],
     dal: ['mese scorso', '{d} {month}', 'weekend scorso', 'trimestre scorso'],
     dalla: ['settimana scorsa'],
+    "dall'inizio": ['del mese', "dell'anno", 'della settimana', 'del trimestre', 'di {month}'],
     'fino a': ['{weekday}', 'domani', 'fine mese', '{month}', 'dopodomani', 'fine anno', 'oggi'],
     'fino al': [
       '{d} {month}', 'prossimo mese', 'prossimo {weekday:1,2,3,4,5,6}', 'prossimo weekend', 'prossimo anno',

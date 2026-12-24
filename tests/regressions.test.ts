@@ -72,7 +72,7 @@ describe('suggestions', () => {
   });
 
   it.each([
-    ['tomorow 5pm', 'tomorrow 5pm'], ['5pm f', '5pm friday'], ['first monday of ', 'first monday of May'], ['15th of ', '15th of May'],
+    ['tomorow 5pm', 'tomorrow 5pm'], ['5pm f', '5pm friday'], ['first monday of ', 'first monday of next month'], ['15th of ', '15th of May'],
     ['tomorrow at ', 'tomorrow at 9am'], ['this ', 'this morning'], ['in 3 b', 'in 3 business days'],
   ])('continue "%s" with "%s"', (input, expected) => {
     expect(texts(en.suggest(input))[0]).toBe(expected);

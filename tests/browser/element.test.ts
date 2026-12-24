@@ -918,6 +918,8 @@ describe('attributes and properties', () => {
     await open('<date-shortcut-input autocomplete="bday" inputmode="numeric"></date-shortcut-input>');
     const attributes = () => field().evaluate((input) => ['autocomplete', 'inputmode', 'enterkeyhint'].map((name) => input.getAttribute(name)));
     expect(await attributes()).toEqual(['bday', 'numeric', 'done']);
+    await host().evaluate((element) => ((element as DateShortcutInputElement).autocomplete = 'on'));
+    expect(await attributes()).toEqual(['on', 'numeric', 'done']);
     await host().evaluate((element) => {
       element.removeAttribute('autocomplete');
       element.removeAttribute('inputmode');
@@ -1663,6 +1665,44 @@ describe('a page that changes around the field', () => {
       document.body.append(element, label);
     });
     await expect.poll(() => field().getAttribute('aria-label')).toBe('Due');
+  });
+
+  it('is named as other fields are, by pictures and names of elements', async () => {
+    await open('<label for="a"><img alt="Due date"><span style="visibility:hidden">secret</span></label><span id="b" aria-label="Start day">1</span><date-shortcut-input id="a"></date-shortcut-input>');
+    expect(await field().getAttribute('aria-label')).toBe('Due date');
+    expect(await page.getByLabel('Due date').count()).toBe(1);
+    await host().evaluate((element) => element.setAttribute('aria-labelledby', 'b'));
+    expect(await field().getAttribute('aria-label')).toBe('Start day');
+  });
+
+  it('checks a relative limit again before the form is sent', async () => {
+    await open('<form><date-shortcut-input name="a" mode="datetime" min="now"></date-shortcut-input><button>Go</button></form>');
+    await page.evaluate(() => document.querySelector('form')!.addEventListener('submit', (event) => {
+      event.preventDefault();
+      (window as unknown as { log: string[] }).log.push('submit');
+    }));
+    await field().fill('in 5 minutes');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await takeLog(page);
+    await page.clock.setFixedTime(new Date('2024-05-15T10:30:00Z'));
+    await page.getByRole('button').click();
+    expect(await takeLog(page)).toEqual([]);
+    expect(await message()).toContain('The earliest date is');
+    expect(await host().evaluate((element) => (element as DateShortcutInputElement).checkValidity())).toBe(false);
+  });
+
+  it('tells a framework that moves the field about the date when it is done', async () => {
+    await open('<div id="list"><date-shortcut-input id="a"></date-shortcut-input><p>Other</p></div>');
+    await field().click();
+    await page.keyboard.type('monday');
+    const during = await page.evaluate(() => {
+      const list = document.querySelector('#list')!;
+      list.append(list.firstElementChild!);
+      return (window as unknown as { log: string[] }).log.splice(0);
+    });
+    expect(during).toEqual([]);
+    expect(await takeLog(page)).toEqual(['input a 2024-05-20', 'change a 2024-05-20']);
   });
 
   it('follows a description that comes and goes', async () => {

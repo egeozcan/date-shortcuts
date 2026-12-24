@@ -7,8 +7,8 @@ const rolling = ['in de laatste', 'in het laatste', 'in de afgelopen', 'in het a
 /** "vrijdagavond" is "vrijdag avond". */
 function compounds(): Record<string, string> {
   const days = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
-  const parts = ['ochtend', 'voormiddag', 'middag', 'namiddag', 'avond', 'nacht'];
-  return Object.fromEntries(days.flatMap((day) => parts.map((part) => [day + part, `${day} ${part}`])));
+  const parts = ['ochtend', 'morgen', 'voormiddag', 'middag', 'namiddag', 'avond', 'nacht'];
+  return Object.fromEntries(days.flatMap((day) => parts.map((part) => [day + part, `${day} ${part === 'morgen' ? 'ochtend' : part}`])));
 }
 
 /** Dutch. */
@@ -64,7 +64,7 @@ export const nl = defineLocale({
     end: ['eind', 'einde'],
     half: ['helft'],
     halfYear: ['halfjaar', 'jaarhelft'],
-    to: ['tot', 't/m', 'tot en met', 't.e.m.', 'tem'],
+    to: ['tot', 't/m', 'tm', 'tot en met', 't.e.m.', 'tem'],
     untilDay: ['t/m', 'tot en met', 't.e.m.', 'tem'],
     from: ['van', 'vanaf', 'tussen'],
     and: ['en'],
@@ -73,7 +73,7 @@ export const nl = defineLocale({
     by: ['uiterlijk', 'uiterlijk op', 'uiterlijk om'],
     hourMark: ['uur', 'u', 'h'],
     quarterMark: ['k', 'kw'],
-    at: ['om', 'rond'],
+    at: ['om', 'rond', 'circa', 'ca.', 'ca'],
     on: ['op'],
     filler: ['de', 'het', 'van', 'van de', 'van het', 'den', 'in de', 'aan het'],
   },
@@ -124,6 +124,8 @@ export const nl = defineLocale({
     overmorgenmiddag: 'overmorgen middag', overmorgenavond: 'overmorgen avond',
     ...compounds(),
     morgenochtend: 'morgen ochtend', morgenmiddag: 'morgen middag', morgenavond: 'morgen avond', morgenvroeg: 'morgen ochtend', 'morgen vroeg': 'morgen ochtend',
+    'eerste half jaar': 'eerste halfjaar', 'tweede half jaar': 'tweede halfjaar', 'twee en een half uur': '150 minuten', 'tweeënhalf uur': '150 minuten',
+    'de hele week': 'deze week', 'de hele maand': 'deze maand', 'het hele jaar': 'dit jaar',
     'anderhalve maand': '1 maand 15 dagen',
   },
   phrases: [

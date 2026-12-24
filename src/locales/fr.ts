@@ -60,6 +60,7 @@ export const fr = defineLocale({
     halfYear: ['semestre', 's'],
     to: ['à', 'au', "jusqu'au", "jusqu'à", "jusqu'en"],
     untilDay: ['au', "jusqu'au", "d'ici au"],
+    onDay: ['au', 'du', "jusqu'au", "d'ici au", "d'ici le", 'à partir du'],
     from: ['de', 'du', 'entre', 'à partir de', "à partir d'", 'à partir du', 'depuis'],
     and: ['et'],
     since: ['depuis'],
@@ -104,7 +105,8 @@ export const fr = defineLocale({
   ],
   shortcuts: {
     // "S3" and "S01" are weeks.
-    s1: 'premier semestre', s2: 'second semestre', 'le jour suivant': 'demain', 'fin de journée': 'eod', 'en fin de journée': 'eod', 'midi moins le quart': '11h45', 'midi moins quart': '11h45',
+    s1: 'premier semestre', s2: 'second semestre', 'le jour suivant': 'demain', 'fin de journée': 'eod', 'en fin de journée': 'eod', 'midi moins le quart': '11h45', 'midi moins quart': '11h45', 'midi trente': '12h30', 'midi quinze': '12h15', 'midi dix': '12h10', 'midi vingt': '12h20', 'minuit trente': '0h30',
+    'le lendemain': 'demain', 'toute la semaine': 'cette semaine', 'tout le mois': 'ce mois', "toute l'année": 'cette année',
     'reste de la semaine': 'auj - eow', 'reste du mois': 'auj - eom', 'reste du trimestre': 'auj - eoq',
     "reste de l'année": 'auj - eoy', 'reste de la journée': 'maintenant - eod',
     "quart d'heure": '15 minutes', "un quart d'heure": '15 minutes', "trois quarts d'heure": '45 minutes',

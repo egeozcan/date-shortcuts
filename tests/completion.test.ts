@@ -31,7 +31,7 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['en', 'start of the ', ['start of the month', 'start of the week']], ['de', 'erster Montag des ', ['erster Montag des Monats']],
   ['es-MX', 'mañana a las 9', ['mañana a las 9am']], ['pt', 'dia 15 do ', ['dia 15 do mês']],
   ['en', 'this w', ['this week', 'this weekend']], ['en', 'eo', ['eow', 'eom', 'eoy']], ['en', 'the last of ', ['the last of the month']],
-  ['en', 'first monday of ', ['first monday of May', 'first monday of June']], ['en', 'wed, may 2', ['wed, may 22', 'wed, may 29']],
+  ['en', 'first monday of ', ['first monday of next month', 'first monday of July']], ['en', 'wed, may 2', ['wed, may 22', 'wed, may 29']],
   ['en', 'lst week', ['last week']], ['en', 'this wek', ['this week']], ['en', 'htis week', ['this week']], ['en', 'end fo june', ['end of june']], ['en', 'tomm', ['tomorrow']],
   ['en', 'tomorro 5pm', ['tomorrow 5pm']], ['en', 'nex fri 5pm', ['next fri 5pm']], ['de', 'nächstn montag', ['nächsten Montag']], ['fr', 'fni du mois', ['fin du mois']],
   ['en', 'june 1, 2', ['june 1, 2024', 'june 1, 2pm']], ['de', 'heute in ein', ['heute in einer Woche', 'heute in einem Monat']], ['de', 'binnen e', ['binnen einer Woche', 'binnen einem Monat']],
@@ -56,7 +56,7 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['en', 'first day of j', ['first day of june', 'first day of july']], ['en', 'last day of next m', ['last day of next month']],
   ['en', 'start of j', ['start of june', 'start of july']], ['en', 'first monday in ', ['first monday in May', 'first monday in June']],
   ['nl', 'eerste maandag in ', ['eerste maandag in mei']], ['es', 'primer lunes de ', ['primer lunes de mayo']],
-  ['es', 'a finales d', ['a finales de mayo', 'a finales de junio']], ['es', 'mediados', ['mediados de mayo']], ['it', 'metà', ['metà maggio']],
+  ['es', 'a finales d', ['a finales de mes', 'a finales de junio']], ['es', 'mediados', ['mediados de mayo']], ['it', 'metà', ['metà maggio']],
   ['pt', 'meados d', ['meados de maio']], ['de', 'KW ', ['KW 20', 'KW 21']],
   // A week or a month comes before the months that begin with the same letter.
   ['en', 'end of m', ['end of month', 'end of march']], ['en', 'start of m', ['start of month']], ['en', 'last day of n', ['last day of next month']],
@@ -83,7 +83,7 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['tr', 'haziranın ilk p', ['haziranın ilk pazartesisi']], ['tr', 'haziranın s', ['haziranın son günü', 'haziranın son cuması']],
   // Months, and not "first Monday of the morning".
   ['en', 'first monday of', ['first monday of next month', 'first monday of the month', 'first monday of July']], ['en', 'last workday of', ['last workday of the month', 'last workday of July']],
-  ['es', 'primer lunes de', ['primer lunes de mayo', 'primer lunes de junio']], ['pt', 'primeira segunda de', ['primeira segunda de maio']], ['fr', 'premier lundi de', ['premier lundi de mai', 'premier lundi de juin']],
+  ['es', 'primer lunes de', ['primer lunes del próximo mes', 'primer lunes de julio']], ['pt', 'primeira segunda de', ['primeira segunda de maio']], ['fr', 'premier lundi de', ['premier lundi de mai', 'premier lundi de juin']],
   ['de', 'erster Montag im', ['erster Montag im Monat', 'erster Montag im Juni']], ['de', 'erster Montag im Ju', ['erster Montag im Juni', 'erster Montag im Juli']],
   ['en', 'end of d', ['end of day', 'end of december']], ['en', 'friday 5om', ['friday 5pm']], ['en', '5qm', ['5am']],
   ['de', 'um 17 u', ['um 17 uhr']], ['de', 'morgen um 9 ', ['morgen um 9', 'morgen um 21:00']],

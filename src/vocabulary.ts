@@ -77,19 +77,20 @@ export type Meaning =
   | { type: 'snap' }
   /** `isEnding` is set for the Turkish "9'dan 17'ye", where the numbers are hours. */
   /** `day` is set where only a day can follow, unlike an hour: the French "au". */
-  | { type: 'to'; isEnding?: true; day?: true }
-  | { type: 'from' }
+  /** `onDay` is set for words with the article of a day: "du" and "au" in "du 17 au soir au 20 au matin". */
+  | { type: 'to'; isEnding?: true; day?: true; onDay?: true }
+  | { type: 'from'; onDay?: true }
   | { type: 'and' }
-  | { type: 'since'; orFrom?: true }
+  | { type: 'since'; orFrom?: true; onDay?: true }
   /** `at` is set if only a time can follow: "hasta las". */
   /** `dative` is set for endings that only hours have in front of "until": the Turkish "5'e kadar". Days are "5'ine kadar". */
-  | { type: 'until'; at?: true; by?: true; dative?: true }
+  | { type: 'until'; at?: true; by?: true; dative?: true; onDay?: true }
   /**
    * `at` marks words that a time follows, `on` those that a day follows, and `and` those that only join amounts:
    * "1 year and 2 months". `to` is set if the same word also connects a range, such as the French "à", and `mark` for
    * dots and commas. `ending` is set for endings that mean "from", such as the Turkish "-dan".
    */
-  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true; by?: true; mark?: true; ending?: true; day?: true; dative?: 'ending' | 'until' };
+  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true; by?: true; mark?: true; ending?: true; day?: true; onDay?: true; dative?: 'ending' | 'until' };
 
 /** A shortcut of the user: text in the same language, or a function that returns such text. */
 export type Shortcut = string | ((context: { today: string }) => string);
@@ -263,25 +264,27 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     add(names, (form) => ({ type: 'time', seconds: times[part], ...(PARTS.has(part) ? { part: true } : { twelve: true }), ...(days.has(form) && { isDay: true }) }));
   }
   for (const [phrase, value] of Object.entries(locale.minutes)) add([phrase], { type: 'minutes', value, ...(words.half?.includes(phrase) && { isHalf: true as const }) });
+  const articles = folded(words.onDay);
+  const onDay = (form: string) => articles.has(form) && { onDay: true as const };
   const openly = folded(words.sinceOrFrom);
-  add([...(words.since ?? []), ...(words.sinceOrFrom ?? [])], (form) => ({ type: 'since', ...(openly.has(form) && { orFrom: true }) }));
+  add([...(words.since ?? []), ...(words.sinceOrFrom ?? [])], (form) => ({ type: 'since', ...(openly.has(form) && { orFrom: true }), ...onDay(form) }));
   const datives = [...untils].filter((form) => form.startsWith("'"));
-  add(words.until, (form) => ({ type: 'until', ...(ats.has(form) && { at: true }), ...(datives.includes(form) && { dative: true }) }));
-  add(words.from, { type: 'from' });
+  add(words.until, (form) => ({ type: 'until', ...(ats.has(form) && { at: true }), ...(datives.includes(form) && { dative: true }), ...onDay(form) }));
+  add(words.from, (form) => ({ type: 'from', ...onDay(form) }));
   const ands = words.and && [...words.and, '&'];
   add(ands, { type: 'and' });
   const days = folded(words.untilDay);
-  add(words.to, (form) => ({ type: 'to', ...(form.startsWith("'") && { isEnding: true }), ...(days.has(form) && { day: true }) }));
+  add(words.to, (form) => ({ type: 'to', ...(form.startsWith("'") && { isEnding: true }), ...(days.has(form) && { day: true }), ...onDay(form) }));
   const tos = folded(words.to);
   // "hasta las 18" is never just at six.
   add(words.at?.filter((word) => !untils.has(fold(word))), (form) => ({ type: 'filler', at: true, ...(tos.has(form) && { to: true }) }));
   add(words.on, { type: 'filler', on: true });
   add(ands, { type: 'filler', and: true });
-  add(words.by, (form) => ({ type: 'until', by: true, ...(ats.has(form) && { at: true }) }));
+  add(words.by, (form) => ({ type: 'until', by: true, ...(ats.has(form) && { at: true }), ...onDay(form) }));
   add(words.by?.filter((word) => !ats.has(fold(word))), { type: 'filler', by: true });
   const ons = folded(words.on);
   add(words.filler?.filter((word) => !ons.has(fold(word))), (form) => ({
-    type: 'filler', ...((tos.has(form) && tos.has(`'${form}`)) || (form.startsWith("'") && tos.has(form)) ? { ending: true } : {}), ...(days.has(form) && { day: true }),
+    type: 'filler', ...((tos.has(form) && tos.has(`'${form}`)) || (form.startsWith("'") && tos.has(form)) ? { ending: true } : {}), ...(days.has(form) && { day: true }), ...onDay(form),
     // "'e" is the ending of "'e kadar".
     ...(datives.includes(form) ? { dative: 'until' as const } : datives.some((word) => word.startsWith(`${form} `)) && { dative: 'ending' as const }),
   }));

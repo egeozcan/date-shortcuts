@@ -69,6 +69,7 @@ export const pt = defineLocale({
     halfYear: ['semestre', 's'],
     to: ['a', 'às', 'à', 'ao', 'até', 'até o', 'até às', 'até as'],
     untilDay: ['a', 'ao', 'até o'],
+    onDay: ['ao', 'do', 'até o', 'desde o', 'a partir do'],
     from: ['de', 'do', 'da', 'das', 'desde', 'desde as', 'entre', 'entre as', 'a partir de', 'a partir do', 'a partir da'],
     and: ['e'],
     since: ['desde', 'desde as', 'desde o'],
@@ -94,7 +95,7 @@ export const pt = defineLocale({
   },
   minutes: {
     'e meia': 30, 'e meio': 30, 'e quinze': 15, 'e trinta': 30, 'cinco para as': -5, '5 para as': -5, 'dez para as': -10,
-    'e um quarto': 15, 'e quarto': 15, 'menos um quarto': -15, 'menos cinco': -5, 'menos dez': -10, 'menos vinte': -20, '10 para as': -10, 'quinze para as': -15, '15 para as': -15, 'vinte para as': -20, '20 para as': -20,
+    'e um quarto': 15, 'e quarto': 15, 'menos um quarto': -15, 'menos cinco': -5, 'menos dez': -10, 'menos vinte': -20, '10 para as': -10, 'quinze para as': -15, 'um quarto para as': -15, '15 para as': -15, 'vinte para as': -20, '20 para as': -20,
   },
   numbers: [
     ['um', 'uma'], ['dois', 'duas', 'um par de'], ['três'], ['quatro'], ['cinco'], ['seis'], ['sete'], ['oito'], ['nove'],
@@ -120,6 +121,7 @@ export const pt = defineLocale({
     'uma quinzena': '15 dias', 'meia hora': '30 minutos', 'uma hora e meia': '90 minutos', 'um quarto de hora': '15 minutos',
     'três quartos de hora': '45 minutos', 'meio ano': '6 meses', 'à uma hora': 'às 1:00', 'à 1 hora': 'às 1:00',
     'à 1h': 'às 1:00', 'à 1': 'às 1', 'à uma': 'às 1', 'a uma hora': 'às 1:00', 'esta noite': 'hoje noite', 'logo à noite': 'hoje noite', 'para a semana': 'próxima semana',
+    'a semana toda': 'esta semana', 'toda a semana': 'esta semana', 'o mês todo': 'este mês', 'todo o mês': 'este mês', 'o ano todo': 'este ano', 'todo o ano': 'este ano',
     'no dia seguinte': 'amanhã', 'dia seguinte': 'amanhã',
     'hoje à noite': 'hoje noite',
   },
@@ -163,6 +165,11 @@ export const pt = defineLocale({
     'até {weekday}', 'primeira quinzena de {month}', 'segunda quinzena de {month}', 'primeira semana de {month}', 'última semana de {month}', 'semana de {d} de {month}', 'T1', 'T2', 'T3', 'T4', '{month}', 'resto da semana', 'resto do mês', 'resto do ano', 'resto do dia', 'resto do trimestre',
   ],
   continuations: {
+    ...Object.fromEntries(['início', 'começo', 'meados', 'fim', 'final'].flatMap((word) => [
+      [`${word} do`, ['mês', 'ano', 'trimestre', 'próximo mês', 'próximo ano', 'mês passado']],
+      [`${word} da`, ['semana', 'próxima semana', 'semana passada']],
+      [`${word} de`, [...(word === 'fim' ? ['semana', 'semana passado'] : []), '{month}']],
+    ])),
     'dentro de': [
       '{n} {dia|dias}', '{n} {semana|semanas}', '{n} {mês|meses}', '{n} {ano|anos}', '{n} {hora|horas}', '{n} {minuto|minutos}',
       'um dia', 'uma semana', 'um mês', 'um ano', 'uma hora', 'meia hora',

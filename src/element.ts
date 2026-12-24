@@ -20,7 +20,7 @@ export type DateShortcutInputMode = 'date' | 'datetime' | 'range' | 'datetime-ra
 export type DateShortcutInputProps = {
   [Name in
     | 'value' | 'defaultValue' | 'mode' | 'options' | 'locale' | 'timeZone' | 'prefer' | 'min' | 'max' | 'defaultTime' | 'placeholder'
-    | 'name' | 'required' | 'disabled' | 'readOnly']?: DateShortcutInputElement[Name] | undefined;
+    | 'autocomplete' | 'name' | 'required' | 'disabled' | 'readOnly']?: DateShortcutInputElement[Name] | undefined;
 } & {
   onpreview?: ((event: Event & { currentTarget: DateShortcutInputElement }) => void) | undefined;
   /** The id of a form elsewhere on the page. */
@@ -34,7 +34,7 @@ const TAG_NAME = 'date-shortcut-input';
 /** Properties that are just another way to write an attribute. */
 const REFLECTED = {
   locale: 'locale', timeZone: 'time-zone', prefer: 'prefer', min: 'min', max: 'max', defaultTime: 'default-time',
-  placeholder: 'placeholder',
+  placeholder: 'placeholder', autocomplete: 'autocomplete',
 } as const;
 
 /** The attributes that JSX writes for `timeZone`, `defaultTime` and `defaultValue` on a server, where it knows nothing of properties. */
@@ -216,14 +216,18 @@ function translateFunction<T extends unknown[]>(get: (...args: T) => string, wan
 }
 
 /** The text of a label without the parts that are hidden from screen readers. The label itself may be hidden. */
-function visibleText(element: Element): string {
+function visibleText(element: Element, ofLabel = getComputedStyle(element).visibility): string {
+  const name = element.getAttribute('aria-label')?.trim() || (element.localName === 'img' && element.getAttribute('alt'));
+  if (name) return name;
+  const isShown = ['visible', ofLabel].includes(getComputedStyle(element).visibility);
   return [...element.childNodes].map((node) => {
-    if (node instanceof Text) return node.data;
+    if (node instanceof Text) return isShown ? node.data : '';
     if (!(node instanceof Element) || node.matches('[hidden], [aria-hidden="true"]')) return '';
     const { display } = getComputedStyle(node);
     if (display === 'none') return '';
+    const text = visibleText(node, ofLabel);
     // Two paragraphs are not one word.
-    return display.startsWith('inline') && node.localName !== 'br' ? visibleText(node) : ` ${visibleText(node)} `;
+    return display.startsWith('inline') && node.localName !== 'br' ? text : ` ${text} `;
   }).join('');
 }
 
@@ -293,6 +297,21 @@ export class DateShortcutInputElement extends BaseElement {
     }
   };
 
+  /** `min="now"` moves on as well, and a form is checked right after a click or a key. */
+  static readonly #onAction = (): void => {
+    for (const element of DateShortcutInputElement.#connected) element.#checkLimits();
+  };
+
+  #checkedAt = 0;
+
+  /** Whether the date is still allowed, if a minute has begun since it was checked. */
+  #checkLimits(): void {
+    const minute = Math.floor(Date.now() / 60_000);
+    if (minute === this.#checkedAt) return;
+    this.#checkedAt = minute;
+    if (this.#result && !this.#isEditing && (this.#used.min || this.#used.max)) this.#validate();
+  }
+
   /** Changes in a shadow tree do not reach the document. */
   #watchHosts(): void {
     for (let root = this.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
@@ -305,12 +324,14 @@ export class DateShortcutInputElement extends BaseElement {
       this.#languages?.disconnect();
       this.#languages = undefined;
       window.removeEventListener('focus', this.#onReturn);
+      for (const type of ['click', 'keydown']) window.removeEventListener(type, this.#onAction, true);
     } else if (!this.#languages) {
       this.#languages = new MutationObserver(() => {
         for (const element of this.#connected) element.#languageChanged();
       });
       this.#languages.observe(document, this.#languageOptions);
       window.addEventListener('focus', this.#onReturn);
+      for (const type of ['click', 'keydown']) window.addEventListener(type, this.#onAction, true);
     }
   }
 
@@ -321,6 +342,7 @@ export class DateShortcutInputElement extends BaseElement {
   declare max: string;
   declare defaultTime: string;
   declare placeholder: string;
+  declare autocomplete: string;
 
   readonly #internals: ElementInternals;
   readonly #input: HTMLInputElement;
@@ -387,6 +409,8 @@ export class DateShortcutInputElement extends BaseElement {
   #form: HTMLFormElement | null = null;
   /** The message of `setCustomValidity`. */
   #customError = '';
+  /** What the label says. */
+  #name = '';
   /** True once the field was left, after which mistakes in it may be pointed out. */
   #isTouched = false;
   #isPointerDown = false;
@@ -454,12 +478,13 @@ export class DateShortcutInputElement extends BaseElement {
       const { selectionStart, selectionEnd, value } = this.#input;
       if (detail === 2 && selectionStart === 0 && selectionEnd === value.length) this.#input.setSelectionRange(0, 0);
     });
-    this.#input.addEventListener('blur', () => {
+    this.#input.addEventListener('blur', ({ relatedTarget }) => {
       // Switching to another window is no reason to finish.
       if (root.activeElement === this.#input) return;
       for (const type of PRESSES) window.removeEventListener(type, this.#onPointer, true);
       this.#isTouched = true;
-      this.#commitText();
+      // A framework that moves or removes the field takes the focus away, and hears nothing until it is done.
+      this.#commitText(!relatedTarget);
       this.#close();
       if (!this.#isPointerDown) this.#stopWatching();
     });
@@ -811,10 +836,12 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   checkValidity(): boolean {
+    this.#checkLimits();
     return this.#internals.checkValidity();
   }
 
   reportValidity(): boolean {
+    this.#checkLimits();
     return this.#internals.reportValidity();
   }
 
@@ -1087,7 +1114,7 @@ export class DateShortcutInputElement extends BaseElement {
     return result instanceof DateShortcutError ? null : result;
   }
 
-  #commit(result: Result | null): void {
+  #commit(result: Result | null, isLater = false): void {
     const previous = this.value;
     this.#isTouched = true;
     this.#isEntered = true;
@@ -1109,22 +1136,22 @@ export class DateShortcutInputElement extends BaseElement {
     this.#status.textContent = this.#input.value;
     // Whatever is typed next replaces the date.
     if (this.#hasFocus) this.#input.select();
-    this.#notify(previous);
+    this.#notify(previous, isLater);
     this.#render();
   }
 
   /** Takes over what was typed, or the suggestion that was picked with the arrow keys. */
-  #commitText(): void {
+  #commitText(isLater = false): void {
     const chosen = this.#isOpen && this.#isChosen ? this.#suggestions[this.#active] : undefined;
     if (!this.#isEditing && !chosen) return;
     const text = this.#input.value.trim();
     if (!text && !chosen) {
-      this.#commit(null);
+      this.#commit(null, isLater);
       return;
     }
     const result = chosen?.result ?? this.#read(text);
     if (!(result instanceof DateShortcutError)) {
-      this.#commit(result);
+      this.#commit(result, isLater);
       return;
     }
     const previous = this.value;
@@ -1142,12 +1169,16 @@ export class DateShortcutInputElement extends BaseElement {
     this.#isBusy = false;
     // The message moves what is below it. Something that is being clicked has to stay in its place.
     if (!this.#isPointerDown) this.#showError();
-    this.#notify(previous);
+    this.#notify(previous, isLater);
     this.#render();
   }
 
-  #notify(previous: string): void {
+  #notify(previous: string, isLater = false): void {
     if (this.value === previous) return;
+    if (isLater) {
+      queueMicrotask(() => this.#notify(previous));
+      return;
+    }
     this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     this.dispatchEvent(new Event('change', { bubbles: true }));
   }
@@ -1236,6 +1267,12 @@ export class DateShortcutInputElement extends BaseElement {
     return ids.map((id) => (id && root.getElementById?.(id)) || null).filter((element) => element !== null);
   }
 
+  /** The list has the name of the field, but only while it is there: "Due" should not find two elements. */
+  #updateListLabel(): void {
+    if (this.#isOpen && this.#name) this.#list.setAttribute('aria-label', this.#name);
+    else this.#list.removeAttribute('aria-label');
+  }
+
   #updateLabel(): void {
     const textOf = (elements: readonly Element[]) => elements.map((element) => visibleText(element).replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
     const descriptions = this.#referenced('aria-describedby');
@@ -1243,11 +1280,10 @@ export class DateShortcutInputElement extends BaseElement {
     // A label that wraps the field contains nothing of its text, which lives in the shadow tree.
     const labels = [...(this.#internals.labels ?? [])] as HTMLElement[];
     write(this.#description, textOf(descriptions));
-    const name = textOf(names) || (this.getAttribute('aria-label') ?? (textOf(labels) || this.title));
-    for (const element of [this.#input, this.#list]) {
-      if (name) element.setAttribute('aria-label', name);
-      else element.removeAttribute('aria-label');
-    }
+    const name = this.#name = textOf(names) || (this.getAttribute('aria-label') ?? (textOf(labels) || this.title));
+    if (name) this.#input.setAttribute('aria-label', name);
+    else this.#input.removeAttribute('aria-label');
+    this.#updateListLabel();
     // A page that is translated changes its labels.
     this.#names?.disconnect();
     const texts = [...descriptions, ...names, ...labels];
@@ -1258,7 +1294,7 @@ export class DateShortcutInputElement extends BaseElement {
       const referenced = [...this.#referenced('aria-describedby'), ...this.#referenced('aria-labelledby')];
       if (isChanged || (isUnnamed && this.#internals.labels.length > 0) || referenced.length !== texts.length - labels.length || referenced.some((element, i) => element !== texts[i])) this.#updateLabel();
     });
-    for (const element of texts) this.#names.observe(element, { subtree: true, childList: true, characterData: true });
+    for (const element of texts) this.#names.observe(element, { subtree: true, childList: true, characterData: true, attributeFilter: ['aria-label', 'alt'] });
     // The message of a form comes and goes.
     if (isUnnamed || this.hasAttribute('aria-describedby') || this.hasAttribute('aria-labelledby')) this.#names.observe(this.getRootNode(), { subtree: true, childList: true });
   }
@@ -1395,6 +1431,7 @@ export class DateShortcutInputElement extends BaseElement {
       this.#list.hidden = false;
       this.#list.showPopover?.();
       this.#input.setAttribute('aria-expanded', 'true');
+      this.#updateListLabel();
       this.#frame = requestAnimationFrame(this.#follow);
       // The list is above everything else, so it has to go when the field is scrolled out of sight.
       this.#sight ??= globalThis.IntersectionObserver && new IntersectionObserver((entries) => {
@@ -1416,6 +1453,7 @@ export class DateShortcutInputElement extends BaseElement {
     this.#list.hidden = true;
     this.#input.setAttribute('aria-expanded', 'false');
     this.#input.removeAttribute('aria-activedescendant');
+    this.#updateListLabel();
     this.#render();
   }
 
@@ -1473,7 +1511,7 @@ export class DateShortcutInputElement extends BaseElement {
     const above = field.top - top - 2 * gap;
     const isAbove = list.offsetHeight > below && above > below;
     style.maxHeight = `${Math.max(isAbove ? above : below, 80)}px`;
-    const start = this.#field.dir === 'rtl' ? field.right - list.offsetWidth : field.left;
+    const start = getComputedStyle(this).direction === 'rtl' ? field.right - list.offsetWidth : field.left;
     style.left = `${Math.max(Math.min(start, windowWidth - list.offsetWidth - gap), gap)}px`;
     style.top = `${isAbove ? field.top - gap - list.offsetHeight : field.bottom + gap}px`;
     list.scrollTop = scrollTop;

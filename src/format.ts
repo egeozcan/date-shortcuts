@@ -127,7 +127,11 @@ export class Formatter {
     const isTimed = start.time !== null && end.time !== null;
     const minutes = (toMs(until) - toMs(start.date)) / 60_000;
     // "32 hours" says more than "1 day".
-    if (isTimed && minutes < 2880 && minutes !== 1440) return minutes % 60 === 0 ? this.unit(minutes / 60, 'hour') : this.unit(minutes, 'minute');
+    if (isTimed && minutes < 2880 && minutes !== 1440) {
+      const rest = minutes % 60;
+      // "90 minutes", but "8 hours 30 minutes".
+      return minutes > 120 || rest === 0 ? `${this.unit((minutes - rest) / 60, 'hour')}${rest === 0 ? '' : ` ${this.unit(rest, 'minute')}`}` : this.unit(minutes, 'minute');
+    }
     return this.unit(isTimed ? Math.round(minutes / 1440) : epochDayOf(end) - epochDayOf(start) + 1, 'day');
   }
 
