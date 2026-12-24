@@ -66,7 +66,7 @@ export const styles = /* css */ `
   [part=list] {
     display: grid; grid-template-columns: 1fr auto auto; align-content: start; column-gap: 1em;
     position: fixed; inset: auto; margin: 0; padding: 4px; overflow: auto; overscroll-behavior: contain;
-    max-inline-size: calc(100vw - 8px);
+    max-inline-size: calc(100vw - 8px); text-align: start; text-indent: 0; text-transform: none;
     background: var(--_background); color: var(--_text);
     border: 1px solid var(--_border); border-radius: var(--_radius);
     box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);

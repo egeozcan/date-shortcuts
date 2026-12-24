@@ -58,8 +58,13 @@ function isMismatch(result: unknown): boolean {
 const MAX_ENGINES = 20;
 const engines = new Map<string, DateShortcuts>();
 
-/** Engines keep nothing about a field, so all that have the same options can share one. */
-function engineFor(options: DateShortcutsOptions): DateShortcuts {
+/** Engines keep nothing about a field, so all that have the same options can share one, and its words with others. */
+function engineFor({ min, max, ...options }: DateShortcutsOptions): DateShortcuts {
+  const engine = engineWithoutLimits(options);
+  return min || max ? engine.with({ min, max }) : engine;
+}
+
+function engineWithoutLimits(options: DateShortcutsOptions): DateShortcuts {
   let isPlain = true;
   const key = JSON.stringify(options, (_, value: unknown) => {
     if (typeof value === 'function' || (typeof value === 'object' && value !== null && !isPlainObject(value))) isPlain = false;
@@ -155,11 +160,24 @@ export class DateShortcutInputElement extends BaseElement {
   /** All fields on the page, which follow its language together. */
   static readonly #connected = new Set<DateShortcutInputElement>();
   static #languages: MutationObserver | undefined;
+  static readonly #languageOptions = { subtree: true, attributes: true, attributeFilter: ['lang'] };
 
   /** On a page that was left open overnight, `min="today"` is another day. */
   static readonly #onReturn = (): void => {
-    for (const element of DateShortcutInputElement.#connected) if (element.#result) element.#validate();
+    for (const element of DateShortcutInputElement.#connected) {
+      if (!element.#result) continue;
+      element.#validate();
+      // "in 2 days" is "tomorrow" by now.
+      element.#render();
+    }
   };
+
+  /** Changes in a shadow tree do not reach the document. */
+  #watchHosts(): void {
+    for (let root = this.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
+      DateShortcutInputElement.#languages?.observe(root, DateShortcutInputElement.#languageOptions);
+    }
+  }
 
   static #watchLanguage(): void {
     if (this.#connected.size === 0) {
@@ -170,7 +188,7 @@ export class DateShortcutInputElement extends BaseElement {
       this.#languages = new MutationObserver(() => {
         for (const element of this.#connected) element.#languageChanged();
       });
-      this.#languages.observe(document, { subtree: true, attributes: true, attributeFilter: ['lang'] });
+      this.#languages.observe(document, this.#languageOptions);
       window.addEventListener('focus', this.#onReturn);
     }
   }
@@ -235,6 +253,7 @@ export class DateShortcutInputElement extends BaseElement {
   #placedAt = '';
   #frame = 0;
   #resizes: ResizeObserver | undefined;
+  #names: MutationObserver | undefined;
   #sight: IntersectionObserver | undefined;
   #form: HTMLFormElement | null = null;
   /** The message of `setCustomValidity`. */
@@ -303,6 +322,11 @@ export class DateShortcutInputElement extends BaseElement {
       // A committed date is replaced as a whole, not edited letter by letter.
       if (!this.#isEditing) this.#input.select();
     });
+    this.#input.addEventListener('mousedown', ({ detail }) => {
+      // The first click selected everything, and a double click only finds a word where nothing is selected.
+      const { selectionStart, selectionEnd, value } = this.#input;
+      if (detail === 2 && selectionStart === 0 && selectionEnd === value.length) this.#input.setSelectionRange(0, 0);
+    });
     this.#input.addEventListener('blur', () => {
       // Switching to another window is no reason to finish.
       if (root.activeElement === this.#input) return;
@@ -348,11 +372,13 @@ export class DateShortcutInputElement extends BaseElement {
     this.#resizes?.observe(this.#input);
     DateShortcutInputElement.#connected.add(this);
     DateShortcutInputElement.#watchLanguage();
+    this.#watchHosts();
   }
 
   disconnectedCallback(): void {
     this.#isReady = false;
     this.#resizes?.disconnect();
+    this.#names?.disconnect();
     DateShortcutInputElement.#connected.delete(this);
     DateShortcutInputElement.#watchLanguage();
     this.#close();
@@ -381,10 +407,7 @@ export class DateShortcutInputElement extends BaseElement {
       const days = iso.replace(/T[\d:]+/g, '');
       const [start = ''] = iso.split('/');
       // In another mode, keep as much as there is room for.
-      for (const text of [iso, days, start, start.slice(0, 10)]) {
-        this.#setFrom(text);
-        if (this.#result) break;
-      }
+      this.#setFrom([iso, days, start, start.slice(0, 10)].find((text) => this.#readValue(text)) ?? iso);
     } else {
       this.#setFrom(this.#isDirty ? this.#source : (this.getAttribute('value') ?? ''));
     }
@@ -475,10 +498,12 @@ export class DateShortcutInputElement extends BaseElement {
     const text = String(value ?? '');
     // Frameworks set the value they already have whenever they render, which must not disturb someone who is typing or
     // choosing, nor take away a text that is no date before it can be corrected.
-    const isActive = this.#isEditing || this.#isOpen;
-    if ((isActive || this.#rejected) && text === this.value) return;
-    if (isActive && text === this.#given) return;
+    if ((this.#isEditing || this.#isOpen) && text === this.#given) return;
     this.#given = text;
+    if (this.#isReady && (text === this.value || (this.#result && this.#readValue(text)?.iso === this.value))) {
+      this.#isDirty = true;
+      return;
+    }
     this.#isDirty = true;
     this.#isEarly = !this.#isReady;
     this.#setFrom(text);
@@ -876,24 +901,30 @@ export class DateShortcutInputElement extends BaseElement {
     for (const type of POINTER_EVENTS) window.removeEventListener(type, this.#onPointer, true);
   }
 
-  /** The text of the elements that an attribute refers to. The shadow tree cannot refer to them itself. */
-  #referenced(attribute: string): string {
+  /** The elements that an attribute refers to. The shadow tree cannot refer to them itself. */
+  #referenced(attribute: string): Element[] {
     const root = this.getRootNode() as Document | ShadowRoot;
     const ids = this.getAttribute(attribute)?.split(/\s+/) ?? [];
-    return ids.map((id) => (id && root.getElementById?.(id)?.textContent?.trim()) || '').filter(Boolean).join(' ');
+    return ids.map((id) => (id && root.getElementById?.(id)) || null).filter((element) => element !== null);
   }
 
   #updateLabel(): void {
-    this.#description.textContent = this.#referenced('aria-describedby');
-    const own = this.#referenced('aria-labelledby') || this.getAttribute('aria-label');
-    const labels = [...(this.#internals.labels ?? [])].map((label) => {
-      // A label that wraps the field contains nothing of its text, which lives in the shadow tree.
-      return (label.textContent ?? '').trim();
-    });
-    const name = own ?? labels.filter(Boolean).join(' ');
+    const textOf = (elements: readonly Node[]) => elements.map((element) => element.textContent?.trim()).filter(Boolean).join(' ');
+    const descriptions = this.#referenced('aria-describedby');
+    const names = this.#referenced('aria-labelledby');
+    // A label that wraps the field contains nothing of its text, which lives in the shadow tree.
+    const labels = [...(this.#internals.labels ?? [])];
+    write(this.#description, textOf(descriptions));
+    const name = textOf(names) || (this.getAttribute('aria-label') ?? textOf(labels));
     for (const element of [this.#input, this.#list]) {
       if (name) element.setAttribute('aria-label', name);
       else element.removeAttribute('aria-label');
+    }
+    // A page that is translated changes its labels.
+    this.#names?.disconnect();
+    for (const element of [...descriptions, ...names, ...labels]) {
+      this.#names ??= new MutationObserver(() => this.#updateLabel());
+      this.#names.observe(element, { subtree: true, childList: true, characterData: true });
     }
   }
 
@@ -1151,9 +1182,9 @@ export class DateShortcutInputElement extends BaseElement {
           this.#commit(this.#suggestions[this.#active]!.result);
         } else if (this.#isEditing) {
           event.preventDefault();
-          // Nothing was understood, but something similar was found. A second Enter takes it.
+          // Nothing was understood, but something similar was found. A second Enter takes it, and nothing else does.
           const isTypo = this.#draft instanceof DateShortcutError && UNFINISHED.has(this.#draft.code);
-          if (this.#isOpen && isTypo) this.#choose(0);
+          if (this.#isOpen && isTypo) this.#activate(0);
           else this.#commitText();
         } else {
           this.#close();
@@ -1174,6 +1205,7 @@ export class DateShortcutInputElement extends BaseElement {
           this.#rejected = null;
           this.#isEditing = false;
           this.#input.value = this.#result ? this.dates.format(this.#result) : '';
+          this.#input.select();
           this.#afterChange();
         } else {
           return;

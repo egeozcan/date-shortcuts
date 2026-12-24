@@ -42,13 +42,15 @@ export type Meaning =
   | { type: 'relative'; value: Relative; coming?: true; rolling?: true }
   | { type: 'ago' }
   /** `suffix` words only come after an amount: "3 days later". `later` ones do not say "from now". */
-  | { type: 'in'; suffix?: true; later?: true }
+  | { type: 'in'; suffix?: true; later?: true; within?: true }
   | { type: 'before' }
   /** "2 weeks starting Monday". */
   | { type: 'starting' }
   /** `from` is set if the word also begins a range: "Friday from 2 to 4". */
   | { type: 'after'; from?: true }
   | { type: 'edge'; edge: Edge }
+  /** "the first half of June". `unit` is set if the word says which half: "quinzaine", "Halbjahr". */
+  | { type: 'half'; unit?: 'month' | 'year' }
   /** An edge and its period in one word: "eom". */
   | { type: 'periodEdge'; edge: Edge; unit: Unit }
   /** `part` is set for the parts of the day that an hour can go with: "9 in the evening". Noon and midnight are `twelve`. */
@@ -92,6 +94,8 @@ export interface Vocabulary {
   shortOrder: 'dmy' | 'mdy';
   /** What stands between the numbers of such a date: "/", "." or "-". */
   separator: string;
+  /** What stands before the fraction of a number. */
+  decimal: string;
   /** Whether a dot follows the year: "1. lipnja 2024." */
   yearDot: boolean;
 }
@@ -100,7 +104,7 @@ export interface Vocabulary {
 const PARTS = new Set<DayPart>(['morning', 'afternoon', 'evening', 'night']);
 
 /** Abbreviations that work in every language. */
-const UNIVERSAL: Record<string, Meaning> = {
+export const UNIVERSAL: Record<string, Meaning> = {
   sow: { type: 'periodEdge', edge: 'start', unit: 'week' },
   eow: { type: 'periodEdge', edge: 'end', unit: 'week' },
   som: { type: 'periodEdge', edge: 'start', unit: 'month' },
@@ -188,14 +192,18 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.after, (form) => ({ type: 'after', ...(froms.has(form) && { from: true }) }));
   add(words.starting, { type: 'starting' });
   add(words.ago, { type: 'ago' });
-  add(words.in, { type: 'in' });
+  const withins = folded(words.within);
+  add(words.in, (form) => ({ type: 'in', ...(withins.has(form) && { within: true }) }));
   const nows = [...folded(words.now)];
   add(words.later, (form) => ({
-    type: 'in', suffix: true, ...(!nows.some((now) => form.split(' ').includes(now)) && { later: true }),
+    type: 'in', suffix: true, ...(withins.has(form) && { within: true }), ...(!nows.some((now) => form.split(' ').includes(now)) && { later: true }),
   }));
   add(words.start, { type: 'edge', edge: 'start' });
   add(words.middle, { type: 'edge', edge: 'middle' });
   add(words.end, { type: 'edge', edge: 'end' });
+  add(words.half, { type: 'half' });
+  add(words.halfMonth, { type: 'half', unit: 'month' });
+  add(words.halfYear, { type: 'half', unit: 'year' });
   const weekdays = folded(...locale.weekdays);
   locale.ordinals.forEach((names, i) =>
     add(names, (form) => ({ type: 'ordinal', value: i + 1, ...(weekdays.has(form) && { weekday: true }) })),
@@ -211,12 +219,13 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.since, { type: 'since' });
   add(words.until, { type: 'until' });
   add(words.from, { type: 'from' });
-  add(words.and, { type: 'and' });
+  const ands = words.and && [...words.and, '&'];
+  add(ands, { type: 'and' });
   add(words.to, (form) => ({ type: 'to', ...(form.startsWith("'") && { isEnding: true }) }));
   const tos = folded(words.to);
   add(words.at, (form) => ({ type: 'filler', at: true, ...(tos.has(form) && { to: true }) }));
   add(words.on, { type: 'filler', on: true });
-  add(words.and, { type: 'filler', and: true });
+  add(ands, { type: 'filler', and: true });
   const ons = folded(words.on);
   add(words.filler?.filter((word) => !ons.has(fold(word))), { type: 'filler' });
   for (const [word, meaning] of Object.entries(UNIVERSAL)) add([word], meaning);
@@ -248,16 +257,21 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     ordinalDot: locale.ordinalDot,
     order: locale.order,
     separator: dateSeparator(locale.tag),
+    decimal: decimalSeparator(locale.tag),
     yearDot: hasYearDot(locale.tag),
     shortOrder: locale.order === 'ymd' ? (isDayFirst(locale.tag) ? 'dmy' : 'mdy') : locale.order,
   };
 }
 
-/** The words that only stand behind the bar in "{day|days}". */
+function decimalSeparator(tag: string): string {
+  return new Intl.NumberFormat(tag, { numberingSystem: 'latn' }).formatToParts(0.5).find(({ type }) => type === 'decimal')?.value ?? '.';
+}
+
+/** The words that only stand behind a bar in "{day|days}". */
 function pluralsOf(phrases: readonly string[]): Set<string> {
   const pairs = phrases.flatMap((phrase) => [...phrase.matchAll(/\{([^|{}]+)\|([^{}]+)\}/g)]);
   const singulars = new Set(pairs.map(([, one]) => fold(one!)));
-  return new Set(pairs.map(([, , other]) => fold(other!)).filter((form) => !singulars.has(form)));
+  return new Set(pairs.flatMap(([, , others]) => others!.split('|').map(fold)).filter((form) => !singulars.has(form)));
 }
 
 /** What Intl puts between the parts of a date, so that it can be read back: "1 januari 2024 kl. 17:05". */

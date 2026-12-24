@@ -403,6 +403,53 @@ describe('guesses', () => {
   });
 });
 
+describe('a guess that Enter has highlighted', () => {
+  it('is not taken by clicking elsewhere either', async () => {
+    await open('<date-shortcut-input></date-shortcut-input><p style="margin-top: 400px">text</p>');
+    await field().click();
+    await page.keyboard.type('tommorow');
+    await page.keyboard.press('Enter');
+    expect(await field().getAttribute('aria-activedescendant')).toBe('option-0');
+    await page.locator('p').click();
+    expect(await value()).toBe('');
+    expect(await message()).toBe('This is not a date.');
+  });
+});
+
+describe('the selection', () => {
+  const selected = () => field().evaluate((element) => {
+    const { value, selectionStart, selectionEnd } = element as HTMLInputElement;
+    return value.slice(selectionStart!, selectionEnd!);
+  });
+
+  it('is the whole date after a click, and one word after a double click', async () => {
+    await open('<date-shortcut-input value="2024-05-24"></date-shortcut-input><input>');
+    const x = await host().evaluate((element) => {
+      const input = element.shadowRoot!.querySelector('input')!;
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = getComputedStyle(input).font;
+      return parseFloat(getComputedStyle(input).paddingLeft) + context.measureText('Fri, May 2').width;
+    });
+    await field().dblclick({ position: { x, y: 10 } });
+    expect(await selected()).toBe('24');
+    await page.locator('body > input').click();
+    await page.waitForTimeout(600);
+    await field().click({ position: { x, y: 10 } });
+    expect(await selected()).toBe('Fri, May 24, 2024');
+  });
+
+  it('is the whole date again after Escape has brought it back', async () => {
+    await open('<date-shortcut-input value="2024-05-24"></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type('nonsense');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    expect(await selected()).toBe('Fri, May 24, 2024');
+    await page.keyboard.type('tom');
+    expect(await field().inputValue()).toBe('tom');
+  });
+});
+
 describe('a click after a mistake', () => {
   it('does not wait for the release of the right button', async () => {
     await open('<date-shortcut-input></date-shortcut-input><p style="padding: 40px">text</p><input id="next">');
@@ -940,6 +987,27 @@ describe('a framework that sets the value again and again', () => {
 
   });
 
+  it('leaves the caret, the message and what was announced alone', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    const announced = () => host().locator('[part=status]').textContent();
+    await field().fill('fri');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Home');
+    for (const same of ['2024-05-17', 'friday']) {
+      await set({ value: same });
+      expect(await announced()).toBe('Fri, May 17, 2024');
+      expect(await field().evaluate((element) => (element as HTMLInputElement).selectionEnd)).toBe(0);
+    }
+    await host().evaluate((element) => {
+      const field = element as DateShortcutInputElement;
+      field.setCustomValidity('Taken');
+      field.blur();
+      field.reportValidity();
+      field.value = '2024-05-17';
+    });
+    expect(await message()).toBe('Taken');
+  });
+
   it('may keep a shortcut as its state', async () => {
     await open('<date-shortcut-input></date-shortcut-input>');
     await set({ value: 'today' });
@@ -1036,6 +1104,16 @@ describe('a narrow field', () => {
 });
 
 describe('the list', () => {
+  it('does not look like the text around the field', async () => {
+    await open('<div style="text-align: right; text-indent: 50px; text-transform: uppercase"><date-shortcut-input></date-shortcut-input></div>');
+    await field().click();
+    const styles = await options().first().evaluate((element) => {
+      const { textAlign, textIndent, textTransform } = getComputedStyle(element);
+      return [textAlign, textIndent, textTransform];
+    });
+    expect(styles).toEqual(['start', '0px', 'none']);
+  });
+
   it('shows the phrases on a small screen too', async () => {
     await open('<date-shortcut-input mode="range"></date-shortcut-input>', { viewport: { width: 320, height: 700 } });
     await field().click();
@@ -1320,6 +1398,53 @@ describe('a page that changes around the field', () => {
     await page.clock.setFixedTime(new Date('2024-05-16T10:00:00Z'));
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     expect(await isValid()).toBe(false);
+  });
+
+  it('says how far away the date is on that day', async () => {
+    await open('<date-shortcut-input value="2024-05-17"></date-shortcut-input>');
+    const hint = () => host().locator('[part=hint]').textContent();
+    expect(await hint()).toBe('in 2 days');
+    await page.clock.setFixedTime(new Date('2024-05-16T10:00:00Z'));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    expect(await hint()).toBe('tomorrow');
+  });
+
+  it('follows the text of its labels', async () => {
+    await open('<label for="a">Due</label><p id="help">Any day</p><date-shortcut-input id="a" aria-describedby="help"></date-shortcut-input>');
+    expect(await field().getAttribute('aria-label')).toBe('Due');
+    await page.evaluate(() => {
+      document.querySelector('label')!.textContent = 'Fällig';
+      document.querySelector('#help')!.firstChild!.nodeValue = 'Irgendein Tag';
+    });
+    await expect.poll(() => field().getAttribute('aria-label')).toBe('Fällig');
+    expect(await host().locator('[part=description]').textContent()).toBe('Irgendein Tag');
+  });
+
+  it('follows the language of the shadow tree that it is in', async () => {
+    await open('<div id="outer"></div>');
+    const read = await page.evaluate(async () => {
+      const root = document.querySelector('#outer')!.attachShadow({ mode: 'open' });
+      root.innerHTML = '<section lang="de"><date-shortcut-input value="2024-05-17"></date-shortcut-input></section>';
+      const text = () => root.querySelector('date-shortcut-input')!.shadowRoot!.querySelector('input')!.value;
+      const before = text();
+      root.querySelector('section')!.lang = 'fr';
+      await new Promise((resolve) => setTimeout(resolve));
+      return [before, text()];
+    });
+    expect(read).toEqual(['Fr., 17. Mai 2024', 'ven. 17 mai 2024']);
+  });
+
+  it('keeps as much of the value as another mode has room for, without a warning', async () => {
+    await open('<date-shortcut-input mode="datetime-range" value="2024-05-17T09:00/2024-05-18T17:00"></date-shortcut-input>');
+    const warnings: string[] = [];
+    page.on('console', (entry) => warnings.push(entry.text()));
+    const values: string[] = [];
+    for (const mode of ['range', 'datetime', 'date'] as const) {
+      await set({ mode });
+      values.push(await value());
+    }
+    expect(values).toEqual(['2024-05-17/2024-05-18', '2024-05-17T00:00', '2024-05-17']);
+    expect(warnings).toEqual([]);
   });
 
   it('closes the list when Enter sends the form', async () => {

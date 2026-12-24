@@ -67,7 +67,7 @@ const DATES: Record<string, Record<string, string>> = {
   tr: {
     '1 saat 30 dakika sonra': '2024-05-15T11:30', '1 saat 30 dakika önce': '2024-05-15T08:30',
     '1 buçuk saat sonra': '2024-05-15T11:30', 'bir buçuk saat sonra': '2024-05-15T11:30', "pazartesi 10'da": '2024-05-20T10:00',
-    "cuma 7'de": '2024-05-17T07:00', 'pazartesiden itibaren': 'unknown_word', 'hafta sonunda': '2024-05-18',
+    "cuma 7'de": '2024-05-17T07:00', 'pazartesiden itibaren': 'syntax', 'pazartesiden itibaren 2 hafta': '2024-06-03', 'hafta sonunda': '2024-05-18',
     'akşam 7 buçukta': '2024-05-15T19:30', "haziranın 15'i": '2024-06-15', "ayın 3'ünde": '2024-05-03',
     'mayısın sonu': '2024-05-31', 'otuz mayıs': '2024-05-30', 'evvelki gün': '2024-05-13',
     'çeyrek saat sonra': '2024-05-15T10:15', '20 mayıs haftası': '2024-05-20', "15 Mayıs'ta": '2024-05-15',

@@ -9,7 +9,7 @@ import { Formatter, toDateResult, toMs } from './format';
 import { MAX_STEPS } from './grammar';
 import { lex, type Lexeme } from './lexer';
 import { regionalize, type DayPart, type Locale } from './locale';
-import { isSplitRange, readDate, readRange, type RangeReading, type ReadOptions } from './read';
+import { isSplitRange, readDate, readRange, type RangeReading, type Reading, type ReadOptions } from './read';
 import { Suggester, type Session } from './suggest';
 import type {
   DateResult, DateShortcuts, DateShortcutsOptions, FormatOptions, ParseResult, RangeResult, SuggestOptions, Suggestion,
@@ -62,6 +62,9 @@ function createCalendar({ weekend = [6, 0], holidays }: DateShortcutsOptions): W
   return { weekend: days, isHoliday: (day) => dates.has(day) };
 }
 
+/** Options that change neither the words nor the way dates are written. */
+const LIGHT: ReadonlySet<string> = new Set<keyof DateShortcutsOptions>(['min', 'max', 'allowTime', 'checkWeekday']);
+
 const METHODS = ['parse', 'safeParse', 'parseRange', 'safeParseRange', 'suggest', 'suggestRange', 'format', 'hint', 'with'] as const;
 
 class Engine implements DateShortcuts {
@@ -84,6 +87,8 @@ class Engine implements DateShortcuts {
   constructor(
     options: DateShortcutsOptions,
     private readonly resolveLocale: LocaleResolver,
+    /** An engine with the same words, which need not be prepared again. */
+    base?: Engine,
   ) {
     // Frameworks and JSON have null where nothing is set.
     options = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== null && value !== undefined));
@@ -115,16 +120,16 @@ class Engine implements DateShortcuts {
     if (!this.allowTime && this.defaultTime !== null) {
       throw new RangeError('defaultTime: has no use when allowTime is false.');
     }
-    this.vocabulary = createVocabulary(locale, shortcuts, times);
-    this.formatter = new Formatter(locale, (text) => {
+    this.vocabulary = base?.vocabulary ?? createVocabulary(locale, shortcuts, times);
+    this.formatter = base?.formatter ?? new Formatter(locale, (text) => {
       const reading = attempt(() => this.readAnything(text));
       return reading.ok ? toDateResult(reading.value.start, 'minute', this.timeZone).iso : null;
     });
-    this.suggester = new Suggester(locale, this.vocabulary, Object.keys(shortcuts));
+    this.suggester = base?.suggester ?? new Suggester(locale, this.vocabulary, Object.keys(shortcuts));
 
     // Mistakes in the options should surface here, not when the first user types something.
     const context = this.context();
-    for (const [name, value] of Object.entries({ ...locale.shortcuts, ...shortcuts })) {
+    for (const [name, value] of base ? [] : Object.entries({ ...locale.shortcuts, ...shortcuts })) {
       if (typeof value !== 'string') continue;
       // Those of a locale can be parts of a phrase, so only their words are checked.
       const reading = attempt<unknown>(() => (name in shortcuts ? this.readAnything(name) : this.lex(name, context)));
@@ -163,8 +168,8 @@ class Engine implements DateShortcuts {
 
   private readOptions(input: string, allowTime = this.allowTime): ReadOptions {
     const { order, shortOrder } = this.vocabulary;
-    const { hour12 } = this.locale;
-    return { input, order, shortOrder, hour12, allowTime, isPast: this.prefer === 'past', budget: { steps: MAX_STEPS } };
+    const { hour12, bareHours } = this.locale;
+    return { input, order, shortOrder, hour12, bareHours, allowTime, isPast: this.prefer === 'past', budget: { steps: MAX_STEPS } };
   }
 
   /** Reads a date or a range, whatever the options allow. */
@@ -207,6 +212,16 @@ class Engine implements DateShortcuts {
     return this.limits;
   }
 
+  /** Where the future is out of reach, "this week" ends today, and where the past is, it starts today. */
+  private clamp(reading: RangeReading | Reading, context: Context): void {
+    const { today } = context;
+    if (!('precision' in reading) || reading.precision === 'day' || reading.precision === 'minute') return;
+    const { min, max } = this.limitsAt(context);
+    if (reading.start.day > today || reading.end.day < today) return;
+    if (min?.day === today && reading.start.day < today) reading.start = min;
+    if (max?.day === today && reading.end.day > today) reading.end = max;
+  }
+
   private checkLimits({ start, end }: RangeReading, context: Context, input: string): void {
     const below = (point: Point, limit: Point) =>
       limit.seconds === null ? point.day < limit.day : endInstant(point, context) < limit.instant;
@@ -232,7 +247,8 @@ class Engine implements DateShortcuts {
       // "mon - fri" is not nonsense, it is just not a single date.
       const canBeRange = !['unknown_word', 'too_early', 'too_late', 'out_of_range'].includes(error.code);
       const range = canBeRange ? attempt(() => this.rangeAt(input, context)) : null;
-      if (range?.ok) throw unexpectedRange(input);
+      const isOutside = range?.ok === false && ['too_early', 'too_late', 'time_not_allowed'].includes(range.error.code);
+      if (range?.ok || (isOutside && error.code !== range.error.code)) throw unexpectedRange(input);
       // "June 1 - 31" says more about what is wrong as a range.
       if (range && error.code === 'syntax' && range.error.code === 'invalid_date') throw range.error;
       throw error;
@@ -244,49 +260,60 @@ class Engine implements DateShortcuts {
   }
 
   /**
-   * Where only the past is allowed, "March" is the last one, whatever `prefer` says, and the other way around. With
-   * limits on both sides of today, a date outside of them is a mistake.
+   * Where only the past is allowed, "March" is the last one, whatever `prefer` says, and the other way around. The
+   * same goes for "March" if the limits leave only one, or are far away.
    */
-  private withinLimits<T>(context: Context, read: (context: Context) => T): T {
+  private withinLimits<T extends DateResult | RangeResult>(context: Context, read: (context: Context, isFree?: boolean) => T): T {
     try {
       return read(context);
     } catch (error) {
       if (!(error instanceof DateShortcutError)) throw error;
       const { min, max } = this.limitsAt(context);
-      const isPast = error.code === 'too_late' && max !== null && max.day <= context.today;
-      const isFuture = error.code === 'too_early' && min !== null && min.day >= context.today;
+      const isPast = error.code === 'too_late' && max !== null && (min !== null || max.day <= context.today);
+      const isFuture = error.code === 'too_early' && min !== null && (max !== null || min.day >= context.today);
       const prefer = isPast ? 'past' : isFuture ? 'future' : context.prefer;
-      if (prefer === context.prefer || context.prefer === 'current') throw error;
-      const other = attempt(() => read({ ...context, prefer }));
-      if (!other.ok) throw error;
-      return other.value;
+      if (context.prefer === 'current') throw error;
+      if (prefer !== context.prefer) {
+        const other = attempt(() => read({ ...context, prefer }));
+        if (other.ok) return other.value;
+      }
+      // In a form about next year, "May 17" is the one of that year, but "Friday" is not the first one in January.
+      const anchor = isFuture ? min : isPast ? max : null;
+      if (!anchor) throw error;
+      const [near, far] = [attempt(() => read(context, true)), attempt(() => read({ ...context, prefer, anchor }))];
+      const days = (value: DateResult | RangeResult) => value.iso.replace(/\d{4}-/g, '');
+      if (!near.ok || !far.ok || days(near.value) !== days(far.value)) throw error;
+      return far.value;
     }
   }
 
   private dateAt(input: string, context: Context): DateResult {
-    return this.withinLimits(context, (preferred) => this.readDateAt(input, preferred));
+    return this.withinLimits(context, (preferred, isFree) => this.readDateAt(input, preferred, isFree));
   }
 
   private rangeAt(input: string, context: Context): RangeResult {
-    return this.withinLimits(context, (preferred) => this.readRangeAt(input, preferred));
+    return this.withinLimits(context, (preferred, isFree) => this.readRangeAt(input, preferred, isFree));
   }
 
-  private readDateAt(input: string, context: Context): DateResult {
+  private readDateAt(input: string, context: Context, isFree = false): DateResult {
     const lexemes = this.lex(input, context);
     if (isSplitRange(lexemes, context, this.readOptions(input))) throw unexpectedRange(input);
     const reading = readDate(lexemes, { context }, this.readOptions(input));
     if (reading instanceof DateShortcutError) throw reading;
     if (reading.isSpan) throw unexpectedRange(input);
     const point = reading.after ?? reading.start;
-    this.checkLimits({ start: point, end: point }, context, input);
+    if (!isFree) this.checkLimits({ start: point, end: point }, context, input);
     return toDateResult(point, reading.precision, this.timeZone);
   }
 
-  private readRangeAt(input: string, context: Context): RangeResult {
+  private readRangeAt(input: string, context: Context, isFree = false): RangeResult {
     // A default time is meant for appointments; a range of days covers them from start to end.
     const reading = readRange(this.lex(input, context), { ...context, defaultTime: null }, this.readOptions(input));
     if (reading instanceof DateShortcutError) throw reading;
-    this.checkLimits(reading, context, input);
+    if (!isFree) {
+      this.clamp(reading, context);
+      this.checkLimits(reading, context, input);
+    }
     const precision = (point: Point) => (point.seconds === null ? 'day' : 'minute');
     const start = toDateResult(reading.start, precision(reading.start), this.timeZone);
     const end = toDateResult(reading.end, precision(reading.end), this.timeZone);
@@ -358,7 +385,8 @@ class Engine implements DateShortcuts {
   }
 
   with(options: DateShortcutsOptions): DateShortcuts {
-    return new Engine({ ...this.options, ...options }, this.resolveLocale);
+    const isLight = Object.keys(options).every((name) => LIGHT.has(name));
+    return new Engine({ ...this.options, ...options }, this.resolveLocale, isLight ? this : undefined);
   }
 }
 

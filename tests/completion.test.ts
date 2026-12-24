@@ -23,11 +23,32 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['en', 'third t', ['third tuesday of next month', 'third thursday of next month']], ['en', 'q', ['q1', 'q2', 'q3', 'q4']],
   ['en', 'start of the ', ['start of the month', 'start of the week']], ['de', 'erster Montag des ', ['erster Montag des Monats']],
   ['es-MX', 'mañana a las 9', ['mañana a las 9am']], ['pt', 'dia 15 do ', ['dia 15 do mês']],
+  ['en', 'this w', ['this week', 'this weekend']], ['en', 'eo', ['eow', 'eom', 'eoy']], ['en', 'the last of ', ['the last of the month']],
+  ['en', 'first monday of ', ['first monday of May', 'first monday of June']], ['en', 'wed, may 2', ['wed, may 22', 'wed, may 29']],
+  ['en', 'lst week', ['last week']], ['en', 'this wek', ['this week']],
+  // Counting on from a day, or within a span.
+  ['es', 'dentro de 3', ['dentro de 3 días', 'dentro de 3 semanas', 'dentro de 3 meses']], ['es', 'dentro de dos ', ['dentro de dos días']],
+  ['es', '3 días después del v', ['3 días después del viernes']], ['es', '2 semanas a partir del l', ['2 semanas a partir del lunes']],
+  ['pt', 'dentro de 3 ', ['dentro de 3 dias', 'dentro de 3 semanas']], ['fr', '3 jours après v', ['3 jours après vendredi']],
+  ['de', '3 Tage vor F', ['3 Tage vor Freitag']], ['it', '3 giorni dopo v', ['3 giorni dopo venerdì']],
+  ['de', 'Mitte n', ['Mitte nächster Woche', 'Mitte nächsten Monats']],
   // Something else that four digits can be, and a word that lacks a letter.
   ['en', '0930', ['0930', '09:30']], ['en', 'tody', ['today']],
 ];
 
 const RANGES: typeof DATES = [
+  ['en', 'from tom', ['from tomorrow to Friday']], ['en', 'from j', ['from june to July']], ['en', 'week to', ['week to date']],
+  ['en', '9 - ', ['9 - 5pm', '9 - tomorrow']], ['en', '9-5 f', ['9-5 friday']], ['en', '10pm - 2am f', ['10pm - 2am friday']],
+  ['en', 'first h', ['first half of May', 'first half of the year']],
+  ['pt', 'de junho a ', ['de junho a julho', 'de junho a agosto']], ['pt', 'de junho a agost', ['de junho a agosto']],
+  ['pt', 'de segunda a ', ['de segunda a sexta-feira']], ['pt', 'de hoje a s', ['de hoje a sexta-feira', 'de hoje a sábado']],
+  ['pt', '1/6 a ', ['1/6 a sexta-feira']], ['pt', 'até o dia ', ['até o dia 1 de maio']], ['pt', 'nos últimos ', ['nos últimos 2 dias']],
+  ['de', 'in den letzten ', ['in den letzten 2 Tagen', 'in den letzten 2 Wochen']], ['de', 'in den letzten 7 ', ['in den letzten 7 Tagen']],
+  ['de', 'seit dem ', ['seit dem 1. Juni']], ['de', 'vom 1.6. ', ['vom 1.6.', 'vom 1.6. bis Freitag']], ['de', '1.6.-', ['1.6.-Freitag']],
+  ['es', 'entre el lunes ', ['entre el lunes y viernes']], ['es', 'primera q', ['primera quincena de mayo']],
+  ['fr', 'entre le ', ['entre le vendredi et samedi', 'entre le lundi et le vendredi']], ['fr', 'dans les 7 ', ['dans les 7', 'dans les 7 prochains jours']],
+  ['fr', 'du 1er juin ', ['du 1er juin', 'du 1er juin au vendredi']], ['fr', 'première q', ['première quinzaine de mai']],
+  ['it', 'negli ultimi 7 ', ['negli ultimi 7 giorni']], ['nl', 'laatste 7 ', ['laatste 7 dagen']], ['tr', 'önümüzdeki 2 ', ['önümüzdeki 2 gün']],
   ['en', 'may 1 - ', ['may 1 - today', 'may 1 - tomorrow', 'may 1 - Friday']], ['en', 'last 24 ho', ['last 24 hours']],
   ['en', 'today u', ['today until tomorrow', 'today until Friday']], ['en', 'past ', ['past week', 'past month', 'past year']],
   ['en', 'rest of ', ['rest of the week']], ['en', 'from june 5 ', ['from june 5 to next month']],

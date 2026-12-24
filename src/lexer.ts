@@ -58,6 +58,11 @@ const COMMA_CLOCK = /^(\d{1,2}),([0-5]\d)(?![\d,])/;
 const COMMAS = ',\u060c\u3001\uff0c\u1363()!?;\u00a1\u00bf';
 const DECIMAL = /^(\d{1,3})[.,](\d{1,2})(?= ?\p{L})/u;
 
+/** "1,000 days" and "1.500 Tage". What the comma and the dot stand for depends on the language. */
+const GROUPED = /^(\d{1,3})([., ])(\d{3})(?= ?\p{L})/u;
+/** "in .5 hours". */
+const FRACTION = /^\.\d{1,2}(?= ?\p{L})/u;
+
 function number(digits: string): Meaning {
   return { type: 'number', value: Number(digits), digits };
 }
@@ -206,6 +211,14 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
   }
   // The comma in "dec 25,5pm" only separates.
   const split = (match: RegExpExecArray): Meaning[] => [number(match[1]!), number(match[2]!)];
+  match = GROUPED.exec(rest);
+  if (match && isUnit(/^ ?(\p{L}+)/u.exec(rest.slice(match[0].length))![1]!, vocabulary)) {
+    const [text, thousands, separator, hundreds] = match as unknown as [string, string, string, string];
+    if (separator === ' ' ? vocabulary.decimal === ',' : true) {
+      const value = Number(separator === vocabulary.decimal ? `${thousands}.${hundreds}` : thousands + hundreds);
+      return { length: text.length, readings: [[{ type: 'number', value, digits: '' }]] };
+    }
+  }
   match = DECIMAL.exec(rest);
   const time = COMMA_CLOCK.exec(rest);
   const clocks: Meaning[][] = time ? [[{ ...clock(time[1]!, time[2]!), comma: true }]] : [];
@@ -298,7 +311,13 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
       // "3 days from now" is one word, but "from now until 5pm" is not.
       const isMisplaced = lexemes.length === 0 && phrase.includes(' ') && meanings?.every((meaning) => meaning.type === 'in' && meaning.suffix);
       if (meanings && !isMisplaced) {
-        push(length, meanings.map((meaning) => [meaning]));
+        const readings = meanings.map((meaning) => [meaning]);
+        // "2a" is Monday in Portuguese and, in "há 2a", two years.
+        const [, digits, letter] = /^(\d)(\p{L})$/u.exec(phrase) ?? [];
+        const after = vocabulary.phrases.get(/^ (\p{L}+)/u.exec(text.slice(position + length))?.[1] ?? '') ?? [];
+        const isAmount = [...(lexemes.at(-1)?.readings ?? []).map(([first]) => first!), ...after].some(({ type }) => ['sign', 'in', 'ago'].includes(type));
+        const units = letter && isAmount ? (vocabulary.phrases.get(letter) ?? []).filter(({ type }) => type === 'unit') : [];
+        push(length, [...readings, ...units.map((unit) => [number(digits!), unit])]);
         found = true;
         break;
       }
@@ -319,6 +338,9 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
       push(3, [[{ type: 'shortYear', year: Number(rest.slice(1, 3)) }]]);
     } else if (SEPARATOR.test(rest)) {
       push(/^\.*/.exec(rest)![0].length || 1, [[{ type: 'to' }]], true);
+    } else if ((spaced || lexemes.length === 0) && FRACTION.test(rest)) {
+      const [digits] = FRACTION.exec(rest)!;
+      push(digits.length, [[{ type: 'number', value: Number(digits), digits: '' }]]);
     } else if (SNAP.test(rest)) {
       push(1, [[{ type: 'snap' }]]);
     } else if (char === '.' || COMMAS.includes(char)) {
@@ -351,7 +373,8 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     try {
       inner = lex(String(expansion), options, depth + 1);
     } catch (error) {
-      if (!(error instanceof DateShortcutError)) throw error;
+      // The message names the shortcut that was typed, and not every one on the way to the mistake.
+      if (!(error instanceof DateShortcutError) || depth > 0) throw error;
       // The position in the expansion means nothing in the input.
       throw new DateShortcutError(error.code, `The shortcut "${name}" stands for "${expansion}": ${error.message}`, input);
     }

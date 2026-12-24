@@ -68,7 +68,7 @@ const MAX_WORKDAYS = 20_000;
 const MAX_AMOUNT = 10_000_000;
 const DAY_SECONDS = 86_400;
 /** How far away the day in "Fri 17" may be if the 17 can be an hour as well. */
-const NEAR_DAYS = 35;
+export const NEAR_DAYS = 35;
 
 interface Base {
   day: EpochDay;
@@ -87,6 +87,30 @@ const SIGNATURE: readonly [keyof Expression, string][] = [
 
 /** Returns null when the fields do not add up to a date, so the next reading gets its chance. */
 export function evaluate(e: Expression, context: Context): Evaluation | null {
+  const result = evaluateFrom(e, context);
+  if (!result || !canHaveBegun(e) || (context.prefer !== 'future' && !(context.prefer === 'past' && e.weekOf))) return result;
+  // On May 15, "week of May 13" and "30 days starting May 1" are not over yet, although May 13 and May 1 are. "3 weeks
+  // after May 1" is even still to come.
+  const reference = context.anchor?.day ?? context.today;
+  const isFuture = context.prefer === 'future';
+  try {
+    const other = evaluateFrom(e, { ...context, prefer: isFuture ? 'past' : 'future' });
+    if (other && (isFuture ? result.start.day > reference && other.end.day >= reference : other.start.day <= reference)) return other;
+  } catch (error) {
+    if (!(error instanceof EvaluationError)) throw error;
+  }
+  return result;
+}
+
+/** True for a date that comes every year or month, with something that reaches into the time after it. */
+function canHaveBegun(e: Expression): boolean {
+  if (e.year !== undefined || e.period || e.yearly !== undefined || e.weekday !== undefined) return false;
+  if (e.day === undefined && e.month === undefined && e.quarter === undefined && e.week === undefined) return false;
+  const isLater = [...e.operations, ...e.deferred].some((operation) => operation.type === 'shift' && operation.amount > 0);
+  return e.weekOf === true || e.lasting !== undefined || isLater;
+}
+
+function evaluateFrom(e: Expression, context: Context): Evaluation | null {
   const { today } = context;
   if (context.ignoresWeekday && e.day !== undefined && e.month !== undefined) {
     const { weekday, weekdayRelative, ...date } = e;
@@ -98,7 +122,7 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
 
   // "month" alone says nothing, but "15th of the month" and "first of the year" do.
   const isNamed = e.day !== undefined && e.month === undefined;
-  if (e.period?.bare && !isNamed && !e.slice && !e.operations.some(refersToPeriod)) return null;
+  if (e.period?.bare && !isNamed && !e.slice && !e.half && !e.operations.some(refersToPeriod)) return null;
 
   if (e.instant !== undefined) return evaluateInstant(e, context);
 
@@ -112,6 +136,16 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
   checkRange(base.day);
   if (base.end !== undefined) checkRange(base.end);
 
+  // "first Monday of June 5" leaves something over, and "first Monday of next Friday" says nothing.
+  const isDay = (e.day !== undefined && e.month !== undefined) || e.weekday !== undefined || e.now;
+  if (isDay && e.operations.some(({ type }) => type === 'nth')) return null;
+
+  if (e.half) {
+    const isWhole = e.operations.length + e.deferred.length === 0 && !e.time && !e.endOfDay && !e.slice && !e.weekOf && !e.lasting;
+    const unit = signature === '' ? e.half.unit : base.unit;
+    if (!isWhole || !unit || unit === 'weekend' || base.exact || (e.half.unit && e.half.unit !== unit)) return null;
+    return evaluateHalf(e.half.isFirst, unit, base.day, context);
+  }
   if (e.slice || e.weekOf || e.lasting) {
     if (signature === '' || e.operations.length + e.deferred.length > 0 || e.time || e.endOfDay || base.end !== undefined || base.exact) return null;
     if (e.lasting) return e.slice ? null : evaluateLasting(e.lasting, e.isPeriod === true, base, context);
@@ -235,6 +269,16 @@ function evaluateSlice(
   return { start: pointOn(start, null, context), end: pointOn(end, null, context), precision: 'day', isSpan: true };
 }
 
+/** "first half of June": 15 days, and "second half of the year": six months. */
+function evaluateHalf(isFirst: boolean, unit: Container, day: EpochDay, context: Context): Evaluation {
+  const { weekStart, calendar } = context;
+  const first = startOf(unit, day, weekStart, calendar.weekend);
+  const last = endOf(unit, day, weekStart, calendar.weekend);
+  const second = unit === 'year' ? addMonths(first, 6) : unit === 'month' ? first + 15 : Math.ceil((first + last) / 2);
+  const [start, end] = (isFirst ? [first, second - 1] : [second, last]).map((point) => pointOn(point, null, context)) as [Point, Point];
+  return { start, end, precision: 'day', isSpan: true };
+}
+
 /** "week of May 20". */
 function evaluateWeekOf(base: Base, context: Context): Evaluation | null {
   if (base.unit !== null) return null;
@@ -329,8 +373,11 @@ function operate(
       if (operation.edge === 'start') return first;
       const last = endOf(period, day, weekStart, calendar.weekend);
       if (operation.edge === 'end') return last;
-      // The middle of a month is the 15th, however long it is.
-      return period === 'month' ? first + 14 : Math.floor((first + last) / 2);
+      // The middle of a month is the 15th, however long it is, and that of a week is the middle of its workdays.
+      if (period === 'month') return first + 14;
+      if (period !== 'week') return Math.floor((first + last) / 2);
+      const days = Array.from({ length: 7 }, (_, i) => first + i).filter((date) => !calendar.weekend.has(weekdayOf(date)));
+      return days[(days.length - 1) >> 1] ?? first + 3;
     }
     case 'nth':
       return nth(operation.n, operation.of, day, unit ?? 'month', context);
@@ -366,8 +413,10 @@ function shift(
       // Half a year is six months, but a third of one is nothing to count with.
       return Number.isInteger(amount * 12) ? addMonths(day, amount * 12) : null;
   }
+  // Half a month is 15 days, as in "a month and a half".
+  if (unit === 'month' && Number.isInteger(amount * 2) && amount % 1 !== 0) return shiftPeriod(unit, day, Math.trunc(amount)) + Math.sign(amount) * 15;
   if (!Number.isInteger(amount)) {
-    throw new EvaluationError('invalid_date', 'Only years, hours and minutes can have a fraction.');
+    throw new EvaluationError('invalid_date', 'Only years, months, hours and minutes can have a fraction.');
   }
   if (unit === 'day') return day + amount;
   if (unit === 'workday') {

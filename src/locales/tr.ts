@@ -16,6 +16,19 @@ function ablatives(): Record<string, string> {
   }));
 }
 
+/** "dokuzda" is "at nine", and "dokuza çeyrek var" and "dokuzu on geçiyor" count from it. */
+function hourForms(): Record<string, string> {
+  const forms = [
+    ['birde', 'birden', 'bire', 'biri'], ['ikide', 'ikiden', 'ikiye', 'ikiyi'], ['üçte', 'üçten', 'üçe', 'üçü'],
+    ['dörtte', 'dörtten', 'dörde', 'dördü'], ['beşte', 'beşten', 'beşe', 'beşi'], ['altıda', 'altıdan', 'altıya', 'altıyı'],
+    ['yedide', 'yediden', 'yediye', 'yediyi'], ['sekizde', 'sekizden', 'sekize', 'sekizi'], ['dokuzda', 'dokuzdan', 'dokuza', 'dokuzu'],
+    ['onda', 'ondan', 'ona', 'onu'], ['on birde', 'on birden', 'on bire', 'on biri'], ['on ikide', 'on ikiden', 'on ikiye', 'on ikiyi'],
+  ];
+  return Object.fromEntries(forms.flatMap(([at, from, to, past], i) => [
+    [at!, `saat ${i + 1}`], [from!, `${i + 1}'den`], [to!, `${i + 1}'e`], [past!, `${i + 1}'i`],
+  ]));
+}
+
 /** Turkish. */
 export const tr = defineLocale({
   tag: 'tr',
@@ -60,9 +73,14 @@ export const tr = defineLocale({
     this: ['bu'],
     ago: ['önce', 'evvel'],
     later: ['sonra', 'içinde'],
+    within: ['içinde'],
+    starting: ['itibaren', 'dan itibaren', 'den itibaren', "'dan itibaren", "'den itibaren", "'tan itibaren", "'ten itibaren", 'başlayarak', 'dan başlayarak', 'den başlayarak'],
     start: ['başı', 'başında', 'başlangıcı'],
     middle: ['ortası', 'ortasında'],
     end: ['sonu', 'sonunda', 'sonuna'],
+    beforeLast: ['sondan bir önceki', 'sondan ikinci'],
+    half: ['yarı', 'yarısı', 'yarısında'],
+    halfYear: ['yarıyıl', 'yarıyılı'],
     // Endings: "9'dan 17'ye", "pazartesiden cumaya kadar". Days are written "9'undan 17'sine".
     to: ["'dan", "'den", "'tan", "'ten", 'dan', 'den', 'ile'],
     and: ['ve', 'ile'],
@@ -76,7 +94,7 @@ export const tr = defineLocale({
     on: ["'de", "'da", "'te", "'ta"],
     filler: [
       "'yi", "'yı", 'günü', 'gününe', 'ayı', 'ayına', 'yılı', 'yılına', 'tarihi', 'tarihinde', 'de', 'da', "'a", "'e", "'ya", "'ye", "'ın",
-      "'in", "'un", "'ün", "'nın", "'nin", 'kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'arası', 'arasında', 'dan', 'den',
+      "'in", "'un", "'ün", "'nın", "'nin", 'kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'arası', 'arasında', 'dan', 'den', "'dan", "'den", "'tan", "'ten",
     ],
   },
   dayParts: {
@@ -89,8 +107,7 @@ export const tr = defineLocale({
   },
   minutes: { buçuk: 30, buçukta: 30, buçuğa: 30 },
   numbers: [
-    ['bir', 'birde'], ['iki', 'ikide'], ['üç', 'üçte'], ['dört', 'dörtte'], ['beş', 'beşte'], ['altı', 'altıda'], ['yedi', 'yedide'], ['sekiz', 'sekizde'], ['dokuz', 'dokuzda'], ['on', 'onda'], ['on bir', 'on birde'],
-    ['on iki', 'on ikide'], ['on üç'], ['on dört'], ['on beş'], ['on altı'], ['on yedi'], ['on sekiz'], ['on dokuz'], ['yirmi'],
+    ['bir'], ['iki'], ['üç'], ['dört'], ['beş'], ['altı'], ['yedi'], ['sekiz'], ['dokuz'], ['on'], ['on bir'], ['on iki'], ['on üç'], ['on dört'], ['on beş'], ['on altı'], ['on yedi'], ['on sekiz'], ['on dokuz'], ['yirmi'],
     ['yirmi bir'], ['yirmi iki'], ['yirmi üç'], ['yirmi dört'], ['yirmi beş'], ['yirmi altı'], ['yirmi yedi'],
     ['yirmi sekiz'], ['yirmi dokuz'], ['otuz'], ['otuz bir'],
     ...largerNumbers({ 40: 'kırk', 45: 'kırk beş', 50: 'elli', 60: 'altmış', 90: 'doksan', 100: 'yüz' }),
@@ -102,7 +119,7 @@ export const tr = defineLocale({
   shortcuts: {
     'haftanın geri kalanı': 'bugün - eow', 'ayın geri kalanı': 'bugün - eom',
     'yılın geri kalanı': 'bugün - eoy', 'günün geri kalanı': 'şimdi - eod',
-    ...ablatives(), haftaya: 'gelecek hafta', 'bu gece': 'bugün gece', 'bu sabah': 'bugün sabah', 'yarım saat': '30 dakika',
+    ...ablatives(), ...hourForms(), haftaya: 'gelecek hafta', 'gelecek haftaya': 'gelecek hafta', 'bu gece': 'bugün gece', 'bu sabah': 'bugün sabah', 'yarım saat': '30 dakika',
     'çeyrek saat': '15 dakika',
   },
   phrases: [
@@ -130,7 +147,8 @@ export const tr = defineLocale({
     '{weekday} - {until}', 'Ç1', 'Ç2', 'Ç3', 'Ç4', '{month}',
     'pazartesiden cumaya', 'salıdan cumaya', 'çarşambadan cumaya', 'perşembeden cumaya', 'cumadan pazara',
     'cumartesiden pazara', 'cumaya kadar', 'pazartesiye kadar', 'ay sonuna kadar', 'yıl sonuna kadar',
-    'pazartesiden beri', 'dünden beri', 'önümüzdeki hafta sonu',
+    'pazartesiden beri', 'dünden beri', 'önümüzdeki hafta sonu', 'önümüzdeki {n} gün',
+    'önümüzdeki {n} hafta', 'önümüzdeki {n} ay', "9'dan 17'ye", 'gelecek haftaya kadar', 'yılın ilk yarısı', 'yılın ikinci yarısı',
   ],
   messages: {
     invalid: 'Bu bir tarih değil.',

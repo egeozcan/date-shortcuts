@@ -193,7 +193,7 @@ const RANGES: Record<string, Record<string, string>> = {
     // The day belongs to one half or to both.
     '5pm - tomorrow 9am': '2024-05-15T17:00/2024-05-16T09:00', '5pm to 9am tomorrow': '2024-05-15T17:00/2024-05-16T09:00',
     'noon - tomorrow noon': '2024-05-15T12:00/2024-05-16T12:00', '9am - fri 5pm': '2024-05-15T09:00/2024-05-17T17:00',
-    '9 - 5pm tomorrow': '2024-05-16T09:00/2024-05-16T17:00', '10pm - 2am friday': '2024-05-16T22:00/2024-05-17T02:00',
+    '9 - 5pm tomorrow': '2024-05-16T09:00/2024-05-16T17:00', '10pm - 2am friday': '2024-05-17T22:00/2024-05-18T02:00', '5pm - 9am friday': '2024-05-16T17:00/2024-05-17T09:00',
     'friday 10pm - 2am': '2024-05-17T22:00/2024-05-18T02:00', 'tomorrow 5pm - friday': '2024-05-16T17:00/2024-05-17',
     // From today, not from the start.
     '5/1 to 2 days ago': '2024-05-01/2024-05-13', 'jan 1 to 2 weeks ago': '2024-01-01/2024-05-01', '30 days ago to 7 days ago': '2024-04-15/2024-05-08',

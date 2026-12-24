@@ -39,6 +39,8 @@ export interface LocaleWords {
   in?: string[];
   /** Words for "in" that only stand after the amount: "3 days later". */
   later?: string[];
+  /** Those of both that mean any time until then: "within 3 days". */
+  within?: string[];
   /** "before", as in "3 days before Christmas". */
   before?: string[];
   /** "after", as in "2 weeks after Friday". */
@@ -53,6 +55,12 @@ export interface LocaleWords {
   middle?: string[];
   /** "end", as in "end of next month". */
   end?: string[];
+  /** "half", as in "first half of June". */
+  half?: string[];
+  /** Half a month in one word: "première quinzaine de juin". */
+  halfMonth?: string[];
+  /** Half a year in one word: "2. Halbjahr". */
+  halfYear?: string[];
 
   /** Between the two halves of a range: "to", "until". */
   to?: string[];
@@ -100,6 +108,8 @@ export interface Locale {
   order: DateOrder;
   /** Whether times are written with am and pm. */
   hour12: boolean;
+  /** Whether people write an hour as nothing but a number, so that "Fri 9" is a time. Else it is Friday the 9th. */
+  bareHours: boolean;
   /** First day of the week, 0 = Sunday. */
   weekStart: number;
   /** Twelve lists of names, January first. */
@@ -246,6 +256,7 @@ export function defineLocale(definition: LocaleDefinition): Locale {
   return {
     order: definition.order ?? orderOf(tag),
     hour12: definition.hour12 ?? hour12Of(tag),
+    bareHours: false,
     weekStart: definition.weekStart ?? weekStartOf(tag),
     months: definition.months ?? intlNames(tag, 'month'),
     weekdays: definition.weekdays ?? intlNames(tag, 'weekday'),
@@ -285,7 +296,7 @@ function checkLocale({ months, weekdays, phrases = [], rangePhrases = [], contin
   if (weekdays && weekdays.length !== 7) throw new TypeError(`weekdays: there are ${weekdays.length} of them, not 7.`);
   for (const [name, list] of Object.entries({ phrases, rangePhrases, continuations: Object.values(continuations).flat() })) {
     for (const phrase of list) {
-      const [unknown] = phrase.match(/\{(?!(?:n|d|month|until|weekday(?::[0-6](?:,[0-6])*)?|[^{}|]*\|[^{}|]*)\})[^}]*\}?/) ?? [];
+      const [unknown] = phrase.match(/\{(?!(?:n|d|month|until|weekday(?::[0-6](?:,[0-6])*)?|[^{}|]*(?:\|[^{}|]*)+)\})[^}]*\}?/) ?? [];
       if (unknown) throw new TypeError(`${name}: "${unknown}" in "${phrase}" stands for nothing.`);
     }
   }
