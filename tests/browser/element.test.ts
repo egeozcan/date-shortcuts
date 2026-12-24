@@ -691,7 +691,7 @@ describe('attributes and properties', () => {
     expect(await value()).toBe('2024-05-31');
   });
 
-  it('keep the day when the mode changes', async () => {
+  it('keep the day when the mode changes, and have the time again when there is room for it', async () => {
     await open('<date-shortcut-input mode="datetime" value="fri 5pm"></date-shortcut-input>');
     const read = [];
     for (const mode of ['date', 'range', 'datetime-range', 'date', 'datetime'] as const) {
@@ -699,7 +699,7 @@ describe('attributes and properties', () => {
       read.push(await value());
     }
     expect(read).toEqual([
-      '2024-05-17', '2024-05-17/2024-05-17', '2024-05-17/2024-05-17', '2024-05-17', '2024-05-17T00:00',
+      '2024-05-17', '2024-05-17/2024-05-17', '2024-05-17T17:00/2024-05-17T17:00', '2024-05-17', '2024-05-17T17:00',
     ]);
   });
 
@@ -1443,7 +1443,7 @@ describe('a page that changes around the field', () => {
       await set({ mode });
       values.push(await value());
     }
-    expect(values).toEqual(['2024-05-17/2024-05-18', '2024-05-17T00:00', '2024-05-17']);
+    expect(values).toEqual(['2024-05-17/2024-05-18', '2024-05-17T09:00', '2024-05-17']);
     expect(warnings).toEqual([]);
   });
 
@@ -1613,6 +1613,93 @@ describe('a page with habits of its own', () => {
       (field as { timeZone?: string | undefined }).timeZone = undefined;
       return [field.hasAttribute('name'), field.hasAttribute('timezone'), field.timeZone];
     })).toEqual([false, false, '']);
+  });
+
+  it('keeps its state when it resets the form, as React does after every action', async () => {
+    await open('<form><button type="reset">Reset</button></form>');
+    await page.evaluate(() => {
+      // What a controlled binding does: the field is created with the state, and gets every change back.
+      const element = document.createElement('date-shortcut-input') as DateShortcutInputElement;
+      element.value = '2024-05-20';
+      element.addEventListener('change', () => (element.value = element.value));
+      document.forms[0]!.prepend(element);
+    });
+    const reset = () => page.evaluate(() => document.forms[0]!.reset());
+    await reset();
+    expect(await value()).toBe('2024-05-20');
+    await field().fill('june 3');
+    await page.keyboard.press('Tab');
+    await reset();
+    expect(await value()).toBe('2024-06-03');
+    await set({ value: '' });
+    await reset();
+    expect(await value()).toBe('');
+  });
+
+  it('keeps the state of a field from a server as well', async () => {
+    await open('<form><date-shortcut-input value="2024-05-20"></date-shortcut-input></form>');
+    await host().evaluate((element) => {
+      const field = element as DateShortcutInputElement;
+      field.addEventListener('change', () => (field.value = field.value));
+    });
+    await field().fill('june 3');
+    await page.keyboard.press('Tab');
+    await page.evaluate(() => document.forms[0]!.reset());
+    expect(await value()).toBe('2024-06-03');
+    // An ordinary page has a default, which it can change.
+    await host().evaluate((element) => ((element as DateShortcutInputElement).defaultValue = '2024-07-01'));
+    await page.evaluate(() => document.forms[0]!.reset());
+    expect(await value()).toBe('2024-07-01');
+  });
+
+  it('may set the value before the mode', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await set({ value: '2024-05-22T15:30' });
+    expect(await value()).toBe('2024-05-22');
+    await set({ mode: 'datetime' });
+    expect(await value()).toBe('2024-05-22T15:30');
+    await set({ value: '2024-05-22T15:30/2024-05-24T09:00' });
+    await set({ mode: 'datetime-range' });
+    expect(await value()).toBe('2024-05-22T15:30/2024-05-24T09:00');
+  });
+
+  it('may change the mode while a mistake is in the field', async () => {
+    await open('<date-shortcut-input mode="range" value="2024-05-21/2024-05-24"></date-shortcut-input>');
+    await field().fill('garb');
+    await page.keyboard.press('Tab');
+    await set({ mode: 'date' });
+    await field().click();
+    await page.keyboard.press('Escape');
+    if ((await value()) === '') await page.keyboard.press('Escape');
+    expect(await value()).toBe('2024-05-21');
+  });
+
+  it('may have English shortcuts that mean something else in its own language', async () => {
+    await open('<div lang="fr"><date-shortcut-input value="mar 15"></date-shortcut-input></div>');
+    expect(await value()).toBe('2025-03-15');
+    await host().evaluate((element) => {
+      (element as DateShortcutInputElement).options = { shortcuts: { noel: 'dec 25', fete: () => 'mar 14' } };
+    });
+    for (const [name, expected] of [['noel', '2024-12-25'], ['fete', '2025-03-14']] as const) {
+      await field().fill(name);
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      expect(await value()).toBe(expected);
+    }
+    // A page that names the language writes in it.
+    await set({ locale: 'fr', value: 'mar 15' });
+    expect(await value()).toBe('2024-10-15');
+  });
+
+  it('may scroll in a part of the page, and use a flexbox', async () => {
+    await open('<main style="height:100vh;overflow:auto"><div style="height:1500px"></div><date-shortcut-input style="display:flex"></date-shortcut-input></main>', { viewport: { width: 500, height: 400 } });
+    const { page: height, field: width, pane } = await page.evaluate(() => ({
+      page: document.documentElement.scrollHeight,
+      pane: document.querySelector('main')!.clientWidth,
+      field: document.querySelector('date-shortcut-input')!.shadowRoot!.querySelector('[part=field]')!.getBoundingClientRect().width,
+    }));
+    expect(height).toBeLessThanOrEqual(420);
+    expect(width).toBeCloseTo(pane, 0);
   });
 
   it('gets the date and the mistake back when someone returns to it', async () => {

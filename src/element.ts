@@ -18,7 +18,7 @@ export type DateShortcutInputMode = 'date' | 'datetime' | 'range' | 'datetime-ra
 /** What can be set on the element, for the JSX types of a framework. */
 export type DateShortcutInputProps = Partial<Pick<
   DateShortcutInputElement,
-  | 'value' | 'mode' | 'options' | 'locale' | 'timeZone' | 'prefer' | 'min' | 'max' | 'defaultTime' | 'placeholder'
+  | 'value' | 'defaultValue' | 'mode' | 'options' | 'locale' | 'timeZone' | 'prefer' | 'min' | 'max' | 'defaultTime' | 'placeholder'
   | 'name' | 'required' | 'disabled' | 'readOnly'
 >> & {
   onpreview?: (event: Event & { currentTarget: DateShortcutInputElement }) => void;
@@ -114,8 +114,15 @@ function inEnglish(options: DateShortcutsOptions): DateShortcuts {
   return engineFor({ ...plain, locale: 'en', weekStart });
 }
 
+/** An ISO value, which is the same in every language. */
+const ISO = /^\s*[+-]?\d{4,}-\d\d-\d\d/;
+
 /** The time in an ISO text, with the offset that tells the two of an hour apart that comes twice a year. */
 const TIMES = /T[\d:.]+(?:Z|[+-]\d\d:?\d\d)?/g;
+
+function isInEnglish({ locale }: DateShortcutsOptions): boolean {
+  return /^en\b/i.test((typeof locale === 'string' ? locale : locale?.tag) ?? '');
+}
 
 /** Turns an English text into a function that returns its current date, or null if it says nothing in English either. */
 function translate(text: string, wanted: 'min' | 'max' | DateShortcutInputMode, options: DateShortcutsOptions): (() => string) | null {
@@ -126,6 +133,17 @@ function translate(text: string, wanted: 'min' | 'max' | DateShortcutInputMode, 
     const range = english.parseRange(text);
     return (wanted === 'min' ? range.start : wanted === 'max' ? range.end : range).iso;
   };
+}
+
+/**
+ * True for "mar 15" and "+2h" on a French or Turkish page: both languages know them, but mean something else. A field
+ * that follows the language of the page reads what a developer wrote in English then.
+ */
+function isAmbiguous(text: string, options: DateShortcutsOptions): boolean {
+  if (ISO.test(text) || !/\p{L}/u.test(text)) return false;
+  const plain = { ...options, shortcuts: undefined, min: undefined, max: undefined, allowTime: true, defaultTime: undefined };
+  const [own, english] = [engineFor(plain), inEnglish(plain)].map((dates) => dates.safeParseRange(text));
+  return Boolean(own?.ok && english?.ok && own.value.iso !== english.value.iso);
 }
 
 /** The text of a label without the parts that are hidden from screen readers. The label itself may be hidden. */
@@ -257,6 +275,13 @@ export class DateShortcutInputElement extends BaseElement {
   #source = '';
   /** The language of the page, if the field follows it. */
   #language: string | undefined;
+  /**
+   * The last value from a page that keeps it in a state of its own: such a page gives back what was entered. That is what
+   * the field returns to when the form is reset, as React does after every action.
+   */
+  #bound: string | null = null;
+  /** True if the value was entered by the user. */
+  #isEntered = false;
   /** The value that a script set last, and whether that was before the element had all of its other options. */
   #given: string | null = null;
   #isEarly = false;
@@ -368,7 +393,7 @@ export class DateShortcutInputElement extends BaseElement {
   connectedCallback(): void {
     // Properties may have been set before the element was defined; run them through the setters.
     const reflected = Object.keys(REFLECTED) as (keyof typeof REFLECTED)[];
-    for (const name of ['options', 'mode', 'name', 'disabled', 'required', 'readOnly', ...reflected, 'value'] as const) {
+    for (const name of ['options', 'mode', 'name', 'disabled', 'required', 'readOnly', ...reflected, 'defaultValue', 'value'] as const) {
       if (Object.prototype.hasOwnProperty.call(this, name)) {
         const value = (this as Record<string, unknown>)[name];
         delete (this as Record<string, unknown>)[name];
@@ -409,6 +434,7 @@ export class DateShortcutInputElement extends BaseElement {
       if (result instanceof DateShortcutError) {
         this.#rejected = result;
         this.#validate();
+        if (this.#last) this.#last = this.#readValue(this.#inThisMode(this.#last.iso));
         if (!this.#message.hidden) this.#showError();
       } else {
         this.#setFrom(result.iso);
@@ -418,7 +444,12 @@ export class DateShortcutInputElement extends BaseElement {
         });
       }
     } else if (this.#result) {
-      this.#setFrom(this.#inThisMode(this.#result));
+      // A time or an end that this mode has no room for is there again in the next one: `value` may be set before `mode`.
+      const source = ISO.test(this.#source) ? this.#source : this.#result.iso;
+      const isEntered = this.#isEntered;
+      this.#setFrom(this.#inThisMode(source));
+      this.#source = source;
+      this.#isEntered = isEntered;
     } else {
       this.#setFrom(this.#isDirty ? this.#source : (this.getAttribute('value') ?? ''));
     }
@@ -428,7 +459,7 @@ export class DateShortcutInputElement extends BaseElement {
    * The text of a value for the current options, with as much of it as there is room for in the current mode.
    * "tomorrow" was resolved once and for all, so it is neither read in another language nor on another day.
    */
-  #inThisMode({ iso }: Result): string {
+  #inThisMode(iso: string): string {
     const [start = ''] = iso.split('/');
     return [iso, iso.replace(TIMES, ''), start, start.slice(0, 10)].find((text) => this.#readValue(text)) ?? iso;
   }
@@ -471,8 +502,8 @@ export class DateShortcutInputElement extends BaseElement {
       if (hasMessage) this.#showError();
     } else {
       // Escape goes back to a value that fits.
-      if (this.#result) this.#result = this.#readValue(this.#inThisMode(this.#result));
-      if (this.#last) this.#last = this.#readValue(this.#inThisMode(this.#last));
+      if (this.#result) this.#result = this.#readValue(this.#inThisMode(this.#result.iso));
+      if (this.#last) this.#last = this.#readValue(this.#inThisMode(this.#last.iso));
     }
     if (wasOpen || this.#isEditing) this.#update();
     if (wasOpen) {
@@ -503,9 +534,9 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   formResetCallback(): void {
-    this.#isDirty = false;
+    this.#isDirty = this.#bound !== null;
     this.#isTouched = false;
-    this.#setFrom(this.getAttribute('value') ?? '');
+    this.#setFrom(this.#bound ?? this.defaultValue);
   }
 
   formStateRestoreCallback(state: string | File | FormData | null): void {
@@ -527,6 +558,9 @@ export class DateShortcutInputElement extends BaseElement {
   /** Takes an ISO value or any other shortcut, such as "today", in the language of the field or in English. */
   set value(value: string) {
     const text = String(value ?? '');
+    // A page with a state of its own creates the field with a value, or gives back what was entered.
+    const isBound = this.#isReady ? this.#isEntered && text === this.value : !this.hasAttribute('value');
+    if (isBound || this.#bound !== null) this.#bound = text;
     // Frameworks set the value they already have whenever they render, which must not disturb someone who is typing or
     // choosing, nor take away a text that is no date before it can be corrected.
     if ((this.#isEditing || this.#isOpen) && text === this.#given) return;
@@ -540,9 +574,25 @@ export class DateShortcutInputElement extends BaseElement {
     this.#setFrom(text);
   }
 
+  /** The value of the attribute `value`, to which the field returns when its form is reset. */
+  get defaultValue(): string {
+    return this.getAttribute('value') ?? '';
+  }
+
+  set defaultValue(value: string) {
+    this.#bound = null;
+    this.setAttribute('value', String(value ?? ''));
+  }
+
+  /** Selects the text in the field. */
+  select(): void {
+    this.#input.select();
+  }
+
   /** Empties the field, including a text that is no date. */
   clear(): void {
     this.#given = '';
+    if (this.#bound !== null) this.#bound = '';
     this.#isDirty = true;
     this.#setFrom('');
   }
@@ -696,7 +746,8 @@ export class DateShortcutInputElement extends BaseElement {
     if (isPageLocale) given.locale = this.#pageLanguage();
     this.#language = isPageLocale ? (given.locale as string) : undefined;
     const merged = { ...options, ...given };
-    this.#translateFunctions(merged);
+    if (isPageLocale) this.#preferEnglish(merged);
+    this.#translateFunctions(merged, isPageLocale);
     for (;;) {
       try {
         this.#used = merged;
@@ -728,15 +779,31 @@ export class DateShortcutInputElement extends BaseElement {
     }
   }
 
+  #preferEnglish(options: DateShortcutsOptions): void {
+    if (isInEnglish(options)) return;
+    const read = (text: unknown, wanted: 'min' | 'max' | DateShortcutInputMode) => {
+      try {
+        return typeof text === 'string' && isAmbiguous(text, options) ? translate(text, wanted, options) : null;
+      } catch {
+        // There is no vocabulary for the language of the page, or another option is wrong. Both come up later.
+        return null;
+      }
+    };
+    for (const name of ['min', 'max'] as const) options[name] = read(options[name], name) ?? options[name];
+    if (options.shortcuts) {
+      options.shortcuts = Object.fromEntries(Object.entries(options.shortcuts).map(([name, text]) => [name, read(text, this.mode) ?? text]));
+    }
+  }
+
   /** What a function returns is read in English as well, like the texts in the options. */
-  #translateFunctions(options: DateShortcutsOptions): void {
-    const { locale } = options;
-    if (/^en\b/i.test((typeof locale === 'string' ? locale : locale?.tag) ?? '')) return;
+  #translateFunctions(options: DateShortcutsOptions, isPageLocale: boolean): void {
+    if (isInEnglish(options)) return;
     const plain = { ...options, min: undefined, max: undefined, allowTime: true, defaultTime: undefined };
     const wrap = <T extends unknown[]>(get: (...args: T) => string, wanted: 'min' | 'max' | DateShortcutInputMode) => (...args: T): string => {
       const text = get(...args);
       if (!text) return text;
-      return engineFor({ ...plain, shortcuts: undefined }).safeParseRange(text).ok ? text : (translate(text, wanted, options)?.() ?? text);
+      const isKnown = engineFor({ ...plain, shortcuts: undefined }).safeParseRange(text).ok && !(isPageLocale && isAmbiguous(text, plain));
+      return isKnown ? text : (translate(text, wanted, options)?.() ?? text);
     };
     for (const name of ['min', 'max'] as const) {
       const limit = options[name];
@@ -801,6 +868,7 @@ export class DateShortcutInputElement extends BaseElement {
     this.#result = text.trim() ? this.#readValue(text) : null;
     if (text.trim() && !this.#result && this.#isReady) console.warn(`<${this.localName}> value: "${text}" is not a ${this.#isRange ? 'range' : 'date'}.`);
     this.#last = this.#result;
+    this.#isEntered = false;
     this.#isEditing = false;
     this.#input.value = this.#result ? this.dates.format(this.#result) : '';
     if (this.#hasFocus) this.#input.select();
@@ -811,15 +879,20 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   #readValue(text: string): Result | null {
+    const { dates } = this;
+    if (this.#language !== undefined && !isInEnglish(dates) && isAmbiguous(text, this.#used)) return this.#readInEnglish(text);
     // Like the built-in fields, accept a value outside of the limits and call it invalid.
-    let own = this.#readWith(this.dates, text);
-    if (own instanceof DateShortcutError && own.limit) own = this.#readWith(this.dates.with({ min: undefined, max: undefined }), text);
+    let own = this.#readWith(dates, text);
+    if (own instanceof DateShortcutError && own.limit) own = this.#readWith(dates.with({ min: undefined, max: undefined }), text);
     if (own instanceof DateShortcutError && own.code === 'time_not_allowed') {
       // A date from a record with a time is still a date.
-      const exact = this.#readWith(this.dates.with({ allowTime: true, min: undefined, max: undefined }), text);
+      const exact = this.#readWith(dates.with({ allowTime: true, min: undefined, max: undefined }), text);
       if (!(exact instanceof DateShortcutError)) return this.#readValue(exact.iso.replace(TIMES, ''));
     }
-    if (!(own instanceof DateShortcutError)) return own;
+    return own instanceof DateShortcutError ? this.#readInEnglish(text) : own;
+  }
+
+  #readInEnglish(text: string): Result | null {
     this.#english ??= inEnglish(this.#used);
     const result = this.#readWith(this.#english, text);
     return result instanceof DateShortcutError ? null : result;
@@ -828,6 +901,7 @@ export class DateShortcutInputElement extends BaseElement {
   #commit(result: Result | null): void {
     const previous = this.value;
     this.#isTouched = true;
+    this.#isEntered = true;
     this.#rejected = null;
     // From now on, the page gives something else if it gives the value from before.
     this.#given = result?.iso ?? '';
@@ -867,6 +941,7 @@ export class DateShortcutInputElement extends BaseElement {
     const previous = this.value;
     // Keep the text, so that a mistake can be corrected instead of typed again.
     this.#rejected = result;
+    this.#isEntered = true;
     this.#result = null;
     this.#given = '';
     this.#source = '';
@@ -1283,7 +1358,7 @@ for (const [property, attribute] of Object.entries(REFLECTED)) {
     configurable: true,
     enumerable: true,
     get(this: HTMLElement) {
-      return this.getAttribute(attribute) ?? '';
+      return this.getAttribute(attribute) ?? this.getAttribute(WITHOUT_HYPHEN[attribute] ?? attribute) ?? '';
     },
     set(this: HTMLElement, value: unknown) {
       const written = WITHOUT_HYPHEN[attribute];

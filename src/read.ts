@@ -129,7 +129,11 @@ export function isSplitRange(lexemes: readonly Lexeme[], context: Context, optio
   const joinsAlike = (left: Lexeme, right: Lexeme | undefined) =>
     right !== undefined && ((can(right, 'time') && can(right, 'relativeDay')) || ((hourIn(left) ?? 24) <= 12 && isNumber(right)));
   const isJoined = lexemes.slice(1).some((lexeme, i) => can(lexeme, 'to') && (isAt(lexeme) || joinsAlike(lexemes[i]!, lexemes[i + 2])));
-  if (!isFramed && !isJoined) return false;
+  // "viernes 17 a 19" and the Turkish "9'dan 11'e" and "9 ile 11 arasında" cannot be anything else, but "5'ten 10 dakika önce" is a time.
+  const isBetween = lexemes.some((lexeme, i) =>
+    i > 0 && can(lexeme, 'to') && !isAt(lexeme) &&
+    [lexemes[i - 1], lexemes[i + 1]].every((half) => half && hourIn(half) !== null) && lexemes.slice(i + 2).every((other) => can(other, 'filler')));
+  if (!isFramed && !isJoined && !isBetween) return false;
   const range = readRange(lexemes, context, { ...options, allowTime: true, budget: { ...options.budget } });
   // What was read as a whole has an expression.
   if (range instanceof DateShortcutError || 'expression' in range) return false;
@@ -139,7 +143,7 @@ export function isSplitRange(lexemes: readonly Lexeme[], context: Context, optio
   // "vendredi 9 à 11" is about two hours, unless there is such a Friday soon.
   const [first, , last] = lexemes.slice(-3);
   const isPair = lexemes.length > 3 && !can(lexemes.at(-4)!, 'month') && isNumber(first!) && isNumber(last!) && range.start.seconds !== null && (hourIn(first!) ?? 24) <= 12;
-  return range.start.instant !== range.end.instant && (isFramed || isPlain || isPair || isFromNow || range.end.seconds === null);
+  return range.start.instant !== range.end.instant && (isFramed || isPlain || isPair || isBetween || isFromNow || range.end.seconds === null);
 }
 
 /** What can be between "from" and "to" in "tomorrow from 9 to 5". */
@@ -204,12 +208,19 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
     if (right.length === 0) return null;
     const [first, last] = [left.at(-1)!, right[0]!];
     const [from, to] = [hourIn(first), hourIn(last)];
-    const names = right.length === 1 ? left.slice(0, -1) : left.length === 1 ? right.slice(1) : [];
+    const isMarked = right.length > 2 && can(right[1]!, 'hourMark');
+    const names = right.length === 1 ? left.slice(0, -1) : left.length === 1 ? right.slice(isMarked ? 2 : 1) : [];
     if (from === null || to === null || names.length === 0 || (right.length === 1 && can(names.at(-1)!, 'and'))) return null;
     // "vendredi 17 au 19" has an article, which hours do not take.
     if (/^(?:au|al|ao)$/i.test(options.input.slice(word.start, word.end))) return null;
     const named = readDate(names, { context }, options);
-    if (named instanceof DateShortcutError || named.start.seconds !== null || named.expression.day !== undefined) return null;
+    if (named instanceof DateShortcutError || named.start.seconds !== null) return null;
+    // "10-12 June 20" is about two hours and not about three days of 2020, but "10-12 June 24" may be about 2024.
+    const { year } = fromEpochDay(context.today);
+    const isFarYear = right.length > 1 && options.hour12 && context.prefer !== 'past' && to <= 12 && Math.abs(expandedYear(names.at(-1)!, year) - year) > 2;
+    // In the Turkish "17 Mayıs 14'ten 16'ya" the endings go with hours.
+    const isDayFirst = right.length > 1 && can(names[0]!, 'unit') && named.expression.month === undefined;
+    if (named.expression.day !== undefined && !isFarYear && !isDayFirst && !(right.length === 1 && isEnding(word))) return null;
     // The 9 in "last day of May 9-17" is no day of May.
     const halves: [Lexeme[], Lexeme[]] = [[...names, { ...word, readings: [[{ type: 'filler', at: true }]] }, first], [last]];
     // "June 9-17" and "next month 9-17" are days, and "first day of next month 9-17" are hours.
@@ -227,7 +238,10 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
     const from = hourIn(left.at(-1)!);
     if (from === null || !isAt(word) || !left.slice(0, -1).some((lexeme) => can(lexeme, 'weekday'))) return false;
     const to = hourIn(right[0]!) ?? clockIn(right[0]!);
-    if (to === null || (from >= 7 && from < to) || (from >= 20 && from < 24 && to <= 6)) return false;
+    if (to === null || (from >= 20 && from < 24 && to <= 6)) return false;
+    // "vendredi 17 à 20h15", "vendredi 7 à 14h" and "viernes 7 a las 14" say "hour" or "o'clock" only once, unlike "vendredi 9 à 11".
+    const isMarked = right.length > 1 || clockIn(right[0]!) !== null || !/^(?:à|às)$/i.test(options.input.slice(word.start, word.end));
+    if (from >= 7 && from <= 12 && from < to && !isMarked) return false;
     const day = readDate(left, { context }, options);
     return !(day instanceof DateShortcutError) && day.expression.day === from && Math.abs(day.start.day - context.today) <= NEAR_DAYS;
   };
@@ -249,7 +263,9 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
         if (hours) return hours;
       }
       // The Spanish "hoy al mediodía" is no way from now to noon, but "hoy a mañana" are two days.
-      const isMoment = right.every((lexeme) => (can(lexeme, 'time') && !can(lexeme, 'relativeDay')) || can(lexeme, 'filler'));
+      const isPart = (lexeme: Lexeme) => can(lexeme, 'time') && !can(lexeme, 'relativeDay');
+      const isHourly = (lexeme: Lexeme) => isPart(lexeme) || can(lexeme, 'filler') || can(lexeme, 'number') || can(lexeme, 'clock') || can(lexeme, 'hourMark');
+      const isMoment = right.every((lexeme) => isPart(lexeme) || can(lexeme, 'filler')) || (isPart(right[0]!) && right.length > 2 && isAt(right[1]!) && right.every(isHourly));
       // The Turkish "cumadan 3 gün önce" is three days before Friday, and "from Friday" as well.
       const isCounted = right.length > 2 && isNumber(right[0]!) && (can(right.at(-1)!, 'ago') || can(right.at(-1)!, 'in'));
       if (!hasHours && !can(word, 'until') && can(word, 'filler') && (isMoment || isCounted)) {
@@ -359,6 +375,12 @@ function hourIn({ readings }: Lexeme): number | null {
   return first?.type === 'number' && rest.length === 0 && first.digits.length > 0 && first.digits.length <= 2 && first.value > 0 ? first.value : null;
 }
 
+/** The year that "20" stands for, or the current one for anything else. */
+function expandedYear({ readings }: Lexeme, current: number): number {
+  const [first] = readings.length === 1 ? readings[0]! : [];
+  return first?.type === 'number' && first.digits.length === 2 ? current - (current % 100) + first.value : current;
+}
+
 function isYearNumber({ readings }: Lexeme): boolean {
   return readings.some(([first]) => first?.type === 'number' && first.digits.length === 4 && isPlausibleYear(first.value));
 }
@@ -443,6 +465,8 @@ function readAmounts(lexemes: readonly Lexeme[], context: Context, options: Read
       return readHours([first], right, context, options);
     }
     if (!small.every((lexeme) => can(lexeme, 'in') || can(lexeme, 'ago') || can(lexeme, 'filler'))) continue;
+    // The Portuguese "das 9 às 11 dia 17" are two hours of the 17th.
+    if (right.length === 3 && isNumber(right[2]!) && unit.readings.some(([meaning]) => meaning?.type === 'unit' && meaning.unit === 'day')) continue;
     const from = readDate([...small, first, ...right.slice(1)], { context }, options);
     const to = readDate([...small, ...right], { context }, options);
     if (from instanceof DateShortcutError || to instanceof DateShortcutError || from.isSpan || to.isSpan) continue;
@@ -522,7 +546,9 @@ function asDuration(lexemes: readonly Lexeme[], context: Context): readonly Lexe
 
 function readUntil(lexemes: readonly Lexeme[], attempt: Attempt, options: ReadOptions, marker: Lexeme): ReadResult<RangeReading> {
   const context: Context = { ...attempt.context, prefer: 'future' };
-  const to = readDate(lexemes, { ...attempt, context }, options);
+  // "until 5" is until five o'clock where people say it like that, and "until 17" until the 17th.
+  const preferHour = attempt.preferHour || (options.hour12 && lexemes.length === 1 && (hourIn(lexemes[0]!) ?? 24) <= 12);
+  const to = readDate(lexemes, { ...attempt, context, preferHour }, options);
   if (to instanceof DateShortcutError) return to;
   // "by June" is over when June begins.
   let end = marker.readings.some(([first]) => first?.type === 'until' && first.by) ? to.start : to.end;

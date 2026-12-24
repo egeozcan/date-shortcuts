@@ -25,7 +25,9 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['es-MX', 'mañana a las 9', ['mañana a las 9am']], ['pt', 'dia 15 do ', ['dia 15 do mês']],
   ['en', 'this w', ['this week', 'this weekend']], ['en', 'eo', ['eow', 'eom', 'eoy']], ['en', 'the last of ', ['the last of the month']],
   ['en', 'first monday of ', ['first monday of May', 'first monday of June']], ['en', 'wed, may 2', ['wed, may 22', 'wed, may 29']],
-  ['en', 'lst week', ['last week']], ['en', 'this wek', ['this week']],
+  ['en', 'lst week', ['last week']], ['en', 'this wek', ['this week']], ['en', 'htis week', ['this week']], ['en', 'end fo june', ['end of june']], ['en', 'tomm', ['tomorrow']],
+  ['en', 'tomorro 5pm', ['tomorrow 5pm']], ['en', 'nex fri 5pm', ['next fri 5pm']], ['de', 'nächstn montag', ['nächsten Montag']], ['fr', 'fni du mois', ['fin du mois']],
+  ['en', 'june 1, 2', ['june 1, 2024', 'june 1, 2pm']], ['de', 'heute in ein', ['heute in einer Woche', 'heute in einem Monat']], ['de', 'binnen e', ['binnen einer Woche', 'binnen einem Monat']],
   // Counting on from a day, or within a span.
   ['es', 'dentro de 3', ['dentro de 3 días', 'dentro de 3 semanas', 'dentro de 3 meses']], ['es', 'dentro de dos ', ['dentro de dos días']],
   ['es', '3 días después del v', ['3 días después del viernes']], ['es', '2 semanas a partir del l', ['2 semanas a partir del lunes']],
@@ -68,6 +70,7 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
 const RANGES: typeof DATES = [
   ['es', 'del 3 al 7 de ', ['del 3 al 7 de mayo', 'del 3 al 7 de junio']], ['es', 'del 3 de junio al 7 de ', ['del 3 de junio al 7 de junio']],
   ['es', 'hasta el 1 de ', ['hasta el 1 de junio']], ['pt', 'de 3 de junho a 7 de ', ['de 3 de junho a 7 de junho']], ['pt', 'até 1 de ', ['até 1 de junho']],
+  ['en', '9am to 1', ['9am to 1pm', '9am to 12pm']], ['it', 'dalle 9 alle 1', ['dalle 9 alle 17:00', 'dalle 9 alle 12:00']], ['it', 'negli ul', ['negli ultimi 7 giorni']],
   ['de', 'vom 3', ['vom 3. bis 7. Juni']], ['fr', 'du 3 a', ['du 3 au 7 juin']], ['es', 'del 3', ['del 3 al 7 de junio']], ['pt', 'de 3 a', ['de 3 a 7 de junho']],
   ['de', 'von d', ['von dienstag bis Freitag']], ['nl', 'van d', ['van donderdag tot vrijdag']], ['en', 'mon - fri n', ['mon - fri next week']],
   ['en', 'first 3', ['first 3 days of May']], ['en', 'first we', ['first week of May', 'first weekend of May']], ['es', 'de 9 a 17h', ['de 9 a 17h']],

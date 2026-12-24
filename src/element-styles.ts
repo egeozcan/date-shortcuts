@@ -11,6 +11,10 @@ export const styles = /* css */ `
     --_radius: var(--date-shortcut-radius, 6px);
     /* As wide as .width where nothing else is said, but able to shrink, also in a fieldset or a grid. */
     display: inline-grid;
+    /* Keeps what is only for screen readers from making the page longer. */
+    position: relative;
+    /* For a page that says "display: flex". */
+    flex-direction: column;
     grid-template-columns: minmax(0, auto);
     align-content: start;
     max-inline-size: 100%;

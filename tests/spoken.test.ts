@@ -62,7 +62,7 @@ const DATES: Record<string, Record<string, string>> = {
     'viernes a las 14 horas 30 minutos': '2024-05-17T14:30', 'a las 8 y 30': '2024-05-15T08:30',
   },
   'es-AR': {
-    'viernes 17 a 19': '2024-05-17T19:00', 'jueves 13 a 15': '2024-06-13T15:00',
+    'viernes 17 a 19': 'unexpected_range', 'jueves 13 a 15': 'unexpected_range',
   },
   tr: {
     '1 saat 30 dakika sonra': '2024-05-15T11:30', '1 saat 30 dakika önce': '2024-05-15T08:30',

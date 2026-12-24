@@ -183,7 +183,8 @@ Some phrases have no single right meaning. These are the choices made here:
 - **The first week of a month** is its first seven days, whatever day it begins on. The first week of a year is the ISO week 1, which may begin in December.
 - **A period next to a range** is about both halves: `mon - fri next week`, `june to august next year`. `friday to monday next week` still begins this Friday.
 - **`2 weeks starting monday`** is a range. Where a single date is expected, it is the day after its end.
-- **`m` means months**, except after hours: `+3m` and `+1h30m`. `min` always means minutes.
+- **`monday 2 weeks ago`** is the Monday closest to that day, and so is `friday in 3 months`. `friday in 2 weeks` counts from the coming Friday, as `2 weeks from friday` does. `may 10 a year ago` is about last year.
+- **`m` means months**, except next to a time: `+3m`, but `+1h30m`, `5pm +30m`, `now-15m` and `9am for 45m`. `min` always means minutes.
 - **Four digits are a day** if they can be one: `0930` is September 30, `1730` is a time, and so is `mon 0930`. Completion offers `09:30` as well.
 - **Hours without am or pm** are in the afternoon from 1 to 6 where people use am and pm: `tomorrow at 5` is 17:00. `05:00` and `5am` are in the morning, and other locales always count to 24.
 - **A number after a weekday** is the day of the month if that weekday falls on it within five weeks: `fri 17`. If not, it is an hour where it can be one: `fri 5` is Friday at 17:00. `fri at 17` is always an hour. In other languages than English, it is always the day: `Freitag 13` and `vendredi 13` are the next one, however far away.
@@ -231,13 +232,14 @@ It takes a few milliseconds on a desktop computer, so there is no need to delay 
 | `time-zone`, `prefer`, `min`, `max`, `default-time` | See [options](#options). |
 | `name`, `required`, `disabled`, `readonly`, `placeholder`, `title`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. Without a label, the `title` names the field. |
 
-Shortcuts in `value`, `min`, `max` and your own `shortcuts` may be in English on any page, whatever its language: `min="today"` works in a German field as well. What people type is only read in the language of the field.
+Shortcuts in `value`, `min`, `max` and your own `shortcuts` may be in English on any page, whatever its language: `min="today"` works in a German field as well. If the field follows the language of the page, English also wins where a text means something in both languages: `dec 25` is Christmas in French too, where it would be December 2025. With a `locale`, that language wins. What people type is only read in the language of the field.
 
 Attributes have a property of the same name, such as `timeZone` for `time-zone` and `readOnly` for `readonly`. There are also:
 
 | Property | |
 | :--- | :--- |
-| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut; one that cannot be read leaves the field empty, with a warning in the console. Without a time in `mode`, only the day of a value is used. A value with a `Z` or an offset is converted to the time zone of the field. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
+| `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut; one that cannot be read leaves the field empty, with a warning in the console. Without a time in `mode`, only the day of a value is used, until `mode` allows more. A value with a `Z` or an offset is converted to the time zone of the field. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
+| `defaultValue` | The attribute `value`, to which a reset of the form returns. A page that keeps the value in a state of its own, as with the bindings [below](#in-a-framework), gets that state back instead. |
 | `clear()` | Empties the field, including a text that is not a date, for which `value` is empty already. |
 | `result` | The complete [result](#results) or `null`. |
 | `valueAsDate` | The date, or the start of the range, as a `Date`. Read-only. A day begins at midnight in the time zone of the field, unlike in `<input type=date>`, where that is midnight in UTC. To store or send a day, use `value`: `toISOString()` can name the day before. |
@@ -381,7 +383,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 70 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 50 kB for one:
+`createDateShortcuts` contains all languages, about 70 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 54 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';

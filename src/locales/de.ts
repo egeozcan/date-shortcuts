@@ -174,6 +174,10 @@ export const de = defineLocale({
   ],
   continuations: {
     ...afterWithin,
+    ...Object.fromEntries(['in', 'binnen'].map((word) => [word, [
+      '{n} {Tag|Tagen}', '{n} {Woche|Wochen}', '{n} {Monat|Monaten}', '{n} {Jahr|Jahren}', '{n} {Stunde|Stunden}', '{n} {Minute|Minuten}',
+      'einer Woche', 'einem Monat', 'einem Tag', 'einem Jahr', 'einer Stunde', 'einer halben Stunde', '{n} {Arbeitstag|Arbeitstagen}',
+    ]])),
     'in der': ['letzten Woche', 'nächsten Woche', 'ersten Woche im {month}', 'letzten Woche im {month}', 'Nacht'],
     'in den': ['letzten 7 Tagen', 'nächsten 7 Tagen', 'letzten {n} {Tag|Tagen}', 'nächsten {n} {Tag|Tagen}', 'letzten {n} {Woche|Wochen}', 'nächsten {n} {Woche|Wochen}', 'letzten {n} {Monat|Monaten}'],
     'in den letzten': ['{n} {Tag|Tagen}', '{n} {Woche|Wochen}', '{n} {Monat|Monaten}', '{n} {Jahr|Jahren}', '{n} {Stunde|Stunden}', '{n} {Minute|Minuten}'],

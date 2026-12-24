@@ -110,8 +110,42 @@ function canHaveBegun(e: Expression): boolean {
   return e.weekOf === true || e.lasting !== undefined || isLater;
 }
 
+/**
+ * "Monday 2 weeks ago", "Friday in 3 months" and "March 2 years ago" are about that time, and not that long before or
+ * after the next Monday, Friday or March. Only "Monday in 2 weeks" counts from the next one.
+ */
+function fromToday(e: Expression, { today }: Context): Expression {
+  const [first, ...others] = e.operations;
+  if (!e.isFromToday || first?.type !== 'shift' || others.length + e.deferred.length > 0 || !Number.isInteger(first.amount)) return e;
+  if (e.year !== undefined || e.period || e.yearly !== undefined || e.week !== undefined || e.relativeDay !== undefined || e.now) return e;
+  const { unit, amount } = first;
+  const plain: Expression = { ...e, operations: [] };
+  const { year, month } = fromEpochDay(today);
+  if (isUnitOf(unit)) checkRange(shiftPeriod(unit, today, amount));
+  if (e.weekday !== undefined && e.day === undefined && e.month === undefined) {
+    if (e.weekdayRelative !== undefined || !(unit === 'month' || unit === 'year' || (unit === 'week' && amount < 0))) return e;
+    const target = shiftPeriod(unit, today, amount);
+    const { weekday, ...rest } = plain;
+    // The closest one, which is at most three days away.
+    return { ...rest, relativeDay: target + mod(weekday! - weekdayOf(target) + 3, 7) - 3 - today };
+  }
+  if (e.month !== undefined || e.quarter !== undefined) return unit === 'year' ? { ...plain, year: year + amount } : e;
+  if (e.day !== undefined && e.weekday === undefined && (unit === 'month' || unit === 'year')) {
+    const target = fromEpochDay(shiftPeriod(unit, toEpochDay(year, month, 1), amount));
+    return { ...plain, year: target.year, month: target.month };
+  }
+  return e;
+}
+
 function evaluateFrom(e: Expression, context: Context): Evaluation | null {
   const { today } = context;
+  e = fromToday(e, context);
+  if (e.now || (e.time && !e.time.part)) {
+    // "30m before 5pm" and "9am for 30m" are half an hour.
+    const inMinutes = (operation: Operation): Operation =>
+      operation.type === 'shift' && operation.isShort ? { type: 'shift', unit: 'minute', amount: operation.amount } : operation;
+    e = { ...e, deferred: e.deferred.map(inMinutes), ...(e.lasting && { lasting: e.lasting.map(inMinutes) }) };
+  }
   if (context.ignoresWeekday && e.day !== undefined && e.month !== undefined) {
     const { weekday, weekdayRelative, ...date } = e;
     e = date;
@@ -179,11 +213,25 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
   let elapsed = 0;
   let snapped = false;
   for (const [i, operation] of operations.entries()) {
+    if (operation.type === 'shift' && operation.unit === 'weekend') {
+      // "in 2 weekends" is the second one from now.
+      const { amount } = operation;
+      if (operations.length > 1 || !Number.isInteger(amount) || amount === 0 || explicitTime !== null) return null;
+      day = nextWeekend(amount < 0 ? -1 : 1, day, unit, context) + 7 * (amount - Math.sign(amount));
+      checkRange(day);
+      unit = 'weekend';
+      break;
+    }
     if (operation.type === 'weekend' || (operation.type === 'nth' && operation.of === 'weekend')) {
       if (operations.length > 1) return null;
       day = operation.type === 'nth' ? nthWeekend(operation.n, day, unit ?? 'month', context) : nextWeekend(operation.direction, day, unit, context);
       unit = 'weekend';
       break;
+    }
+    if (operation.type === 'nth' && typeof operation.of === 'number' && operation.n > 0 && signature === '' && operations.length === 1 && context.prefer === 'future') {
+      // On May 15, "first Friday" is that of June.
+      const own = operate(operation, day, unit, context) as EpochDay;
+      if (own < day) day = addMonths(startOf('month', day, context.weekStart, context.calendar.weekend), 1);
     }
     const isLonger = operation.type === 'shift' && unit !== null && isUnitOf(operation.unit) && LENGTHS[operation.unit] >= LENGTHS[unit];
     if (e.isAfter && i === e.operations.length && unit !== null && !isLonger) day = endOf(unit, day, context.weekStart, context.calendar.weekend);

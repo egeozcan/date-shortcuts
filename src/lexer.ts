@@ -210,8 +210,9 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     const [text, a, separator, b] = match;
     const dotted = separator === '.' && CLOSING_DOT.test(rest.slice(text.length));
     const date = shortDate(a!, b!, shortOrder) as Extract<Meaning, { type: 'date' }>;
-    // Where dates are written like that, there is nothing else that it could be.
-    const isUsual = separator === vocabulary.separator;
+    // Where dates are written like that, there is nothing else that it could be. In Canada, where they are taken from
+    // "2024-05-09", they have two digits.
+    const isUsual = separator === vocabulary.separator && !(vocabulary.hour12 && separator === '-' && a!.length + b!.length < 4);
     if (separator === '.' && !dotted) date.dotted = true;
     if (separator === '-') date.dashed = true;
     if (!isUsual && !dotted && separator !== '/') date.unusual = true;
@@ -439,11 +440,12 @@ function sortMonths(lexemes: Lexeme[]): void {
   };
   const isAt = (i: number) => lexemes[i]?.readings.some(([first]) => first!.type === 'filler' && first!.at) ?? false;
   const isHourWord = (i: number): boolean => {
-    if (has(lexemes[i + 1], 'number') || (has(lexemes[i + 1], 'filler') && has(lexemes[i + 2], 'number'))) return false;
+    const isOn = lexemes[i + 1]?.readings.some(([first]) => first!.type === 'filler' && first!.on) ?? false;
+    if (has(lexemes[i + 1], 'number') || (has(lexemes[i + 1], 'filler') && has(lexemes[i + 2], 'number') && !(isOn && isAt(i - 1)))) return false;
     const before = lexemes[i - 1]?.readings.some(([first]) => first!.type === 'unit' && first!.unit === 'day' && !first!.plural);
     if (before) return true;
     // "de juin \u00e0 sept" goes on until September.
-    if (isAt(i - 1)) return !lexemes.slice(0, i - 1).some((other) => has(other, 'month') && !has(other, 'number'));
+    if (isAt(i - 1)) return !lexemes.slice(0, i - 1).some((other, j) => has(other, 'month') && !has(other, 'number') && !has(lexemes[step(j, -1)], 'number', 'ordinal'));
     return has(lexemes[i - 1], 'and') && has(lexemes[i - 2], 'number') && isAt(i - 3);
   };
   lexemes.forEach((lexeme, i) => {
@@ -468,7 +470,9 @@ function sortMonths(lexemes: Lexeme[]): void {
     const isAmongMonths =
       !has(lexemes[next], 'number', 'ordinal') &&
       ((connects(previous) && isMonth(step(previous, -1))) || (connects(next) && isMonth(step(next, 1))));
-    if (isYear || isAmongMonths || has(lexemes[previous], 'number', 'ordinal', 'edge', 'in')) {
+    // "la primera semana de mar".
+    const isPart = has(lexemes[previous], 'unit') && has(lexemes[step(previous, -1)], 'ordinal') && !has(lexemes[next], 'number');
+    if (isYear || isAmongMonths || isPart || has(lexemes[previous], 'number', 'ordinal', 'edge', 'in')) {
       lexeme.readings.sort(([a], [b]) => Number(b!.type === 'month') - Number(a!.type === 'month'));
     }
   });
@@ -486,7 +490,7 @@ function joins(before: Lexeme | undefined, after: Lexeme | undefined): boolean {
   const isMark = (meaning: Meaning) =>
     meaning.type === 'quarterMark' || (meaning.type === 'unit' && (meaning.unit === 'week' || meaning.unit === 'quarter'));
   return (
-    (is(before, isNumber) && is(after, isMonth)) || (is(before, isMonth) && is(after, isNumber)) ||
+    (is(before, isNumber) && is(after, isMonth) && !is(before, isMonth)) || (is(before, isMonth) && is(after, isNumber) && !is(after, isMonth)) ||
     (is(before, isYear) && is(after, isMark)) || (is(before, isShort) && is(after, isYear)) ||
     // "month-end".
     (is(before, (meaning) => meaning.type === 'unit') && is(after, (meaning) => meaning.type === 'edge'))

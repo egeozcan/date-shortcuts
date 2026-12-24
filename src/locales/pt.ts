@@ -165,6 +165,8 @@ export const pt = defineLocale({
     'no último': ['mês', 'ano', 'trimestre', 'fim de semana', 'dia do mês'],
     'nos': ['últimos 7 dias', 'próximos 7 dias', '{último|últimos} {n} {dia|dias}', '{próximo|próximos} {n} {dia|dias}', '{último|últimos} {n} {mês|meses}', 'últimos 30 dias'],
     'nas': ['{última|últimas} {n} {semana|semanas}', '{próxima|próximas} {n} {semana|semanas}', '{última|últimas} {n} {hora|horas}'],
+    'no dia': ['{d}', '{d} de {month}', '1 de {month}'],
+    'até dia': ['{d}', '{d} de {month}', '1 de {month}'],
     'até o dia': ['{d} de {month}', '{d}', '1 de {month}'],
     'à': ['tarde', 'noite'],
     'há': [

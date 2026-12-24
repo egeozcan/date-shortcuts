@@ -397,11 +397,18 @@ export class Suggester {
 
   /** Replaces words that mean nothing by what they probably should be. */
   private correct(typed: string): string {
-    return typed.replace(/\p{L}{2,}/gu, (word) => {
+    return typed.replace(/\p{L}{2,}/gu, (word, start: number) => {
       const folded = fold(word);
+      const isLast = start + word.length === typed.length;
+      if (!isLast && [...this.vocabulary.phrases.keys()].some((known) => known.split(' ').includes(folded))) return word;
+      if (!isLast && folded.length > 2) {
+        // "nex fri 5pm" and "tomorro 5pm" lack the end of a word.
+        const [whole] = [...this.vocabulary.phrases.keys()].filter((known) => known.startsWith(folded) && !known.includes(' ') && known.length <= folded.length + 2).sort((a, b) => a.length - b.length);
+        if (whole) return this.spelling(whole);
+      }
       if (folded.length < 4) {
         // "teh", "tow" and "5mp" have two letters the wrong way around.
-        if ([...this.vocabulary.phrases.keys()].some((known) => known.startsWith(folded))) return word;
+        if (isLast && [...this.vocabulary.phrases.keys()].some((known) => known.startsWith(folded))) return word;
         const turned = Array.from({ length: folded.length - 1 }, (_, i) => folded.slice(0, i) + folded[i + 1] + folded[i] + folded.slice(i + 2));
         const right = turned.find((known) => this.vocabulary.phrases.has(known));
         return right ? this.spelling(right) : word;
@@ -409,7 +416,7 @@ export class Suggester {
       let best = word;
       let fewest = Infinity;
       for (const known of this.vocabulary.phrases.keys()) {
-        if (known.startsWith(folded)) return word;
+        if (isLast && known.startsWith(folded)) return word;
         const mistakes = known.includes(' ') ? null : typo(folded, known, false, false);
         if (mistakes === null || mistakes >= fewest) continue;
         fewest = mistakes;
@@ -469,12 +476,18 @@ export class Suggester {
         // "from " waits for both halves.
         if (start.trim()) {
           // "de las 9 a las " waits for an hour. The French "à" goes with days too.
-          const isForHours = this.awaitsTime(head) && !fold(head).trim().endsWith(` ${fold(this.locale.words.to?.[0] ?? '')}`);
+          const isForHours = this.isForHours(head);
           const context = this.contextOfStart(start, session);
           const begin = session.read(start.trim(), 'date');
           // After "Jan - ", February comes first.
           const from = context === 'month' && begin?.kind === 'date' ? { ...session, month: mod(begin.month, 12) + 1 } : session;
           if (!isForHours) this.fromPhrases(head, tail, 'date', from, fuzzy, ends, context);
+          // "3 to 5 days", but not "9 to 1 day".
+          const [least = ''] = /^\d{1,2}$/.exec(start.trim()) ?? [];
+          if (least) ends.splice(0, ends.length, ...ends.filter(({ text }) => {
+            const [amount = '', unit = ''] = words(text.slice(head.length));
+            return !(this.has(unit, 'unit') || this.has(words(text.slice(head.length)).slice(1).join(' '), 'unit')) || Number(amount) > Number(least);
+          }));
           this.dropUnusual(head, tail, start, ends);
           if (from !== session) ends.splice(0, ends.length, ...ends.filter(({ month }) => month === undefined || mod(month, 12) + 1 !== from.month));
           if (begin?.kind === 'date' && context !== 'month') {
@@ -944,8 +957,10 @@ export class Suggester {
     if (!match) return;
     const [, head, digits, gap, letters] = match as unknown as [string, string, string, string, string];
     if (!gap && !letters) return;
+    const [, first] = /(\d+)\s*(?:[-–—]|\s\p{L}+\s)\s*\d+$/u.exec(head) ?? [];
     this.phrases.date.filter(({ template }) => /^\{n\} (?:\{[^}]*\}|\p{L}+)$/u.test(template)).forEach((phrase, i) => {
       const text = this.render(phrase, { value: Number(digits), text: digits })?.slice(digits.length + 1);
+      if (first && Number(first) >= Number(digits)) return;
       if (text && fold(text).startsWith(fold(letters))) {
         result.push({ text: head + gap + continueWith(letters, text), cost: (letters ? 0.02 : 0.2) + i / 1000, accept: isRange });
       }
@@ -1023,6 +1038,13 @@ export class Suggester {
     const times: Candidate[] = [];
     if (tail) {
       this.fromTimes(head, tail, -0.1, times);
+      if (/^[12]$/.test(tail)) {
+        // "9 to 1" is on its way to "9 to 17" and "9 to 12", too.
+        const [from] = begin.time!.split(':').map(Number) as [number];
+        const last = this.locale.hour12 ? 12 : 23;
+        [17, 18, 12, 13, 14, 15, 16, 10, 11, 19, 20, 21, 22, 23].filter((hour) => hour > from && hour <= last && String(hour).startsWith(tail))
+          .forEach((hour, i) => times.push({ text: head + this.writeTime(hour, 0), cost: i / 200 - 0.03 }));
+      }
     } else {
       // "2pm - " is likely to end an hour or two later, and "9am - " with the working day.
       const [hour, minute] = begin.time!.split(':').map(Number) as [number, number];
@@ -1111,7 +1133,7 @@ export class Suggester {
       const isJoint = this.has(key, 'from') || this.has(key, 'to');
       if (text === key) return isJoint && !this.has(key, 'since') && !this.has(key, 'until') ? null : phrases;
       // The German "vor" is also "before": "3 Tage vor Montag".
-      if (text.endsWith(` ${key}`) && [...SMALL_WORDS, 'starting', 'filler'].some((type) => this.has(key, type as Meaning['type']))) return phrases;
+      if (text.endsWith(` ${key}`) && [...SMALL_WORDS, 'starting', 'filler', 'in'].some((type) => this.has(key, type as Meaning['type']))) return phrases;
     }
     return null;
   }
@@ -1384,6 +1406,8 @@ export class Suggester {
         const candidate = offered[position]!;
         if (candidate.startsWith(word)) {
           matched = true;
+          // "htis week" is this week rather than this weekend.
+          if (fuzzy && isLast && candidate !== word) cost += 0.1;
         } else if (fuzzy) {
           const distance = typo(word, candidate, isLast, wanted.length > 1);
           if (distance !== null) {
@@ -1396,6 +1420,11 @@ export class Suggester {
       if (!matched) return null;
     }
     return cost;
+  }
+
+  /** True for the Italian "dalle 9 alle ", but not for the French "de 9 à ", where "à" goes with days and years too. */
+  private isForHours(head: string): boolean {
+    return this.awaitsTime(head) && !fold(head).trim().endsWith(` ${fold(this.locale.words.to?.[0] ?? '')}`);
   }
 
   /** True for "tomorrow at", which can be read but is not finished. */
@@ -1507,6 +1536,7 @@ export class Suggester {
     const numeric = /^(\d{1,2}([./-])\d{1,2})(?:\2(\d{0,3}))?$/.exec(typed);
     const named = /^(.*\s)(\d{1,3})$/u.exec(typed);
     if (!numeric && !named) return;
+    if (named && this.isForHours(named[1]!)) return;
     // "in 2" is about to become "in 2 days".
     if (named && !session.read(named[1]!.trimEnd(), 'date') && !session.read(named[1]!.trimEnd(), 'range')) return;
     const head = numeric ? `${numeric[1]}${numeric[2]}` : named![1]!;
@@ -1648,7 +1678,11 @@ function lower(text: string): string {
 /** Number of mistakes in a word, or null if there are too many for its length. */
 function typo(word: string, candidate: string, isLast: boolean, hasOthers: boolean): number | null {
   // Short words are more likely to be other words: "tbd", "none", "mark". "tody" only lacks a letter, though.
-  if (word[0] !== candidate[0]) return null;
+  const isTurned = word.length > 3 && word[0] === candidate[1] && word[1] === candidate[0];
+  if (word[0] !== candidate[0] && !isTurned) return null;
+  // "tomm" has a letter too many.
+  const single = word.replace(/(\p{L})\1$/u, '$1');
+  if (isLast && !hasOthers && single.length > 2 && single !== word && candidate.startsWith(single)) return 1;
   if (word.length === 4 && candidate.length === 5 && !hasOthers) return editDistance(word, candidate) === 1 ? 1 : null;
   // "lst week".
   if (word.length === 3 && candidate.length === 4 && hasOthers) return editDistance(word, candidate) === 1 ? 1 : null;

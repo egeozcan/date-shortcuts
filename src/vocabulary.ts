@@ -81,7 +81,7 @@ export type Meaning =
    * "1 year and 2 months". `to` is set if the same word also connects a range, such as the French "à", and `mark` for
    * dots and commas.
    */
-  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true; mark?: true };
+  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true; by?: true; mark?: true };
 
 /** A shortcut of the user: text in the same language, or a function that returns such text. */
 export type Shortcut = string | ((context: { today: string }) => string);
@@ -95,6 +95,7 @@ export interface Vocabulary {
   ordinalSuffixes: string[];
   ordinalDot: boolean;
   order: DateOrder;
+  hour12: boolean;
   /** Order of day and month in dates that do not start with the year. */
   shortOrder: 'dmy' | 'mdy';
   /** What stands between the numbers of such a date: "/", "." or "-". */
@@ -247,7 +248,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.on, { type: 'filler', on: true });
   add(ands, { type: 'filler', and: true });
   add(words.by, (form) => ({ type: 'until', by: true, ...(ats.has(form) && { at: true }) }));
-  add(words.by?.filter((word) => !ats.has(fold(word))), { type: 'filler' });
+  add(words.by?.filter((word) => !ats.has(fold(word))), { type: 'filler', by: true });
   const ons = folded(words.on);
   add(words.filler?.filter((word) => !ons.has(fold(word))), { type: 'filler' });
   for (const [word, meaning] of Object.entries(UNIVERSAL)) add([word], meaning);
@@ -278,6 +279,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     ordinalSuffixes: [...locale.ordinalSuffixes, 'º', 'ª'].map(fold).sort((a, b) => b.length - a.length),
     ordinalDot: locale.ordinalDot,
     order: locale.order,
+    hour12: locale.hour12,
     separator: dateSeparator(locale.tag),
     decimal: decimalSeparator(locale.tag),
     dayAfterMonth: locale.phrases.some((phrase) => /\{month\} \{d\}/.test(phrase)),
