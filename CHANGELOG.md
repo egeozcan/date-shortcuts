@@ -2,52 +2,50 @@
 
 ## Unreleased
 
-Changes since 1.0.3. Several inputs that used to return a wrong date now throw, and French `a`
-changes meaning, so release this as a minor (or major) version rather than a patch.
+A rewrite with a new API. The README explains how to [come from version 1](README.md#coming-from-version-1).
 
-### Behavior changes
+### Added
 
-- **French `a` now means one year, not "today".** `a` was listed both as a year unit and as a
-  "today" keyword in the `fr` locale, so a bare `a` meant today and `a +1j` meant tomorrow. `a` is
-  now only the year unit: a bare `a` is one year from today and `a +1j` is a year and a day from
-  today. `+1a` still adds a year. Use `aujourdhui` or `maintenant` for today.
-- Custom locales: a keyword listed under several unit types now uses only the first of year, month,
-  week, day, weekday, today. In 1.0.3 every matching unit was applied.
-- Custom `datePatterns`: the capture-group order is now read from where `d`, `m` and `y` first
-  appear in the `format` string. In 1.0.3 only a format starting with `dd` was day-first and
-  everything else was month, day, year, so `d/m/yyyy` and `yyyy-mm-dd` were read wrongly. A format
-  must now contain a day and a month, otherwise parsing a matching date throws. A format without a
-  year still reads an optional year from the group after the day and month.
-- When a custom pattern's optional year could also be read as a time (e.g. an optional
-  space-separated year), the number now goes to the date: with `/^(\d{1,2})\.(\d{1,2})(?: (\d{2,4}))?/`,
-  `15.03 12` is March 15, 2012, not March 15 at 12:00. Times with minutes or am/pm
-  (`15.03 12:00`, `15.03 12pm`) are still times.
-- Custom date patterns are matched against the shortcut as typed, not lowercased; add the `i` flag
-  to a pattern that contains letters if it should be case-insensitive.
-- Date patterns only count when they match at the start of the shortcut (after an optional today
-  keyword).
-- Impossible dates such as `2/30` or `13/45/2024` throw instead of rolling over.
-- Built-in date patterns accept only 2- or 4-digit years; 2-digit years map to 20xx, and years
-  below 100 are no longer moved into the 1900s.
+- Completion: `suggest` and `suggestRange` complete an input while it is typed, forgive typing
+  mistakes, and offer nothing that the parser would not accept.
+- Ranges: `parseRange` reads `mon - fri`, `last 7 days`, `since March`, `9 - 5pm`, `ytd` and more. Results
+  have an exclusive end for queries.
+- `<date-shortcut-input>`, an accessible form control with completion, from `date-shortcut-parser/element`. It takes
+  dates, dates with a time, and ranges of days or hours. Dates can be edited in place, and `min="today"` works on
+  pages in any language. It binds to state in React, Vue, Angular and Lit.
+- Phrases next to the short forms, in any order: `next fri 5pm`, `3 days before end of month`,
+  `first monday of june`, `in two weeks`, `w30`, `q3`, `tonight at 9`, `half past 5`, `17-may-24`,
+  `first 3 days of june`, `2 weeks starting monday`, `in 2 and a half hours`, `9-5 friday`, `first half of june`,
+  `mon - fri next week`, `weekend after next`, `within the next week`, `june 3 for 2 weeks`, `week ending friday`.
+- Spanish, Italian, Dutch and Portuguese, regional conventions such as `en-GB`, and `defineLocale`,
+  which takes whatever is missing from `Intl`.
+- Time zones with daylight saving, holidays, other weekends, limits, own shortcuts, and `prefer` to
+  choose between past and future dates.
+- `format` and `hint` write results in the language of the locale.
+- Errors have a `code` and the position of the part that is wrong. `safeParse` returns them.
+- Entry points for the engine without languages (`/core`) and for each language (`/locales/de`).
+- A CommonJS build next to the ES modules.
 
-### Fixes
+### Changed
 
-- Non-ASCII unit keywords such as `gün`, `yıl` and `année` work.
-- Adding years clamps the day to the target month (`2/29/2024 +1y` is Feb 28, 2025, not Mar 1).
-- A today keyword followed by a space and a date (`t 5/20 5pm`) works.
-- Changing the `fromDate` object after creating the parser no longer affects it.
-- Custom am/pm markers containing regex characters (e.g. `p.m.`) are matched literally.
-- Uppercase Turkish units and keywords such as `YIL`, `İŞGÜNÜ` and `ŞİMDİ` are recognized. Unit
-  matching now also applies Turkish casing rules.
-- A custom date pattern ending in a number (e.g. `2025 03 15`) no longer loses that number to the
-  time parser.
-- Custom date patterns with the `g` or `y` flag work; before `g` patterns always failed and `y`
-  patterns failed on every other call.
-- Amounts that move the date out of the range `Date` supports (e.g. `99999999999y`) throw an error
-  instead of returning an Invalid Date.
+- `createDateShortcuts(options)` replaces `new DateShortcutParser(options)`, and `parse` returns an
+  object with the `date` and more, instead of a `Date`.
+- The time zone of the system is the default, not UTC.
+- Dates without a year are the next ones, not those of the current year. `prefer: 'current'` restores this.
+- In 12-hour locales, hours from 1 to 6 without am or pm are in the afternoon.
+- French `a` means years and no longer today.
+- Two-digit years are within 50 years of today, not always in this century.
+- Impossible dates such as `2/30` are errors instead of moving to the next month.
+- Adding months and years stays within the month: `2/29/2024 +1y` is February 28, 2025.
+
+### Removed
+
+- `DateShortcutParser`, `Localization` and `datePatterns`. `defineLocale` replaces custom locales.
+- The word `weekday` for `wd`, as in `2weekday`. `2 weekdays` are two workdays from today.
+- German `h` for today. German `werktage` and French `jo` count workdays from today, as in `2jo`, instead of naming
+  one of the month.
 
 ### Packaging
 
-- The package now ships a CommonJS build next to the ES module build, so `require()` works.
-- CI runs the tests on Node 20, 22 and 24 and checks the built package on Node 18.
-- npm releases are published with `--provenance`.
+- CI runs the tests on Node 20, 22 and 24, the element in Chrome, and the built package on Node 18.
+- The GitHub workflow publishes to npm with `--provenance`. `npm run release` on your own computer does not.
