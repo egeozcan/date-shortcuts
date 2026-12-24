@@ -1,7 +1,7 @@
 /** Turns a locale into a table from what people type to what it means. */
 
 import { dateSeparator, gregorian, isDayFirst, type DateOrder, type DayPart, type Locale, type Unit } from './locale';
-import { fold } from './text';
+import { fold, spell } from './text';
 
 export type Relative = -2 | -1 | 0 | 1 | 2;
 export type Edge = 'start' | 'middle' | 'end';
@@ -44,7 +44,8 @@ export type Meaning =
   /** An `alone` one can stand before a unit without a number. */
   | { type: 'ago'; alone?: true }
   /** `suffix` words only come after an amount: "3 days later". `later` ones do not say "from now". */
-  | { type: 'in'; suffix?: true; later?: true; within?: true; until?: true; by?: true }
+  /** `article` is set for the Italian "entro il", which has one in it. */
+  | { type: 'in'; suffix?: true; later?: true; within?: true; until?: true; by?: true; article?: true }
   | { type: 'before' }
   /** "2 weeks starting Monday". */
   | { type: 'starting' }
@@ -72,18 +73,20 @@ export type Meaning =
   | { type: 'toDate'; unit: 'week' | 'month' | 'quarter' | 'year' }
   | { type: 'snap' }
   /** `isEnding` is set for the Turkish "9'dan 17'ye", where the numbers are hours. */
-  | { type: 'to'; isEnding?: true }
+  /** `day` is set where only a day can follow, unlike an hour: the French "au". */
+  | { type: 'to'; isEnding?: true; day?: true }
   | { type: 'from' }
   | { type: 'and' }
   | { type: 'since'; orFrom?: true }
   /** `at` is set if only a time can follow: "hasta las". */
-  | { type: 'until'; at?: true; by?: true }
+  /** `dative` is set for endings that only hours have in front of "until": the Turkish "5'e kadar". Days are "5'ine kadar". */
+  | { type: 'until'; at?: true; by?: true; dative?: true }
   /**
    * `at` marks words that a time follows, `on` those that a day follows, and `and` those that only join amounts:
    * "1 year and 2 months". `to` is set if the same word also connects a range, such as the French "à", and `mark` for
    * dots and commas. `ending` is set for endings that mean "from", such as the Turkish "-dan".
    */
-  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true; by?: true; mark?: true; ending?: true };
+  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true; by?: true; mark?: true; ending?: true; day?: true; dative?: 'ending' | 'until' };
 
 /** A shortcut of the user: text in the same language, or a function that returns such text. */
 export type Shortcut = string | ((context: { today: string }) => string);
@@ -91,7 +94,11 @@ export type Shortcut = string | ((context: { today: string }) => string);
 export interface Vocabulary {
   /** Folded phrase to its possible meanings, most likely first. */
   phrases: Map<string, Meaning[]>;
+  /** The meanings of each spelling, for phrases that only differ in their accents: "št" and "st" in Slovak. */
+  spellings: Map<string, Map<string, Meaning[]>>;
   shortcuts: Map<string, Shortcut>;
+  /** Shortcuts that need the accent on their first word: the Portuguese "à 1" is an hour, and "a 1" goes on until a day. */
+  accented: Set<string>;
   /** Length of the longest phrase or shortcut. */
   longest: number;
   ordinalSuffixes: string[];
@@ -136,16 +143,22 @@ export type Times = Record<DayPart, number>;
 
 export function createVocabulary(locale: Locale, shortcuts: Record<string, Shortcut>, times: Times): Vocabulary {
   const phrases = new Map<string, Meaning[]>();
+  const spellings: Vocabulary['spellings'] = new Map();
 
   const add = (words: readonly string[] | undefined, meaning: Meaning | ((folded: string) => Meaning)) => {
     for (const word of words ?? []) {
       const folded = fold(word.trim());
       if (!folded) continue;
-      for (const form of new Set([folded, folded.replace(/-/g, ' ')])) {
+      const spelling = spell(word.trim());
+      for (const [form, written] of new Map([[folded, spelling], [folded.replace(/-/g, ' '), spelling.replace(/-/g, ' ')]])) {
         const meanings = phrases.get(form) ?? [];
-        const value = typeof meaning === 'function' ? meaning(form) : meaning;
-        if (!meanings.some((known) => JSON.stringify(known) === JSON.stringify(value))) meanings.push(value);
+        let value = typeof meaning === 'function' ? meaning(form) : meaning;
+        const same = meanings.find((known) => JSON.stringify(known) === JSON.stringify(value));
+        if (same) value = same;
+        else meanings.push(value);
         phrases.set(form, meanings);
+        const known = spellings.get(form) ?? new Map<string, Meaning[]>();
+        spellings.set(form, known.set(written, [...(known.get(written) ?? []), value]));
       }
     }
   };
@@ -220,7 +233,9 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   const withins = folded(words.within);
   const untils = folded(words.until);
   const bys = folded(words.by);
-  add(words.in, (form) => ({ type: 'in', ...(withins.has(form) && { within: true }), ...(untils.has(form) && { until: true }), ...(bys.has(form) && { by: true }) }));
+  // "entro" and "entro il", "dentro de" and "dentro do".
+  const hasArticle = (form: string) => [...folded(words.in)].some((other) => other !== form && other.length <= form.length && other.split(' ')[0] === form.split(' ')[0]);
+  add(words.in, (form) => ({ type: 'in', ...(withins.has(form) && { within: true }), ...(withins.has(form) && hasArticle(form) && { article: true }), ...(untils.has(form) && { until: true }), ...(bys.has(form) && { by: true }) }));
   const nows = [...folded(words.now)];
   add(words.later, (form) => ({
     type: 'in', suffix: true, ...(withins.has(form) && { within: true }), ...(!nows.some((now) => form.split(' ').includes(now)) && { later: true }),
@@ -246,11 +261,13 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   for (const [phrase, value] of Object.entries(locale.minutes)) add([phrase], { type: 'minutes', value });
   const openly = folded(words.sinceOrFrom);
   add([...(words.since ?? []), ...(words.sinceOrFrom ?? [])], (form) => ({ type: 'since', ...(openly.has(form) && { orFrom: true }) }));
-  add(words.until, (form) => ({ type: 'until', ...(ats.has(form) && { at: true }) }));
+  const datives = [...untils].filter((form) => form.startsWith("'"));
+  add(words.until, (form) => ({ type: 'until', ...(ats.has(form) && { at: true }), ...(datives.includes(form) && { dative: true }) }));
   add(words.from, { type: 'from' });
   const ands = words.and && [...words.and, '&'];
   add(ands, { type: 'and' });
-  add(words.to, (form) => ({ type: 'to', ...(form.startsWith("'") && { isEnding: true }) }));
+  const days = folded(words.untilDay);
+  add(words.to, (form) => ({ type: 'to', ...(form.startsWith("'") && { isEnding: true }), ...(days.has(form) && { day: true }) }));
   const tos = folded(words.to);
   // "hasta las 18" is never just at six.
   add(words.at?.filter((word) => !untils.has(fold(word))), (form) => ({ type: 'filler', at: true, ...(tos.has(form) && { to: true }) }));
@@ -259,15 +276,28 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.by, (form) => ({ type: 'until', by: true, ...(ats.has(form) && { at: true }) }));
   add(words.by?.filter((word) => !ats.has(fold(word))), { type: 'filler', by: true });
   const ons = folded(words.on);
-  add(words.filler?.filter((word) => !ons.has(fold(word))), (form) => ({ type: 'filler', ...((tos.has(form) && tos.has(`'${form}`)) || (form.startsWith("'") && tos.has(form)) ? { ending: true } : {}) }));
+  add(words.filler?.filter((word) => !ons.has(fold(word))), (form) => ({
+    type: 'filler', ...((tos.has(form) && tos.has(`'${form}`)) || (form.startsWith("'") && tos.has(form)) ? { ending: true } : {}), ...(days.has(form) && { day: true }),
+    // "'e" is the ending of "'e kadar".
+    ...(datives.includes(form) ? { dative: 'until' as const } : datives.some((word) => word.startsWith(`${form} `)) && { dative: 'ending' as const }),
+  }));
   for (const [word, meaning] of Object.entries(UNIVERSAL)) add([word], meaning);
   for (const { word, at } of smallWords(locale.tag)) {
     // "kl." and "kl".
-    const forms = [word, word.replace(/\.$/, '')].filter((form) => !phrases.has(fold(form)));
-    add(forms, at ? { type: 'filler', at } : { type: 'filler' });
+    for (const form of [word, word.replace(/\.$/, '')]) {
+      const known = phrases.get(fold(form));
+      // A word that a language gave another meaning to is still the one before an hour: the Romanian "la" and "la 14:30".
+      if (!known) add([form], at ? { type: 'filler', at } : { type: 'filler' });
+      else if (at && !known.some((meaning) => 'at' in meaning && meaning.at)) {
+        const plain = known.find((meaning) => meaning.type === 'filler' && Object.keys(meaning).length === 1);
+        if (plain) Object.assign(plain, { at });
+        else add([form], { type: 'filler', at });
+      }
+    }
   }
 
   const allShortcuts = new Map<string, Shortcut>();
+  const accented = new Set<string>();
   for (const [name, value] of [...Object.entries(locale.shortcuts), ...Object.entries(shortcuts)]) {
     const folded = fold(name.trim());
     if (!folded) throw new TypeError('shortcuts: a shortcut needs a name.');
@@ -276,14 +306,20 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     }
     if (typeof value === 'string' && !value.trim()) throw new TypeError(`shortcuts: "${name}" stands for nothing.`);
     allShortcuts.set(folded, value);
+    if (/^[^\0-\x7f] /.test(name)) accented.add(folded);
+    else accented.delete(folded);
   }
 
   let longest = 0;
   for (const phrase of [...phrases.keys(), ...allShortcuts.keys()]) longest = Math.max(longest, phrase.length);
 
+  for (const [form, known] of spellings) if (known.size === 1) spellings.delete(form);
+
   return {
     phrases,
+    spellings,
     shortcuts: allShortcuts,
+    accented,
     longest,
     ordinalSuffixes: [...locale.ordinalSuffixes, 'º', 'ª'].map(fold).sort((a, b) => b.length - a.length),
     ordinalDot: locale.ordinalDot,

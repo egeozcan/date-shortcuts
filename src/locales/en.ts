@@ -78,7 +78,7 @@ export const en = defineLocale({
     nthWorkday: ['wd'],
     at: ['at'],
     on: ['on', 'on the'],
-    filler: ['the', 'of', 'in the', 'during', 'all day'],
+    filler: ['the', 'of', 'in the', 'over the', 'during', 'all day'],
   },
   dayParts: {
     morning: ['morning'],
@@ -116,7 +116,7 @@ export const en = defineLocale({
   ordinalSuffixes: ['st', 'nd', 'rd', 'th'],
   shortcuts: {
     tonight: 'today night', tonite: 'today night', ...rest('rest'), ...rest('remainder'),
-    'half an hour': '30 minutes', 'half hour': '30 minutes',
+    'within the hour': 'within 1 hour', 'half an hour': '30 minutes', 'half hour': '30 minutes',
     'an hour and a half': '90 minutes', 'quarter of an hour': '15 minutes', 'a quarter of an hour': '15 minutes',
     'three quarters of an hour': '45 minutes', '3 quarters of an hour': '45 minutes', 'half a year': '6 months',
     h1: 'first half-year', h2: 'second half-year', cob: '5pm', 'close of business': '5pm', 'end of business': '5pm', 'end of business day': '5pm', fortnight: '2 weeks', 'a fortnight': '2 weeks',
@@ -131,7 +131,7 @@ export const en = defineLocale({
     '{month}', '{month} {d}', '{d} {month}',
     'in {n} {day|days}', 'in {n} {week|weeks}', 'in {n} {month|months}', 'in {n} {year|years}', 'in {n} {workday|workdays}',
     'tonight', 'now', 'this morning', 'this afternoon', 'this evening', 'in {n} {hour|hours}', 'in {n} {minute|minutes}', '{n} {hour|hours}', '{n} {minute|minutes}',
-    'day after tomorrow', 'end of week', 'end of next week', 'end of next month', 'end of quarter', 'end of year',
+    'day after tomorrow', 'end of week', 'end of next week', 'end of next month', 'end of quarter', 'end of year', 'end of day',
     'next workday', 'next weekend', 'next quarter', 'next year', 'yesterday', 'last {weekday}', 'last week',
     'last month', 'last year', '{n} {day|days} ago', '{n} {week|weeks} ago', '{n} {month|months} ago', '{n} {year|years} ago',
     'this {weekday}', '{weekday} next week', 'this weekend', 'day before yesterday',
@@ -184,9 +184,9 @@ export const en = defineLocale({
       'next {n} {day|days}', 'next week', 'next month', 'last {n} {week|weeks}', 'last {n} {month|months}', 'last year', 'next year',
     ],
     'within the': [
-      'next 7 days', 'next week', 'next month', 'last 7 days', 'last week', 'last month', 'next {n} {day|days}',
+      'week', 'month', 'next 7 days', 'next week', 'next month', 'last 7 days', 'last week', 'last month', 'next {n} {day|days}',
       'next {n} {week|weeks}', 'next {n} {month|months}', 'last {n} {day|days}', 'last {n} {week|weeks}',
-      'last {n} {month|months}', 'last year', 'next year', 'week', 'month', 'hour',
+      'last {n} {month|months}', 'last year', 'next year', 'quarter', 'year', 'hour',
     ],
     'the last': ['7 days', 'week', 'month', '{weekday}', '{n} {day|days}', '{n} {week|weeks}', '{n} {month|months}', 'year', '30 days', '{n} {hour|hours}', '{n} {year|years}', 'quarter', 'weekend', 'day of the month', '{weekday} of the month', 'workday of the month', 'week of {month}', 'weekend of {month}'],
     'the next': ['7 days', 'week', 'month', '{weekday}', '{n} {day|days}', '{n} {week|weeks}', '{n} {month|months}', 'year', '30 days', '{n} {hour|hours}', '{n} {year|years}', 'quarter', 'weekend', 'workday'],

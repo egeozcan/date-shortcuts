@@ -73,13 +73,20 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['en', 'in a c', ['in a couple of days', 'in a couple of weeks']], ['en', '3 days after', ['3 days after today', '3 days after tomorrow']], ['en', 'clos', ['close of business']],
   ['en', '1st monday of n', ['1st monday of next week', '1st monday of next month', '1st monday of november']], ['en', 'friday of n', ['friday of next week']],
   ['fr', 'mi', ['midi', 'mi-mai', 'mi-juin']], ['nl', 'half j', ['half juni', 'half jaar']], ['nl', 'voorl', ['voorlaatste werkdag van de maand']],
-  ['pt', 'no ', ['no próximo mês', 'no próximo ano']], ['pt', 'no di', ['no dia 1 de maio']], ['pt', 'amanhã de ', ['amanhã de manhã']], ['pt', '1º ', ['1º de junho', '1º de julho']],
+  ['pt', 'no ', ['no próximo mês', 'no próximo ano']], ['pt', 'no di', ['no dia seguinte', 'no dia 1 de maio']], ['pt', 'amanhã de ', ['amanhã de manhã']], ['pt', '1º ', ['1º de junho', '1º de julho']],
   ['it', '1° ', ['1° giugno', '1° luglio']], ['es', 'a las 5 d', ['a las 5 d', 'a las 5 de la tarde']], ['tr', 'haftaya ', ['haftaya Pazartesi', 'haftaya Cuma']],
   // The hour is given, so the rest of the day is what is missing.
+  // Months, and not "first Monday of the morning".
+  ['en', 'first monday of', ['first monday of next month', 'first monday of the month', 'first monday of July']], ['en', 'last workday of', ['last workday of the month', 'last workday of July']],
+  ['es', 'primer lunes de', ['primer lunes de mayo', 'primer lunes de junio']], ['pt', 'primeira segunda de', ['primeira segunda de maio']], ['fr', 'premier lundi de', ['premier lundi de mai', 'premier lundi de juin']],
+  ['de', 'erster Montag im', ['erster Montag im Monat', 'erster Montag im Juni']], ['de', 'erster Montag im Ju', ['erster Montag im Juni', 'erster Montag im Juli']],
+  ['en', 'end of d', ['end of day', 'end of december']], ['en', 'friday 5om', ['friday 5pm']], ['en', '5qm', ['5am']],
   ['de', 'um 17 u', ['um 17 uhr']], ['de', 'morgen um 9 ', ['morgen um 9', 'morgen um 21:00']], ['pt', 'duas ', ['duas semanas', 'duas horas']], ['pt', 'dois ', ['dois dias', 'dois meses']],
 ];
 
 const RANGES: typeof DATES = [
+  ['en', '3-7 ', ['3-7 June', '3-7 July', '3-7 days']], ['fr', 'du 3 au 7 ', ['du 3 au 7 juin', 'du 3 au 7 juillet']], ['es', '3-7 ', ['3-7 de junio']], ['de', '3.-7. ', ['3.-7. Juni', '3.-7. Juli']],
+  ['en', 'within the ', ['within the week', 'within the month']],
   ['en', 'last ho', ['last hour', 'last 3 hours']], ['en', 'next 3 h', ['next 3 hours']], ['en', '9-', ['9-5pm']], ['en', '5/20 - 5/', ['5/20 - 5/21', '5/20 - 5/24']],
   ['en', 'from june 3 to j', ['from june 3 to june 7']], ['nl', 'de afgelopen ', ['de afgelopen 2 dagen', 'de afgelopen week']],
   ['es', 'del 3 al 7 de ', ['del 3 al 7 de mayo', 'del 3 al 7 de junio']], ['es', 'del 3 de junio al 7 de ', ['del 3 de junio al 7 de junio']],

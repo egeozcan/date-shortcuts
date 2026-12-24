@@ -79,6 +79,7 @@ export const de = defineLocale({
     halfMonth: ['monatshälfte'],
     halfYear: ['halbjahr', 'halbjahres', 'jahreshälfte', 'hj', 'hj.'],
     to: ['bis', 'bis zum', 'bis einschließlich', 'bis einschl.'],
+    untilDay: ['bis zum'],
     from: ['von', 'vom', 'zwischen', 'ab', 'ab dem', 'ab der'],
     and: ['und'],
     since: ['seit'],
@@ -103,6 +104,7 @@ export const de = defineLocale({
     halb: -30, viertel: -45, 'viertel nach': 15, 'viertel vor': -15, dreiviertel: -15, 'drei viertel': -15, 'fünf vor': -5, '5 vor': -5, 'zehn vor': -10,
     '10 vor': -10, 'zwanzig vor': -20, '20 vor': -20, 'fünf nach': 5, '5 nach': 5, 'zehn nach': 10, '10 nach': 10,
     'zwanzig nach': 20, '20 nach': 20, 'fünf vor halb': -35, '5 vor halb': -35, 'fünf nach halb': -25, '5 nach halb': -25,
+    'zehn vor halb': -40, '10 vor halb': -40, 'zehn nach halb': -20, '10 nach halb': -20,
   },
   numbers: [
     ['ein', 'eins', 'eine', 'einem', 'einen', 'einer', 'eines'], ['zwei'], ['drei', 'ein paar'], ['vier'], ['fünf', 'fuenf'], ['sechs'],

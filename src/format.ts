@@ -42,7 +42,7 @@ export function toDateResult(point: Point, precision: Precision, timeZone: strin
   };
 }
 
-function epochDayOf(value: DateResult): EpochDay {
+export function epochDayOf(value: DateResult): EpochDay {
   return toEpochDay(value.year, value.month, value.day);
 }
 
@@ -80,6 +80,7 @@ export class Formatter {
   }
 
   private write(value: DateResult, style: 'short' | 'long', parts: 'date' | 'monthAndDay' | 'time'): string {
+    if (style !== 'short' && style !== 'long') throw new TypeError('style: must be "short" or "long".');
     if (value.time !== null && value.time.length > 5 && !this.locale.hour12) {
       // Canadian French writes seconds as "17 h 30 min 05 s", which is hard to type and to read.
       if (parts === 'time') return value.time;
@@ -103,7 +104,7 @@ export class Formatter {
     // Appending "Z" formats the wall clock as if it were UTC, in the UTC formatter.
     const text = formatter.format(new Date(`${value.iso.slice(0, 10)}T${value.time ?? '00:00'}Z`));
     // Intl writes "1 mai", but the first of a month is "1er mai" in French.
-    return value.day === 1 && this.locale.tag.startsWith('fr') ? text.replace(/(^|\s)1(?=\s\p{L})/u, '$11er') : text;
+    return value.day === 1 && parts !== 'time' && this.locale.tag.startsWith('fr') ? text.replace(/(^|\s)1(?=\s\p{L})/u, '$11er') : text;
   }
 
   date(value: DateResult, { style = 'short' }: FormatOptions = {}): string {

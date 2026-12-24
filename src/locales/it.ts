@@ -37,7 +37,8 @@ export const it = defineLocale({
     yesterday: ['ieri'],
     dayAfterTomorrow: ['dopodomani', 'dopo domani'],
     dayBeforeYesterday: ["l'altro ieri", 'altro ieri', "l'altroieri", 'altroieri', 'avantieri'],
-    next: ['prossimo', 'prossima', 'prossimi', 'prossime'],
+    next: ['prossimo', 'prossima', 'prossimi', 'prossime', 'seguente', 'successivo', 'successiva'],
+    following: ['seguente', 'successivo', 'successiva'],
     last: [
       'ultimo', 'ultima', 'ultimi', 'ultime', 'scorso', 'scorsa', 'scorsi', 'scorse', 'passato', 'passata',
       'precedente',
@@ -60,6 +61,7 @@ export const it = defineLocale({
     halfMonth: ['quindicina'],
     halfYear: ['semestre', 's'],
     to: ['a', 'ad', 'al', 'alle', 'alla', "all'", 'alle ore', 'fino a', 'fino ad', 'fino al', 'fino alla', 'fino alle', "fino all'", 'fino alle ore'],
+    untilDay: ['al', 'fino al'],
     from: ['da', 'dal', 'dalla', 'dalle', 'dalle ore', "dall'", 'tra', 'fra', 'tra le', 'fra le'],
     and: ['e'],
     sinceOrFrom: ['da', 'dal', 'dalla', 'dalle', "dall'", 'dalle ore'],
@@ -103,6 +105,7 @@ export const it = defineLocale({
     "resto dell'anno": 'oggi - eoy', 'resto della giornata': 'adesso - eod',
     stamattina: 'oggi mattina', stamani: 'oggi mattina', stamane: 'oggi mattina', mezzora: '30 minuti', stasera: 'oggi sera', stanotte: 'oggi notte', domattina: 'domani mattina',
     "un quarto d'ora": '15 minuti', "quarto d'ora": '15 minuti', "tre quarti d'ora": '45 minuti',
+    'il giorno seguente': 'domani', 'il giorno successivo': 'domani', "all'una": 'alle 1', "fino all'una": 'fino alle 1',
     "mezz'ora": '30 minuti', 'mezza ora': '30 minuti', "un'ora e mezza": '90 minuti',
   },
   phrases: [

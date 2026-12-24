@@ -543,8 +543,11 @@ export class DateShortcutInputElement extends BaseElement {
    * "tomorrow" was resolved once and for all, so it is neither read in another language nor on another day.
    */
   #inThisMode(iso: string): string {
+    if (this.#readValue(iso)) return iso;
+    // Nothing is left of a value that no mode can read, such as a range that ends before it starts.
+    if (!this.dates.with({ allowTime: true, min: undefined, max: undefined }).safeParseRange(iso).ok) return iso;
     const [start = ''] = iso.split('/');
-    return [iso, iso.replace(TIMES, ''), start, start.slice(0, 10)].find((text) => this.#readValue(text)) ?? iso;
+    return [iso.replace(TIMES, ''), start, start.slice(0, 10)].find((text) => this.#readValue(text)) ?? iso;
   }
 
   #languageChanged(): void {
@@ -730,7 +733,8 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   set mode(mode: DateShortcutInputMode) {
-    this.setAttribute('mode', mode);
+    if (mode === null || mode === undefined) this.removeAttribute('mode');
+    else this.setAttribute('mode', mode);
   }
 
   get name(): string {
@@ -769,6 +773,12 @@ export class DateShortcutInputElement extends BaseElement {
 
   get form(): HTMLFormElement | null {
     return this.#internals.form;
+  }
+
+  /** The id of a form elsewhere on the page. Frameworks set the property of a custom element where it has one. */
+  set form(id: string | HTMLFormElement | null | undefined) {
+    if (id === null || id === undefined) this.removeAttribute('form');
+    else this.setAttribute('form', typeof id === 'string' ? id : id.id);
   }
 
 
@@ -975,7 +985,9 @@ export class DateShortcutInputElement extends BaseElement {
    */
   #readerFor(text: string): DateShortcuts {
     if (!this.#last || !this.#keepsWeekdays(text) || text === this.dates.format(this.#last)) return this.dates;
-    return this.#readWith(this.#withoutWeekdays, text) instanceof DateShortcutError ? this.dates : this.#withoutWeekdays;
+    // Where both refuse it, "The earliest date is ..." says more than a weekday that nobody typed.
+    const result = this.#readWith(this.#withoutWeekdays, text);
+    return result instanceof DateShortcutError && UNFINISHED.has(result.code) ? this.dates : this.#withoutWeekdays;
   }
 
   get #withoutWeekdays(): DateShortcuts {

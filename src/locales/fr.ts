@@ -44,8 +44,8 @@ export const fr = defineLocale({
     past: rolling,
     this: ['ce', 'cet', 'cette', 'ces', 'courant', 'en cours', 'actuel', 'actuelle'],
     ago: ['il y a', 'plus tôt', 'auparavant'],
-    in: ['dans', 'dans les', 'sous', "d'ici", "d'ici à", "d'ici au", "d'ici la", "d'ici le"],
-    within: ['dans les', 'sous', "d'ici", "d'ici à", "d'ici au", "d'ici la", "d'ici le"],
+    in: ['dans', 'dans les', 'dans la', 'dans le', "dans l'", 'sous', "d'ici", "d'ici à", "d'ici au", "d'ici la", "d'ici le"],
+    within: ['dans les', 'dans la', 'dans le', "dans l'", 'sous', "d'ici", "d'ici à", "d'ici au", "d'ici la", "d'ici le"],
     later: ['plus tard', 'après'],
     before: ['avant'],
     after: ['après'],
@@ -58,6 +58,7 @@ export const fr = defineLocale({
     halfMonth: ['quinzaine'],
     halfYear: ['semestre', 's'],
     to: ['à', 'au', "jusqu'au", "jusqu'à", "jusqu'en"],
+    untilDay: ['au', "jusqu'au", "d'ici au"],
     from: ['de', 'du', 'entre'],
     and: ['et'],
     since: ['depuis'],
@@ -67,7 +68,7 @@ export const fr = defineLocale({
     at: ['à', 'vers'],
     on: ['le'],
     filler: [
-      'le', 'la', 'les', "l'", 'de', 'du', 'des', "d'", "de l'", 'de la', 'au', 'en', 'soit', 'dans la', 'dans les', 'au cours de', 'au cours de la', 'au cours du', 'au cours des', "d'ici", "d'ici à", "d'ici au", "d'ici la",
+      'le', 'la', 'les', "l'", 'de', 'du', 'des', "d'", "de l'", 'de la', 'au', 'en', 'soit', 'dans la', 'dans le', "dans l'", 'dans les', 'au cours de', 'au cours de la', 'au cours du', 'au cours des', "d'ici", "d'ici à", "d'ici au", "d'ici la",
     ],
   },
   dayParts: {
@@ -78,7 +79,7 @@ export const fr = defineLocale({
     night: ['nuit'],
     midnight: ['minuit'],
   },
-  minutes: { 'et demie': 30, 'et demi': 30, 'et quart': 15, 'moins le quart': -15, 'moins quart': -15, 'moins cinq': -5, 'moins dix': -10, 'moins vingt': -20, 'moins vingt-cinq': -25 },
+  minutes: { 'et demie': 30, 'et demi': 30, 'et quart': 15, 'moins le quart': -15, 'moins quart': -15, 'moins cinq': -5, 'moins dix': -10, 'moins vingt': -20, 'moins vingt-cinq': -25, 'moins 5': -5, 'moins 10': -10, 'moins 20': -20, 'moins 25': -25 },
   numbers: [
     ['un', 'une'], ['deux'], ['trois'], ['quatre'], ['cinq'], ['six'], ['sept'], ['huit'], ['neuf'], ['dix'],
     ['onze'], ['douze'], ['treize'], ['quatorze'], ['quinze'], ['seize'], ['dix-sept'], ['dix-huit'], ['dix-neuf'],
@@ -91,6 +92,8 @@ export const fr = defineLocale({
     ['premier', 'première', 'premiers', 'premières'], ['deuxième', 'second', 'seconde'], ['troisième'], ['quatrième'], ['cinquième'],
   ],
   shortcuts: {
+    // "S3" and "S01" are weeks.
+    s1: 'premier semestre', s2: 'second semestre', 'le jour suivant': 'demain',
     'reste de la semaine': 'auj - eow', 'reste du mois': 'auj - eom', 'reste du trimestre': 'auj - eoq',
     "reste de l'année": 'auj - eoy', 'reste de la journée': 'maintenant - eod',
     "quart d'heure": '15 minutes', "un quart d'heure": '15 minutes', "trois quarts d'heure": '45 minutes',

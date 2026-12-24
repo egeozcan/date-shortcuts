@@ -482,6 +482,17 @@ describe('guesses', () => {
     expect(await message()).toBe('The earliest date is Wed, May 15, 2024.');
   });
 
+  it('leave a day of the week that the field wrote out of what is wrong', async () => {
+    await open('<date-shortcut-input min="today"></date-shortcut-input>');
+    for (const [from, to, text] of [['17', '14', 'The earliest date is Wed, May 15, 2024.'], ['2024', '2023', 'The earliest date is Wed, May 15, 2024.'], ['2024', '2024 5pm', 'Enter a date without a time.']] as const) {
+      await field().fill('fri');
+      await page.keyboard.press('Enter');
+      await field().fill('Fri, May 17, 2024'.replace(from, to));
+      await page.keyboard.press('Enter');
+      expect(await message()).toBe(text);
+    }
+  });
+
   it('need a choice of their own next to a date that does not exist', async () => {
     await open('<date-shortcut-input></date-shortcut-input>');
     await field().click();
@@ -1874,6 +1885,34 @@ describe('a page with habits of its own', () => {
     await set({ value: '2024-05-22T15:30/2024-05-24T09:00' });
     await set({ mode: 'datetime-range' });
     expect(await value()).toBe('2024-05-22T15:30/2024-05-24T09:00');
+  });
+
+  it('is empty for a value that no mode can read', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    const warnings: string[] = [];
+    page.on('console', (entry) => warnings.push(entry.text()));
+    const broken = [
+      ['range', '2024-05-20/2024-05-10'], ['range', '2024-05-20/2024-02-30'], ['range', '2024-05-20/nonsense'],
+      ['datetime-range', '2024-05-20T17:00/2024-05-20T09:00'], ['datetime', '2024-05-17T25:00'], ['date', '2024-05-17garbage'],
+    ] as const;
+    for (const [mode, given] of broken) {
+      await set({ mode, value: '2024-05-17' });
+      await set({ value: given });
+      expect(await value(), given).toBe('');
+      expect(warnings.splice(0).join(), given).toContain(`"${given}" is not a`);
+    }
+    await set({ mode: undefined });
+    expect(await host().getAttribute('mode')).toBeNull();
+  });
+
+  it('can be moved to another form with its property, as frameworks do', async () => {
+    await open('<form id="one"><date-shortcut-input name="a" value="2024-05-17"></date-shortcut-input></form><form id="two"></form>');
+    const move = (id: string | null) => host().evaluate((element, form) => {
+      (element as DateShortcutInputElement).form = form;
+      return [(element as DateShortcutInputElement).form?.id, element.getAttribute('form'), new FormData(document.forms[1]).get('a')];
+    }, id);
+    expect(await move('two')).toEqual(['two', 'two', '2024-05-17']);
+    expect(await move(null)).toEqual(['one', null, null]);
   });
 
   it('may change the mode while a mistake is in the field', async () => {

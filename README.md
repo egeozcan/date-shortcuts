@@ -197,7 +197,9 @@ Some phrases have no single right meaning. These are the choices made here:
 - **`9-5` is a range for `parseRange`** where dates have slashes or dots. Where they have dashes, as in Dutch, it is May 9.
 - **`9 to 5` is a working day**, from 9:00 to 17:00, also where people count to 24. `9 to 17` are days of the month unless there is an hour or a day next to them.
 - **`mon - fri 9 to 5`** is an error, because those are five ranges and not one. `3 to 7 june at noon` begins with the 3rd and ends at noon on the 7th.
-- **`within 2 weeks`** is everything until then for `parseRange`, and the last day of it for `parse`.
+- **`within 2 weeks`** is everything until then for `parseRange`, and the last day of it for `parse`. `within the week` and `by this month` are what is left of the current one.
+- **`week of may 21 to 24`** is about those four days, while `week of may 21` is the whole week.
+- **`H1`** is the first half of the year. In French that is `S1`, and `S2` the second one; `S3` and `S01` are weeks.
 - **The first half of a month** ends on the 15th, and `mid june` is that day too. `middle of the week` is Wednesday, or whatever is in the middle of the workdays.
 - **Amounts in a range** count from its start: `jun 1 .. +2w`. If the start is an amount too, both count from today: `-7d .. +7d`.
 - **A time without a day** is today, even if it has passed.
@@ -227,7 +229,7 @@ It takes a few milliseconds on a desktop computer, so there is no need to delay 
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 90 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 93 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -235,7 +237,7 @@ It takes a few milliseconds on a desktop computer, so there is no need to delay 
 | `value` | The initial value: an ISO date or any shortcut, such as `today`. A shortcut is resolved once and keeps its date from then on. |
 | `locale` | Default: the closest `lang` attribute, followed when it changes, or English if that language is not available. |
 | `time-zone`, `prefer`, `min`, `max`, `default-time` | See [options](#options). |
-| `name`, `required`, `disabled`, `readonly`, `placeholder`, `title`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. Without a label, the `title` names the field. |
+| `name`, `form`, `required`, `disabled`, `readonly`, `autofocus`, `placeholder`, `title`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. Without a label, the `title` names the field. |
 
 Shortcuts in `value`, `min`, `max` and your own `shortcuts` may be in English on any page, whatever its language: `min="today"` works in a German field as well. If the field follows the language of the page, English also wins where a text means something in both languages: `dec 25` is Christmas in French too, where it would be December 2025. Dates in numbers alone are read as people there write them: `5/3` is March 5 on a French page. With a `locale`, that language wins. What people type is only read in the language of the field.
 
@@ -249,7 +251,8 @@ Attributes have a property of the same name, such as `timeZone` for `time-zone` 
 | `result` | The complete [result](#results) or `null`. |
 | `valueAsDate` | The date, or the start of the range, as a `Date`. Read-only. A day begins at midnight in the time zone of the field, unlike in `<input type=date>`, where that is midnight in UTC. To store or send a day, use `value`: `toISOString()` can name the day before. |
 | `validity`, `validationMessage`, `willValidate`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `select()` | As in the built-in fields. A message of your own comes before those of the field. |
-| `options` | Options without an attribute: `{ shortcuts, holidays, weekend, … }`. Setting equal ones again does nothing. Functions are equal if they are the same, so keep them outside of what renders again and again. |
+| `form` | The form that the field belongs to. Can be set to the id of one, as the attribute. |
+| `options` | Options without an attribute: `{ shortcuts, holidays, weekend, … }`, and `locale` for a [language of your own](#your-own-language). Setting equal ones again does nothing. Functions are equal if they are the same, so keep them outside of what renders again and again. |
 | `suggestion` | The highlighted suggestion or `null`. |
 | `dates` | The engine behind the field. |
 
@@ -389,7 +392,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 78 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 61 kB for one:
+`createDateShortcuts` contains all languages, about 81 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 63 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';

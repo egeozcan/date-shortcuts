@@ -3,7 +3,7 @@
 import { isValidDate } from './calendar';
 import { DateShortcutError } from './errors';
 import type { DateOrder } from './locale';
-import { foldWithMap, isDigit, isLetter } from './text';
+import { foldWithMap, isDigit, isLetter, spell } from './text';
 import type { Meaning, Shortcut, Vocabulary } from './vocabulary';
 
 export interface Token {
@@ -328,7 +328,10 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
       if (isDigit(last) && isDigit(next)) continue;
       // In "Mo..Fr" the first dot belongs to the range, not to the abbreviation.
       if (last === '.' && !CLOSING_DOT.test(text.slice(position + length - 1))) continue;
-      const shortcut = vocabulary.shortcuts.get(phrase);
+      // The Portuguese "à 1h" is not all of "à 1h30", and the Spanish "la 1" not all of "la 1:30" and "la 1ª".
+      const isPart = /\d/.test(phrase) && /^(?:\d|[:.,]\d|[ºª])/.test(text.slice(position + length, position + length + 2));
+      const isMisspelled = vocabulary.accented.has(phrase) && spell(input.slice(map[position], map[position + length])) === phrase;
+      const shortcut = isPart || isMisspelled ? undefined : vocabulary.shortcuts.get(phrase);
       // In "1 hora y media", the "hora y media" is no word of its own.
       const isCounted = typeof shortcut === 'string' && /^\d/.test(shortcut) && lexemes.at(-1)?.readings.some(([first]) => first?.type === 'number');
       if (shortcut !== undefined && !isCounted) {
@@ -340,7 +343,7 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
       // "3 days from now" is one word, but "from now until 5pm" is not.
       const isMisplaced = lexemes.length === 0 && phrase.includes(' ') && meanings?.every((meaning) => meaning.type === 'in' && meaning.suffix);
       if (meanings && !isMisplaced) {
-        const readings = meanings.map((meaning) => [meaning]);
+        const readings = asSpelled(meanings, phrase, input.slice(map[position], map[position + length]), vocabulary).map((meaning) => [meaning]);
         // "2a" is Monday in Portuguese and, in "há 2a", two years.
         const [, digits, letter] = /^(\d)(\p{L})$/u.exec(phrase) ?? [];
         const after = vocabulary.phrases.get(/^ (\p{L}+)/u.exec(text.slice(position + length))?.[1] ?? '') ?? [];
@@ -417,6 +420,21 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     position += length;
     spaced = false;
   }
+}
+
+/**
+ * Someone who types the accents of a word means that word, and nobody else has to: in Slovak, "št" is Thursday, and "st"
+ * is Wednesday before it is Thursday.
+ */
+function asSpelled(meanings: readonly Meaning[], phrase: string, typed: string, { spellings }: Vocabulary): readonly Meaning[] {
+  const own = spellings.get(phrase)?.get(spell(typed));
+  if (!own) return meanings;
+  if (spell(typed) !== phrase) return meanings.filter((meaning) => own.includes(meaning));
+  // The order of the types stays the same.
+  const isOwn = (meaning: Meaning) => Number(own.includes(meaning));
+  const byType = new Map<string, Meaning[]>();
+  for (const { type } of meanings) byType.set(type, meanings.filter((meaning) => meaning.type === type).sort((a, b) => isOwn(b) - isOwn(a)));
+  return meanings.map(({ type }) => byType.get(type)!.shift()!);
 }
 
 /**

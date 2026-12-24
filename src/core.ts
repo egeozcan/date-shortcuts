@@ -5,7 +5,7 @@ import {
 } from './calendar';
 import { DateShortcutError } from './errors';
 import { pointOn, type Context, type Point, type Prefer } from './evaluate';
-import { Formatter, toDateResult, toMs } from './format';
+import { epochDayOf, Formatter, toDateResult, toMs } from './format';
 import { MAX_STEPS } from './grammar';
 import { lex, type Lexeme } from './lexer';
 import { regionalize, type DayPart, type Locale } from './locale';
@@ -70,6 +70,9 @@ const OPTIONS = Object.keys({
   locale: 0, timeZone: 0, now: 0, prefer: 0, defaultTime: 0, allowTime: 0, min: 0, max: 0, checkWeekday: 0, shortcuts: 0, holidays: 0,
   weekend: 0, weekStart: 0, snap: 0, dayParts: 0,
 } satisfies Record<keyof DateShortcutsOptions, 0>);
+
+/** What can stand next to "Wed" and "15" in a text that is about the days ahead. */
+const SHORT_DATE: ReadonlySet<string> = new Set(['weekday', 'number', 'ordinal', 'filler', 'clock', 'time', 'meridiem', 'hourMark', 'sign', 'to']);
 
 const METHODS = ['parse', 'safeParse', 'parseRange', 'safeParseRange', 'suggest', 'suggestRange', 'format', 'hint', 'with'] as const;
 
@@ -300,6 +303,13 @@ class Engine implements DateShortcuts {
       if (isToday && isPast && !isPart) throw error;
       const from = !isToday ? anchor : isPart ? pointOn(outside, null, context) : undefined;
       const far = attempt(() => read({ ...context, prefer, ...(from && { anchor: from }), ...(isFuture && { isAhead: true }) }));
+      // The week of May 13 has begun already, and that of another year is not meant.
+      const { value: first } = near.ok ? near : { value: null };
+      if (first?.kind === 'date' && first.precision === 'week' && !has('isoWeek') && Math.abs(epochDayOf(first) - anchor.day) < 7) throw error;
+      // On a Wednesday, "Wed" is the next one if the earliest date is tomorrow, and "15" is next month.
+      const isShort = Math.abs(anchor.day - context.today) <= 7 && this.lex(input, context).every(({ readings }) => readings.some((meanings) => meanings.every(({ type }) => SHORT_DATE.has(type))));
+      const startOf = (value: DateResult | RangeResult) => epochDayOf(value.kind === 'range' ? value.start : value);
+      if (isShort && near.ok && far.ok && Math.abs(startOf(far.value) - startOf(near.value)) <= 31) return far.value;
       const days = (value: DateResult | RangeResult) => value.iso.replace(/\d{4}-/g, '').replace(isPart ? /-\d\d/g : /$^/, '');
       if (!near.ok || !far.ok || (days(near.value) !== days(far.value) && !isToday)) throw error;
       return far.value;

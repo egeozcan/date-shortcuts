@@ -60,6 +60,11 @@ export function fold(input: string): string {
   return text;
 }
 
+/** Lower case with its accents, to tell words apart that are the same without them. */
+export function spell(input: string): string {
+  return input.toLowerCase().normalize('NFC').replace(/[’‘ʼ`´]/g, "'").replace(/\s+/gu, ' ');
+}
+
 export function isLetter(char: string | undefined): boolean {
   return char !== undefined && /\p{L}/u.test(char);
 }

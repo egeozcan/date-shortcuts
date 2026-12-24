@@ -235,6 +235,12 @@ export class Parser {
     }
   }
 
+  /** True for "this week", but not for "this Friday". */
+  private isCurrent(i: number): boolean {
+    const [relative, unit] = [this.meaning(i), this.meaning(this.skip(i + 1))];
+    return relative?.type === 'relative' && relative.value === 0 && !relative.rolling && unit?.type === 'unit' && isContainer(unit.unit);
+  }
+
   private isHours(i: number): boolean {
     const token = this.meaning(i);
     return token?.type === 'hourMark' || (token?.type === 'unit' && token.unit === 'hour');
@@ -321,16 +327,24 @@ export class Parser {
       case 'ago':
         return this.prefixed(i, e, token.type === 'sign' ? token.value : token.type);
       case 'in':
-        if (token.suffix) return [];
+        // The Turkish "bu hafta içinde" is before this week ends.
+        if (token.suffix) return token.within && e.period?.offset === 0 && !e.period.bare && this.previous(i)?.type === 'unit' ? [[i + 1, { ...e, isUntil: true }]] : [];
         // "in 3 days" counts, but "in March" does not.
-        if (this.namesPeriod(this.skip(i + 1))) {
+        const j = this.skip(i + 1);
+        if (this.namesPeriod(j)) {
           // "3 days in June" does not say which ones.
           if (!e.isFromToday && free(e) && e.operations.some(({ type }) => type === 'shift')) return [];
-          const steps: Step[] = [[i + 1, token.until ? { ...e, isUntil: true } : e]];
-          // Many languages have no article: the Polish "za tydzień" is in one week.
-          const unit = this.meaning(i + 1);
-          if (unit?.type === 'unit' && !unit.plural && unit.unit !== 'weekend' && !unit.short && i + 2 === this.tokens.length && free(e)) {
-            steps.push([i + 2, { ...operate(e, { type: 'shift', unit: unit.unit, amount: 1 }), isFromToday: true, ...(token.within && { isWithin: true as const }) }]);
+          const steps: Step[] = [[i + 1, token.until || (token.within && this.isCurrent(j)) ? { ...e, isUntil: true } : e]];
+          const unit = this.meaning(j);
+          if (unit?.type === 'unit' && !unit.plural && unit.unit !== 'weekend' && !unit.short && j + 1 === this.tokens.length && free(e)) {
+            if (token.within && (token.article || j > i + 1)) {
+              // "within the week" is before it ends, unlike "within a week".
+              if (isContainer(unit.unit)) steps.push(...this.period(j + 1, { ...e, isUntil: true }, unit.unit, 0));
+              else if (unit.unit === 'day') steps.push([j + 1, { ...e, relativeDay: 0 }]);
+            } else if (j === i + 1) {
+              // Many languages have no article: the Polish "za tydzień" is in one week.
+              steps.push([j + 1, { ...operate(e, { type: 'shift', unit: unit.unit, amount: 1 }), isFromToday: true, ...(token.within && { isWithin: true as const }) }]);
+            }
           }
           return steps;
         }
@@ -485,7 +499,7 @@ export class Parser {
     const isOf = j > i + 1 && (next?.type === 'month' || next?.type === 'relative' || (next?.type === 'unit' && isContainer(next.unit)));
     if (value === -1 && !rolling && isOf) return [[i + 1, operate(e, { type: 'edge', edge: 'end' })]];
     // "last days" are more than one, but nobody knows how many.
-    if (next?.type === 'unit' && next.plural && next.unit !== 'weekend' && !rolling) return [];
+    if (next?.type === 'unit' && next.plural && next.unit !== 'weekend') return [];
     // "past month" is what has just passed: up to now, and not the calendar month.
     if (rolling && next?.type === 'unit' && next.unit !== 'weekend') return span(j + 1, e, next.unit, value);
     if (value === 2 || value === -2) {
@@ -539,7 +553,9 @@ export class Parser {
         steps.push([j + 2, { ...e, [next.unit]: count, yearly: value }]);
       }
       if (isContainer(next.unit)) {
-        steps.push(...this.period(j + 1, e, next.unit, value, coming && { coming }));
+        // "by next week" is over when that begins, but this week has begun.
+        const isUntil = value === 0 && this.follows('by', i) && { isUntil: true as const };
+        steps.push(...this.period(j + 1, { ...e, ...isUntil }, next.unit, value, coming && { coming }));
       } else if (next.unit === 'day' && value !== 0 && following && isSmall(following) && free(e)) {
         // "el próximo día 20".
         steps.push([this.skip(j + 1) + 1, { ...e, day: (following as Extract<Meaning, { type: 'number' }>).value, yearly: value }]);
@@ -628,7 +644,7 @@ export class Parser {
     if (unit === 'month' && next?.type === 'month' && this.previous(i)?.type !== 'number') return [[j, e]];
     const steps: Step[] = [];
     const relative = this.relativeAt(j);
-    const isOf = isBlank(e) && j > i + 1 && !this.follows('at', j) && !this.follows('and', j);
+    const isOf = isBlank(e) && j > i + 1 && !this.follows('at', j) && !this.follows('and', j) && !this.follows('on', j);
     if (relative && isOf && unit === 'week' && this.meaning(this.skip(relative.next))?.type === 'weekday') {
       // "week of next Monday" is about that Monday, and not about next week.
       steps.push([j, { ...e, weekOf: true }]);
@@ -684,6 +700,9 @@ export class Parser {
     // "days ago" does not say how many.
     if ((next?.type === 'ago' || next?.type === 'in') && unit !== 'weekend' && free(e) && !(this.meaning(i) as Extract<Meaning, { type: 'unit' }>).plural) {
       const amount = next.type === 'ago' ? -1 : 1;
+      // The Turkish "ay içinde" is before the month ends.
+      if (next.type === 'in' && next.within && isContainer(unit)) return this.period(i + 2, { ...e, isUntil: true }, unit, 0);
+      if (next.type === 'in' && next.within && unit === 'day') return [[i + 2, { ...e, relativeDay: 0 }]];
       steps.push([i + 2, { ...operate(e, { type: 'shift', unit, amount }), isFromToday: true }]);
     }
     // The Portuguese "dia 20/05".
@@ -1120,6 +1139,13 @@ export class Parser {
   private smallNumber(i: number, e: Expression, value: number, digits: string): Step[] {
     const { hour12 } = this.options;
     const next = this.meaning(this.skip(i + 1));
+    // "lundi au 24" goes on until the 24th.
+    const connector = this.meaning(i - 1);
+    if (connector?.type === 'filler' && connector.day && (e.weekday !== undefined || e.relativeDay !== undefined)) return [];
+    // The Turkish "5'e kadar" is about an hour, and "5'ine kadar" about a day.
+    const ending = this.meaning(i + 1);
+    const isUntil = ending?.type === 'filler' && ending.dative && (ending.dative === 'until' ? i + 2 === this.tokens.length : this.meaning(i + 2)?.type === 'filler' && i + 3 === this.tokens.length);
+    if (isUntil && value <= 24 && free(e, 'weekday', 'relativeDay')) return this.unmarkedTime(i + 1, e, value, 0, 0, false, 'at');
     // In "Friday 17 from 9 to 11", only the 9 is an hour.
     const preferHour = this.options.preferHour && !this.tokens.slice(i + 1).some(({ meaning }) => isSmall(meaning));
     // The Turkish "öğlen 1" is an hour after noon.

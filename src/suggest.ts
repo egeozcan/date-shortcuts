@@ -94,6 +94,8 @@ const MAX_CONTINUED = 8;
 const MAX_FORMS = 4000;
 /** "5000 days" is allowed, but nobody needs to have it completed. */
 const MAX_AMOUNT = 999;
+/** The keys next to those of "am" and "pm". */
+const SLIPS = { am: /^(?:[qswz]m|a[nkj])$/, pm: /^(?:[ol]m|p[nkj])$/ };
 /** "du le vendredi" and "de el viernes": the two words are written as one. */
 const UNCONTRACTED =
   /(?:^|\s)(?:(?:de|a|à|jusqu'à|di|da|em|en|du|au|del|al|dal|do|ao|no) (?:le|les|el|il|i|gli|o|os) |(?:du|au|del|al|dal|do|da|ao|no) (?:la |a |as |l'))/iu;
@@ -177,7 +179,8 @@ export class Suggester {
     this.needsOf = edges.length > 0 && edges.every((phrase) => phrase.split(' ').length > 2);
     this.elides = locale.tag.startsWith('fr');
     const dates = [...shortcutNames, ...locale.phrases];
-    const shorthands = Object.keys(locale.shortcuts).map((template, i): Phrase => ({
+    // "la 1" is only there to be understood.
+    const shorthands = Object.keys(locale.shortcuts).filter((name) => !/^\S+ \d+$/.test(name)).map((template, i): Phrase => ({
       template, index: dates.length + i, isShorthand: true,
     }));
     const all = [...dates, ...locale.rangePhrases];
@@ -289,7 +292,15 @@ export class Suggester {
     const found = suggestions.length;
     // "in den letzten " leads to ranges only.
     const isClosed = typed.endsWith(' ') && this.ownContinuations(typed) !== null;
-    take(this.candidates(typed, mode, session, false));
+    // "first Monday of" waits for a month, and needs no other word that begins like "of".
+    const isNth = !typed.endsWith(' ') && this.isNth(`${typed} `) && !this.awaitsTime(`${typed} `);
+    const candidates = this.candidates(typed, mode, session, false);
+    if (isNth) {
+      // "of the month" is a phrase of its own.
+      const listed = candidates.filter(({ text }) => text.startsWith(`${typed} `) && words(text.slice(typed.length)).some((word) => this.has(word, 'unit')));
+      candidates.splice(0, candidates.length, ...listed.map((candidate) => ({ ...candidate, cost: candidate.cost - 1 })), ...this.candidates(`${typed} `, mode, session, false));
+    }
+    take(candidates);
     // A single word with a mistake is more likely than one that is in none of the phrases.
     const isWord = !/\s\S/.test(typed);
     if (isClosed) return suggestions;
@@ -362,6 +373,8 @@ export class Suggester {
         if (head && this.contextOf(head) === 'unit' && (['time', 'relativeDay'] as const).some((type) => this.has(fold(name), type))) continue;
         // And so does "20. Mai binnen 2 Tagen".
         if (head && this.isWithin(name) && session.read(head.trim(), 'date')) continue;
+        // "erster Montag im spätestens" says nothing.
+        if (this.isNth(head) && (['until', 'since', 'in'] as const).some((type) => this.has(fold(name), type))) continue;
         // "first twenty-five past 11" says nothing.
         if (this.endsWith(head, 'ordinal') && this.has(fold(name), 'minutes')) continue;
         if (this.endsWithHourMark(typed)) continue;
@@ -465,6 +478,8 @@ export class Suggester {
         const [whole] = [...this.vocabulary.phrases.keys()].filter((known) => known.startsWith(folded) && !known.includes(' ') && known.length <= folded.length + 2).sort((a, b) => a.length - b.length);
         if (whole) return this.spelling(whole);
       }
+      const half = (['am', 'pm'] as const).find((name) => folded.length === 2 && /\d$/.test(typed.slice(0, start)) && SLIPS[name].test(folded) && this.has(name, 'meridiem'));
+      if (half) return this.meridiem(half);
       if (folded.length < 4) {
         // "teh", "tow" and "5mp" have two letters the wrong way around.
         if (isLast && [...this.vocabulary.phrases.keys()].some((known) => known.startsWith(folded))) return word;
@@ -637,7 +652,7 @@ export class Suggester {
         const before = session.read(head.trimEnd(), mode);
         const context = this.contextOf(head);
         const isAt = this.awaitsTime(head);
-        const isInNth = !tail && this.isNth(head) && this.endsWith(head, 'in');
+        const isInNth = this.isNth(head) && (tail !== '' || this.endsWith(head, 'in'));
         if (!fuzzy && ((tail && this.isPartOf(head)) || isInNth)) this.fromMonths(head, tail, session, result, COST.inside + 0.1);
         const own = this.ownContinuations(head);
         // "3 days after " waits for a day, "2 hours after " for a time, and "first Monday of " for a month.
@@ -762,6 +777,13 @@ export class Suggester {
       }
       // A dash that ends up as a subtraction is not what "5pm - 7" is waiting for.
       for (const candidate of result) if (/\s-\s/.test(candidate.text)) candidate.accept ??= isRange;
+    }
+
+    if (mode === 'range' && !fuzzy) this.fromTwoDays(typed, session, result);
+    if (/\p{L}\S*\s\d{1,2}[-–]\d{1,2}$/u.test(typed) && words(typed).some((word) => this.has(word, 'month') || this.has(word, 'weekday'))) {
+      // "June 1-7" has a month already.
+      const isMonth = ({ text }: Candidate) => words(text.slice(typed.length)).some((word) => this.has(word, 'month'));
+      result.splice(0, result.length, ...result.filter((candidate) => !isMonth(candidate)));
     }
 
     if (!typed && session.isPast) {
@@ -918,6 +940,31 @@ export class Suggester {
       const month = mod(session.month - 1 + offset + (day < today ? 1 : 0), 12);
       const last = offset === 0 ? [4, 7] : [4];
       return last.map((length) => day + length).filter((end) => end <= 28).map((end) => template.replace('{d}', String(end)).replace('{month}', this.monthsOfDays[month]!));
+    });
+  }
+
+  /** "3-7 " and "del 3 al 7 " go on with a month rather than with "days". */
+  private fromTwoDays(typed: string, session: Session, result: Candidate[]): void {
+    const [, from = '', first, joint, last, letters] = /^(?:(\D+) )?(\d{1,2})\.?\s*(-|–|—|\s\D+\s)\s*(\d{1,2})\.? (\p{L}*)$/u.exec(typed) ?? [];
+    const { at = [] } = this.locale.words;
+    const start = Number(first);
+    if (!joint || letters === undefined || start < 1 || Number(last) <= start || Number(last) > 31) return;
+    if (/\p{L}/u.test(joint) && !this.endsWith(joint, 'to')) return;
+    if (from && !this.has(fold(from), 'from')) return;
+    const head = typed.slice(0, typed.length - letters.length);
+    const isAmount = ({ text }: Candidate) => words(text.slice(head.length)).slice(0, 2).some((word) => this.has(word, 'unit') && !this.has(word, 'hourMark')) && text.startsWith(head);
+    // "from 3 to 7 days" says nothing, and "3-7 days" is rare.
+    if (from) result.splice(0, result.length, ...result.filter((candidate) => !isAmount(candidate)));
+    else for (const candidate of result) if (isAmount(candidate)) candidate.cost += 1;
+    // "dalle 9 alle 17" are hours.
+    if (from && at.some((word) => fold(word) === fold(from))) return;
+    const template = this.dayTemplate()?.replace(/^\{d\}\S* /, '') ?? '{month}';
+    const name = template.includes('{d}') ? '{month}' : template;
+    const { day: today } = fromEpochDay(session.today);
+    this.monthsOfDays.forEach((month, i) => {
+      const text = name.replace('{month}', month);
+      const offset = mod(i + 1 - session.month - (start < today ? 1 : 0), 12);
+      if (fold(text).startsWith(fold(letters)) && (letters || offset < 4)) result.push({ text: head + continueWith(letters, text), cost: offset / 100 - 0.5 });
     });
   }
 
@@ -1527,7 +1574,12 @@ export class Suggester {
   /** True for "this this week", "this in the last 7 days" and "first until today", which can be read, but say nothing. */
   private isStrange(text: string): boolean {
     // The French "cet après-midi" is one word after another, and not "cet après".
-    const [first = '', second = ''] = fold(text).trim().split(/\s+/u);
+    const [first = '', second = '', ...others] = fold(text).trim().split(/\s+/u);
+    if (this.has(first, 'ordinal') && this.has(second, 'weekday')) {
+      // "first Monday of the morning" and "premier lundi demain".
+      const next = others.find((word) => !this.isFiller(word) || this.has(word, 'time')) ?? '';
+      if (/^\d+:/.test(next) || (['time', 'relativeDay', 'now'] as const).some((type) => this.has(next, type))) return true;
+    }
     const isOpen = this.has(second, 'in') || this.has(second, 'until') || this.vocabulary.phrases.get(second)?.some((meaning) => meaning.type === 'filler' && meaning.on);
     if (this.has(first, 'ordinal') && !this.has(first, 'number')) return this.has(second, 'until');
     return this.has(first, 'relative') && !this.has(first, 'ordinal') && (isOpen || (first === second)) === true;

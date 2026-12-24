@@ -425,7 +425,9 @@ function evaluateLastingFrom(e: Expression, base: Base, context: Context): Evalu
     else day = result;
     checkRange(day);
   }
-  const end = pointAt(pointOn(day, start.seconds, context).instant + elapsed * 1000, context);
+  // At the end of summer time, the clock shows some times twice.
+  const from = day === start.day ? start.instant : pointOn(day, start.seconds, context).instant;
+  const end = pointAt(from + elapsed * 1000, context);
   return { start, end, precision: 'minute', isSpan: true };
 }
 
