@@ -533,6 +533,13 @@ export class DateShortcutInputElement extends BaseElement {
     this.#watchHosts();
   }
 
+  /** Called by `moveBefore`, which keeps the focus, so the list can stay open. */
+  connectedMoveCallback(): void {
+    this.#updateLabel();
+    this.#watchHosts();
+    this.#languageChanged();
+  }
+
   adoptedCallback(): void {
     addStyles(this.shadowRoot!);
   }
@@ -1285,7 +1292,7 @@ export class DateShortcutInputElement extends BaseElement {
     const names = this.#referenced('aria-labelledby');
     // A label that wraps the field contains nothing of its text, which lives in the shadow tree.
     const labels = [...(this.#internals.labels ?? [])] as HTMLElement[];
-    const own = textOf(names) || (this.getAttribute('aria-label') ?? textOf(labels));
+    const own = textOf(names) || (this.getAttribute('aria-label')?.trim() || textOf(labels));
     const name = this.#name = own || this.title;
     // As in the built-in fields, a title that is not needed as the name says more about the field.
     write(this.#description, textOf(descriptions) || (own ? this.title : ''));

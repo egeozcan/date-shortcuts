@@ -56,7 +56,7 @@ const DATES: Record<string, Record<string, string>> = {
   es: {
     '17 horas': '2024-05-15T17:00', 'a últimos de junio': '2024-06-30', 'últimos de junio': '2024-06-30',
     'las tres y media': '2024-05-15T03:30', 'las 3': '2024-05-15T03:00', 'las 3 semanas': '2024-06-05',
-    '5 menos diez': '2024-05-15T04:50', 'dos semanas y media': 'invalid_date', 'hace 2 horas 30': '2024-05-15T07:30',
+    '5 menos diez': '2024-05-15T04:50', 'dos semanas y media': '2024-06-02', 'hace 2 horas 30': '2024-05-15T07:30',
     '17h30m': '2024-05-15T17:30', 'a las 17h30min': '2024-05-15T17:30', 'semana del 20 de mayo': '2024-05-20',
     'en 2 horas y media': '2024-05-15T12:30', '3 de la madrugada': '2024-05-15T03:00', '3 días a partir de hoy': '2024-05-18',
     'viernes a las 14 horas 30 minutos': '2024-05-17T14:30', 'a las 8 y 30': '2024-05-15T08:30',
@@ -87,7 +87,7 @@ const RANGES: Record<string, Record<string, string>> = {
     'rest of the month': '2024-05-15/2024-05-31', 'rest of the day': '2024-05-15T10:00/2024-05-15T23:59',
     'from now until 5pm': '2024-05-15T10:00/2024-05-15T17:00', 'now until 5pm': '2024-05-15T10:00/2024-05-15T17:00',
     'today until 5pm': '2024-05-15T10:00/2024-05-15T17:00', '17 - 3d': '2024-05-17/2024-05-20',
-    'may 20 to may 16': '2023-05-20/2024-05-16',
+    'may 20 to may 16': 'reversed_range', 'april 6 to april 5': '2024-04-06/2025-04-05',
   },
   pt: {
     'das 14h30m às 16h': '2024-05-15T14:30/2024-05-15T16:00', 'dia 17 a 19': '2024-05-17/2024-05-19',

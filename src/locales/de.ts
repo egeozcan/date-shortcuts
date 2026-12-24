@@ -92,7 +92,7 @@ export const de = defineLocale({
     at: ['um', 'gegen', 'circa', 'ca.', 'ca', 'etwa'],
     later: ['später', 'spaeter'],
     on: ['am'],
-    filler: ['zum', 'zur', 'im', 'der', 'die', 'das', 'den', 'dem', 'des', 'von', 'vom', 'in der', 'in den'],
+    filler: ['zum', 'zur', 'lang', 'im', 'der', 'die', 'das', 'den', 'dem', 'des', 'von', 'vom', 'in der', 'in den'],
   },
   dayParts: {
     morning: ['früh', 'frueh', 'morgens', 'morgen', 'vormittag', 'vormittags'],
@@ -138,8 +138,8 @@ export const de = defineLocale({
     'halbe stunde': '30 minuten', 'halben stunde': '30 minuten', 'einer halben stunde': '30 minuten',
     'anderthalb Monate': '1 monat 15 tage', 'anderthalb monaten': '1 monat 15 tage', 'eineinhalb monaten': '1 monat 15 tage',
     'anderthalb Stunden': '90 minuten', 'eineinhalb Stunden': '90 minuten', 'zweieinhalb Stunden': '150 minuten',
-    'anderthalb Jahre': '18 monate', 'eineinhalb Jahre': '18 monate', 'anderthalb Jahren': '18 monaten', 'eineinhalb Jahren': '18 monaten', 'zweieinhalb Jahre': '30 monate', 'zweieinhalb Jahren': '30 monaten',
-    heut: 'heute', 'letzten beiden': 'letzten zwei', 'beiden letzten': 'letzten zwei', 'nächsten beiden': 'nächsten zwei', 'beiden nächsten': 'nächsten zwei',
+    'anderthalb Jahre': '18 monate', 'anderthalb Wochen': '1,5 wochen', 'eineinhalb Wochen': '1,5 wochen', 'anderthalb Tage': '36 stunden', 'anderthalb Tagen': '36 stunden', 'eineinhalb Tage': '36 stunden', 'eineinhalb Tagen': '36 stunden', 'eineinhalb Jahre': '18 monate', 'anderthalb Jahren': '18 monaten', 'eineinhalb Jahren': '18 monaten', 'zweieinhalb Jahre': '30 monate', 'zweieinhalb Jahren': '30 monaten',
+    heut: 'heute', 'kommende Nacht': 'heute nacht', 'in der kommenden Nacht': 'heute nacht', 'letzten beiden': 'letzten zwei', 'beiden letzten': 'letzten zwei', 'nächsten beiden': 'nächsten zwei', 'beiden nächsten': 'nächsten zwei',
     
     'halbes jahr': '6 monate', 'halben jahr': '6 monaten', 'einem halben jahr': '6 monaten', 'einer viertelstunde': '15 minuten',
     viertelstunde: '15 minuten', 'eine viertelstunde': '15 minuten', dreiviertelstunde: '45 minuten',

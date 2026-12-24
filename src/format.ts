@@ -56,11 +56,12 @@ export class Formatter {
   private readonly cache = new Map<string, Intl.DateTimeFormat>();
   private relativeFormat: Intl.RelativeTimeFormat | undefined;
   private isReadable: boolean | undefined;
+  private isShortReadable: boolean | undefined;
 
-  /** `read` parses a text and returns the ISO form of the date in it. */
+  /** `read` parses a text and returns the ISO forms of the start and the end of what it says. */
   constructor(
     private readonly locale: Locale,
-    private readonly read: (text: string) => string | null,
+    private readonly read: (text: string) => [start: string, end: string] | null,
   ) {}
 
   /**
@@ -74,9 +75,23 @@ export class Formatter {
       const value = toDateResult({ day, seconds: i * 3600 + 300, instant: 0 }, 'minute', 'UTC');
       const dateOnly = { ...value, time: null, iso: value.iso.slice(0, 10) };
       const style = i % 2 === 0 ? 'short' : 'long';
-      return [value, dateOnly].every((sample) => this.read(this.write(sample, style, 'date')) === sample.iso.slice(0, 16));
+      return [value, dateOnly].every((sample) => this.read(this.write(sample, style, 'date'))?.[0] === sample.iso.slice(0, 16));
     });
     return this.isReadable;
+  }
+
+  /** The same for "June 3 – June 7, 2024", where only the second half has a year. */
+  private canShorten(): boolean {
+    this.isShortReadable ??= Array.from({ length: 24 }, (_, i) => i).every((i) => {
+      const [start, end] = [3, 7].map((day) => toDateResult({ day: toEpochDay(2023, 1 + (i % 12), day), seconds: null, instant: 0 }, 'day', 'UTC')) as [DateResult, DateResult];
+      const read = this.read(this.join(start, end, i < 12 ? 'short' : 'long', 'monthAndDay'));
+      return read?.[0] === start.iso && read[1] === end.iso;
+    });
+    return this.isShortReadable;
+  }
+
+  private join(start: DateResult, end: DateResult, style: 'short' | 'long', parts: 'date' | 'monthAndDay'): string {
+    return `${this.write(start, style, parts)} – ${this.write(end, style, 'date')}`;
   }
 
   private write(value: DateResult, style: 'short' | 'long', parts: 'date' | 'monthAndDay' | 'time'): string {
@@ -119,7 +134,7 @@ export class Formatter {
       return `${this.write(start, style, 'date')} – ${this.write(end, style, 'time')}`;
     }
     const isSameYear = start.time === null && end.time === null && start.year === end.year;
-    return `${this.write(start, style, isSameYear ? 'monthAndDay' : 'date')} – ${this.write(end, style, 'date')}`;
+    return this.join(start, end, style, isSameYear && this.canShorten() ? 'monthAndDay' : 'date');
   }
 
   /** The length of a range: "7 days", "2 hours". */

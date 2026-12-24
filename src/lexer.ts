@@ -44,7 +44,8 @@ const MONTH_YEAR = /^(\d{1,2})([./-])(\d{4})(?!\d)/;
 /** The 13 in "13-17/5" and in "13-17th", where the dash joins two days. */
 const FIRST_DAY = /^(\d{1,2})-\d{1,2}(?:([./])\d|(\p{L}+))/u;
 const FULL_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/;
-const DOTTED_DATE = /^(\d{1,2})\. ?(\d{1,2})\. ?(\d{4})(?!\d)/;
+/** "3. 6. 2024" and "3. 6. 24", but the 18 in "3. 6. 18" can be an hour. */
+const DOTTED_DATE = /^(\d{1,2})\. ?(\d{1,2})\. ?(\d{4}(?!\d)|(?:2[4-9]|[3-9]\d)(?=$|[,)]| [-\u2013\d]))/;
 /** "17. 5." and "1. 6." */
 const SPACED_DATE = /^(\d{1,2})\. (\d{1,2})(?=\.(?!\d))/;
 /** In "9-10:30" the 10 belongs to the time. */
@@ -430,6 +431,9 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     // And so can the 23 in "q4-23".
     const pair = isQuarterMark(lexemes[i - 1]) && lexeme.readings.find(([, sign, year]) => sign?.type === 'sign' && isYearNumber(year));
     if (pair) lexeme.readings = [[pair[0]!, pair[2]!]];
+    // "Q3/24".
+    const [, quarter, year] = (isQuarterMark(lexemes[i - 1]) && /^([1-4])\/(\d{2})$/.exec(input.slice(lexeme.start, lexeme.end))) || [];
+    if (quarter) lexeme.readings = [[number(quarter), number(year!)]];
   });
   lexemes.forEach((lexeme, i) => {
     // "heute, morgen" and "hoy, mañana" are two days, and "morgen" is no morning there.
@@ -439,7 +443,9 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     const isDay = (other: Lexeme | undefined) => other?.readings.some(([first]) => first?.type === 'relativeDay' || first?.type === 'weekday') ?? false;
     const isJoined = lexemes[i + 1]?.readings.some(([first]) => first?.type === 'and') && !isDay(lexemes[i - 1]) &&
       isDay(lexemes.slice(i + 2).find(({ readings }) => !readings.every(([first]) => first?.type === 'filler')));
-    if ((isListed || isJoined) && others.some(([first]) => first?.type === 'relativeDay')) lexeme.readings = others;
+    // "morgen für 2 Stunden" says nothing, and nothing about this morning in particular.
+    const isCounted = i === 0 && lexemes[1]?.readings.some(([first]) => first?.type === 'lasting' || first?.type === 'in' || first?.type === 'ago');
+    if ((isListed || isJoined || isCounted) && others.some(([first]) => first?.type === 'relativeDay')) lexeme.readings = others;
   });
   joinClocks(lexemes);
   sortMonths(lexemes);

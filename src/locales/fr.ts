@@ -106,6 +106,7 @@ export const fr = defineLocale({
     ['premier', 'première', 'premiers', 'premières'], ['deuxième', 'second', 'seconde'], ['troisième'], ['quatrième'], ['cinquième'],
   ],
   shortcuts: {
+    'début de soirée': 'soir', 'en début de soirée': 'soir', "fin d'après-midi": '17h', "en fin d'après-midi": '17h',
     // "S3" and "S01" are weeks.
     s1: 'premier semestre', s2: 'second semestre', 'le jour suivant': 'demain', 'fin de journée': 'eod', 'en fin de journée': 'eod', 'midi moins le quart': '11h45', 'midi moins quart': '11h45', 'midi trente': '12h30', 'midi quinze': '12h15', 'midi dix': '12h10', 'midi vingt': '12h20', 'minuit trente': '0h30',
     'le lendemain': 'demain', 'avant-midi': 'matin',
@@ -138,7 +139,7 @@ export const fr = defineLocale({
     "l'année prochaine", '1er {month}', 'le 1er {month}', 'dans un jour', 'dans une semaine', 'dans un mois',
     'dans un an', 'dans une heure', 'dans une demi-heure', 'un jour', 'une semaine', 'un mois', 'un an',
     'ce matin', 'cet après-midi', 'le mois dernier', 'la semaine dernière', "l'année dernière", 'le week-end dernier',
-    'midi', 'mi-{month}', 'la semaine passée', "l'année passée",
+    'midi', 'mi-{month}', 'la semaine passée', "l'année passée", 'la semaine suivante', '{weekday} qui vient',
   ],
   rangePhrases: [
     'cette semaine', '7 derniers jours', 'ce mois', '{n} {dernier jour|derniers jours}', 'semaine dernière',

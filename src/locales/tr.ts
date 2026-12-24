@@ -116,7 +116,7 @@ export const tr = defineLocale({
     ],
   },
   dayParts: {
-    morning: ['sabah', 'sabahı', 'sabaha'],
+    morning: ['sabah', 'sabahı', 'sabaha', 'sabahleyin', 'öğleden önce'],
     noon: ['öğlen', 'öğle', 'öğleyin', 'öğlene'],
     afternoon: ['öğleden sonra'],
     evening: ['akşam', 'akşamı', 'akşama'],
@@ -143,7 +143,7 @@ export const tr = defineLocale({
     'yılın geri kalanı': 'bugün - eoy', 'günün geri kalanı': 'şimdi - eod',
     ...ablatives(), ...hourForms(), haftaya: 'gelecek hafta', 'gelecek haftaya': 'gelecek hafta', 'bu gece': 'bugün gece', 'bu sabah': 'bugün sabah', 'yarım saat': '30 dakika',
     'çeyrek saat': '15 dakika', başından: 'başı dan', sonundan: 'sonu dan', ortasından: 'ortası dan', 'haftaya bugün': '7 gün sonra',
-    seneye: 'gelecek yıl', yılbaşı: '1 ocak',
+    seneye: 'gelecek yıl', yılbaşı: '1 ocak', 'yılbaşından beri': 'yılın başından beri', 'bu hafta içi': 'bu hafta pazartesiden cumaya',
   },
   phrases: [
     'bugün', 'yarın', '{weekday}', 'gelecek {weekday}', 'gelecek hafta', 'gelecek ay', 'ay sonu',

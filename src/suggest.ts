@@ -143,6 +143,15 @@ const COMMON_AMOUNTS: Partial<Record<Unit, readonly number[]>> = {
   day: [30, 14, 90, 60, 10, 28], month: [12, 18, 24], hour: [24, 48, 12], minute: [30, 15, 45],
 };
 const BEFORE_EDGE = /(?:^|\s)im $/iu;
+/** Prepositions and articles that do not go together in a language, although each can be read. */
+const UNGRAMMATICAL: Record<string, RegExp> = {
+  de: /(?:^|\s)(?:von|ab|bis|seit|vor|nach) (?:erster|zweiter|dritter|letzter)(?!\S)/iu,
+  es: /(?:^|\s)de (?:a|aquí)(?!\S)/iu,
+  fr: /(?:^|\s)(?:(?<=\S )au cours|la fin (?!d(?:$|e$|e |'|u$|u |es$|es ))\S|à (?:reste|l'année|la semaine)(?!\S))/iu,
+  it: /(?:^|\s)alla fine (?!d|settimana)/iu,
+  nl: /(?:^|\s)het (?:laatste|volgende|afgelopen|komende) (?!uur|jaar|weekend|kwartaal|half)/iu,
+  pt: /(?:^|\s)\p{L}+-\d/iu,
+};
 /** An end that moves the start further than this belongs to another range: "May 20 - " is no "May 20 to today". */
 const MAX_MOVE = 100 * DAY_MS;
 
@@ -176,6 +185,7 @@ export class Suggester {
   private readonly needsOf: boolean;
   /** Whether small words lose their vowel before another one: "d'août". */
   private readonly elides: boolean;
+  private readonly hasArticles: boolean;
 
   constructor(
     private readonly locale: Locale,
@@ -193,6 +203,7 @@ export class Suggester {
     const edges = locale.phrases.filter((phrase) => /^\p{L}+ (?:\p{L}+ )?\{month\}$/u.test(phrase) && this.has(words(phrase)[0]!, 'edge'));
     this.needsOf = edges.length > 0 && edges.every((phrase) => phrase.split(' ').length > 2);
     this.elides = locale.tag.startsWith('fr');
+    this.hasArticles = /^(?:en|de|es|fr|it|nl|pt|tr|ca|gl|oc)(?![a-z])/i.test(locale.tag);
     const dates = [...shortcutNames, ...locale.phrases];
     // "la 1" is only there to be understood.
     const shorthands = Object.keys(locale.shortcuts).filter((name) => !/^\S+ \d+$/.test(name)).map((template, i): Phrase => ({
@@ -207,12 +218,12 @@ export class Suggester {
       const after = new Set<string>();
       for (const article of articles.split(' ')) this.nouns.set(article, after);
     }
-    for (const phrase of all) {
+    const continued = Object.entries(locale.continuations).flatMap(([head, phrases]) => phrases.map((phrase) => `${head} ${phrase}`));
+    for (const phrase of [...all, ...continued]) {
       for (const [, word, days] of phrase.matchAll(/(?<!\bder )(?<!\S)(\S+) \{weekday(?::([\d,]+))?[^}]*\}/gu)) {
         for (const day of days?.split(',') ?? [0, 1, 2, 3, 4, 5, 6]) this.agreeing.add(`${fold(word!)} ${day}`);
       }
     }
-    const continued = Object.entries(locale.continuations).flatMap(([head, phrases]) => phrases.map((phrase) => `${head} ${phrase}`));
     for (const phrase of [...all, ...continued]) {
       phrase.split(' ').forEach((word, i, list) => {
         // The German "der nächste Freitag" says nothing about "nach der nächsten Woche".
@@ -235,7 +246,9 @@ export class Suggester {
   suggest<T extends Result>(input: string, mode: Mode, session: Session, options: SuggestOptions = {}): Suggestion<T>[] {
     const own = this.find<T>(input, mode, session, options);
     const typed = String(input ?? '').trimStart();
-    const next = this.withSpace(typed, mode, session);
+    // The German "zwischen dem 3" waits for "und".
+    const isDay = own.length === 0 && mode === 'range' && /^\D+ \d{1,2}\.?$/u.test(typed);
+    const next = isDay ? `${typed.replace(/\.$/, '')}${this.dayTemplate()?.startsWith('{d}.') ? '.' : ''} ` : this.withSpace(typed, mode, session);
     if (next === null) return own;
     const later = this.find<T>(next, mode, session, options).filter(({ text }) => fold(text).startsWith(fold(typed)))
       .map((suggestion) => ({ ...suggestion, completion: this.completionOf(typed, suggestion.text, suggestion.result, mode, session) }));
@@ -245,6 +258,11 @@ export class Suggester {
     if (next.trimEnd() === typed && longer.length > 0 && this.ownContinuations(next) === null && !(['to', 'and', 'until', 'since'] as const).some((type) => this.endsWith(typed, type))) return own;
     const all = next.trimEnd() === typed && own[0]?.text !== typed ? [...later, ...own] : [...longer, ...later, ...own];
     return all.filter(({ text, result }) => !seen.has(result.iso) && !seen.has(text) && seen.add(result.iso).add(text)).slice(0, options.limit ?? 8);
+  }
+
+  /** "o" is an article in Portuguese, and an hour follows it in Polish. */
+  private matches(pattern: RegExp, text: string): boolean {
+    return this.hasArticles && pattern.test(text);
   }
 
   /** What an input that ends with a small word goes on with: "mon to" with "mon to " and "monday t" as well. Or null. */
@@ -258,8 +276,12 @@ export class Suggester {
     const isEdge = this.has(fold(tail), 'edge') && ['since', 'until', 'from'].some((type) => this.endsWith(head, type as Meaning['type']));
     if (isEdge || (this.awaitsMore(typed) && !this.awaitsTime(head))) return `${typed} `;
     const [to = ''] = joints;
-    const isJoint = mode === 'range' && !to.startsWith("'") && fold(to).startsWith(fold(tail)) && session.read(head.trim(), 'date')?.kind === 'date';
-    return isJoint ? `${head}${continueWith(tail, to)} ` : null;
+    if (mode !== 'range' || to.startsWith("'") || !fold(to).startsWith(fold(tail))) return null;
+    if (session.read(head.trim(), 'date')?.kind === 'date') return `${head}${continueWith(tail, to)} `;
+    // "dal 3 giugno a" goes on with "al".
+    const isFrom = this.has(words(head)[0] ?? '', 'from') && session.read(this.withoutFrom(head).trim(), 'date')?.kind === 'date';
+    const joint = isFrom ? (this.jointAfter(head) ?? to) : '';
+    return fold(joint).startsWith(fold(tail)) ? `${head}${continueWith(tail, joint)} ` : null;
   }
 
   /** What goes behind the cursor. Nothing, where that would not say the same: "geç" and "gece" are no accents apart. */
@@ -607,6 +629,8 @@ export class Suggester {
     if (!fuzzy && /\S\s/.test(typed) && !this.ownContinuations(typed)) {
       // "tot en " to "tot en met vrijdag".
       const [longer] = this.continuations.filter(({ key }) => key.startsWith(fold(typed)) && key.length > typed.trimEnd().length);
+      // "the week o" to "the week of May 19".
+      if (/\S$/.test(typed) && longer?.phrases.every(({ template }) => template.includes('{d}'))) result.push(...this.candidates(`${continueWith(typed, longer.written)} `, mode, session, false));
       longer?.phrases.forEach((phrase) => {
         const text = this.render(phrase, DEFAULT_AMOUNT);
         if (text) result.push({ text: continueWith(typed, `${longer.written} ${text}`), cost: this.rank(phrase, session, 'other') / 1000 + (this.isListed(typed) ? 1 : -1), ...groupOf(phrase) });
@@ -677,6 +701,12 @@ export class Suggester {
             return !(this.has(unit, 'unit') || this.has(words(text.slice(head.length)).slice(1).join(' '), 'unit')) || Number(amount) > Number(least);
           }));
           this.dropUnusual(head, tail, start, ends);
+          // "q1 - q2" and "2023 - 2024".
+          const [, sign, count = ''] = /^(\p{L}?)([1-4]|(?:19|20)\d\d)$/u.exec(start.trim()) ?? [];
+          if (!fuzzy && !isForHours && (sign ? count.length === 1 : count.length === 4)) {
+            const others = [1, 2, 3].map((step) => Number(count) + step).filter((other) => !sign || other <= 4).map((other) => `${sign}${other}`);
+            ends.push(...others.filter((text) => text.startsWith(tail)).map((text, i) => ({ text: head + text, cost: i / 100 - 0.5 })));
+          }
           if (from !== session) ends.splice(0, ends.length, ...ends.filter(({ month }) => month === undefined || mod(month, 12) + 1 !== from.month));
           if (begin?.kind === 'date' && context !== 'month') {
             // "June 3 - 5 May" would last for eleven months.
@@ -697,10 +727,10 @@ export class Suggester {
           const isDay = start.trim() === first.trim();
           const times: Candidate[] = [];
           // "du 1 au " is about days.
-          if (!isHour || isDay || !CONTRACTED.test(words(first)[0] ?? '')) this.fromEndTimes(head, tail, isHour ? `${start.trim()}:00` : start, session, times);
+          if (!isHour || isDay || !this.matches(CONTRACTED, words(first)[0] ?? '')) this.fromEndTimes(head, tail, isHour ? `${start.trim()}:00` : start, session, times);
           // "du 3 au " to "du 3 au 7 juin".
           const [, day] = /^(?:\p{L}+ )?(\d{1,2})\.?$/u.exec(start.trim()) ?? [];
-          if (day && !tail && !isForHours) ends.push(...this.daysAfter(Number(day), session).map((text, i) => ({ text: head + text, cost: i / 100 - (isDay && isHour && !AFTER_ARTICLE.test(head) && Number(day) <= 12 ? -0.05 : isDay ? 0.06 : 0.02) })));
+          if (day && !tail && !isForHours) ends.push(...this.daysAfter(Number(day), session).map((text, i) => ({ text: head + text, cost: i / 100 - (isDay && isHour && !this.matches(AFTER_ARTICLE, head) && Number(day) <= 12 ? -0.05 : isDay ? 0.06 : 0.02) })));
           // "9 - " may be both.
           ends.push(...(isHour && isDay ? times.sort((a, b) => a.cost - b.cost).slice(0, 3).map((time) => ({ ...time, accept: isRange })) : times));
         } else if (this.isForHours(head) && !this.ownContinuations(head)) {
@@ -818,7 +848,7 @@ export class Suggester {
           const isOf = !tail && context !== 'month' && this.isFiller(words(head).at(-1) ?? '') && !isAt &&
             !this.meaningsAtEnd(head).some((meaning) => meaning.type === 'filler' && (meaning.on || meaning.and));
           // "last 7 d" and "in 3 d" are about days, and "end of the m" about the month.
-          if (((context === 'number' && tail && !fuzzy && !this.isAmount(head)) || isOf) && !BEFORE_NOUN.test(head) && !this.saysFrom(head)) this.fromMonths(head, tail, session, result);
+          if (((context === 'number' && tail && !fuzzy && !this.isAmount(head)) || isOf) && !this.matches(BEFORE_NOUN, head) && !this.saysFrom(head)) this.fromMonths(head, tail, session, result);
           if (mode === 'range' && isDay && tail && context !== 'number') this.fromHours(head, tail, session, result, true);
         }
         // "next week f" and "first Monday of j". After a full date, only "in 14 da" makes sense.
@@ -919,7 +949,7 @@ export class Suggester {
   /** What can follow "first Friday of the ", if that is what the input ends with. */
   private periodsAfter(head: string): string[] | undefined {
     if (['before', 'after', 'starting'].some((type) => this.endsWith(head, type as Meaning['type']))) return undefined;
-    if (!BEFORE_PERIOD.test(head) || (this.endsWithConnector(head) && this.contextOf(head) === 'week')) return undefined;
+    if (!this.matches(BEFORE_PERIOD, head) || (this.endsWithConnector(head) && this.contextOf(head) === 'week')) return undefined;
     const [, small = ''] = /\s(\S+(?: \S+)?) $/u.exec(head) ?? [];
     const periods = this.periods.get(fold(small)) ?? this.periods.get(words(head).at(-1) ?? '');
     if (!periods) return undefined;
@@ -1222,7 +1252,7 @@ export class Suggester {
   }
 
   private isArticle(word: string): boolean {
-    return AFTER_ARTICLE.test(` ${word} `);
+    return this.matches(AFTER_ARTICLE, ` ${word} `);
   }
 
   /** The word for "to" that goes with a word for "from": "du lundi au vendredi". */
@@ -1396,7 +1426,7 @@ export class Suggester {
     const list = words(head);
     const { count = 1 } = this.phraseAtEnd(head) ?? {};
     const first = list.at(-count) ?? '';
-    const isPart = this.has(first, 'and') || MINUS.test(first);
+    const isPart = this.has(first, 'and') || this.matches(MINUS, first);
     // The "half" in "first half " is no half past.
     const previous = list.at(-count - 1) ?? '';
     return isPart || this.has(previous, 'ordinal') || this.has(previous, 'relative');
@@ -1411,7 +1441,7 @@ export class Suggester {
   /** True for "last day of " and "start of ", which a month can follow. */
   private isPartOf(head: string): boolean {
     const [part = '', small = ''] = words(head).slice(-2);
-    return this.isFiller(small) && !BEFORE_NOUN.test(head) && (this.has(part, 'edge') || this.has(part, 'half') ||
+    return this.isFiller(small) && !this.matches(BEFORE_NOUN, head) && (this.has(part, 'edge') || this.has(part, 'half') ||
       this.vocabulary.phrases.get(part)?.some((meaning) => meaning.type === 'unit' && ['day', 'workday', 'week', 'weekend'].includes(meaning.unit)) === true);
   }
 
@@ -1512,7 +1542,7 @@ export class Suggester {
       : from.filter((name) => fold(head).trim().endsWith(fold(name))).sort((a, b) => b.length - a.length)[0];
     // "2 Wochen ab 9:00" says nothing.
     if (!needsWord && this.contextOf(`${this.withoutEnd(head)} `) === 'unit') return;
-    if (!word || CONTRACTED.test(word) || (AFTER_ARTICLE.test(head) && !at.includes(word)) || / la $/i.test(head) || (needsWord && !fold(word).startsWith(fold(tail)))) return;
+    if (!word || this.matches(CONTRACTED, word) || (this.matches(AFTER_ARTICLE, head) && !at.includes(word)) || / la $/i.test(head) || (needsWord && !fold(word).startsWith(fold(tail)))) return;
     const until = this.jointAfter(`${word} `) ?? '-';
     const starts: Candidate[] = [];
     this.fromTimes(' ', needsWord ? '' : tail, 0, starts);
@@ -1574,7 +1604,7 @@ export class Suggester {
 
   /** The time that a range ends at. If it starts at one, that is the most likely end. */
   private fromEndTimes(head: string, tail: string, start: string, session: Session, result: Candidate[]): void {
-    if (AFTER_ARTICLE.test(head) && !this.awaitsTime(head)) return;
+    if (this.matches(AFTER_ARTICLE, head) && !this.awaitsTime(head)) return;
     const begin = session.read(start, 'date');
     if (begin?.kind !== 'date' || !hasTime(begin)) {
       this.fromTimes(head, tail, 0.03, result);
@@ -1773,7 +1803,7 @@ export class Suggester {
     const isAfterSmall = isInside && this.isFiller(previous) && !this.has(previous, 'and');
     const isAfterNumber = isInside && context === 'number';
     const isInAmount = isAfterNumber && this.isAmount(head);
-    const isNoun = isInside && AFTER_ARTICLE.test(head);
+    const isNoun = isInside && this.matches(AFTER_ARTICLE, head);
     const isUntil = this.endsWith(head, 'until');
     const isAfterNth = isAfterSmall && this.isNth(head);
     // The French "après" also starts "after 3 days".
@@ -1790,12 +1820,12 @@ export class Suggester {
       if (isInside && phrase.month && phrase.template.startsWith('{month') && ((this.needsOf && this.has(previous, 'edge')) || (this.elides && this.has(previous, 'half')))) continue;
       // "on the 2 days", "end of the March", "17 de martes" and "17 de mes pasado".
       if (isAfterSmall && phrase.template.startsWith('{n}')) continue;
-      if (isInside && phrase.template.startsWith('{month') && BEFORE_NOUN.test(head)) continue;
-      if (isAfterNumber && (phrase.template.startsWith('{weekday') || (BEFORE_ARTICLE.test(head) && !phrase.month))) continue;
-      if (isInside && BEFORE_ARTICLE.test(head) && this.isNoun(text)) continue;
+      if (isInside && phrase.template.startsWith('{month') && this.matches(BEFORE_NOUN, head)) continue;
+      if (isAfterNumber && (phrase.template.startsWith('{weekday') || (this.matches(BEFORE_ARTICLE, head) && !phrase.month))) continue;
+      if (isInside && this.matches(BEFORE_ARTICLE, head) && this.isNoun(text)) continue;
       if (isInAmount && phrase.month) continue;
       if (head && phrase.isShorthand) continue;
-      if (isInside && BEFORE_EDGE.test(head) && wordCount(text) === 1 && !phrase.month && !this.isNoun(text)) continue;
+      if (isInside && this.matches(BEFORE_EDGE, head) && wordCount(text) === 1 && !phrase.month && !this.isNoun(text)) continue;
       // "since 2 weeks starting Friday" is too much.
       if (head && this.startsPeriod(phrase.template)) continue;
       // Gender and number depend on what comes before: "las últimas 3 semanas", but "los últimos 3 días".
@@ -1824,7 +1854,7 @@ export class Suggester {
       let rank = this.rank(phrase, session, isInside ? 'other' : context);
       // Two letters of a weekday say which one it is, so "th" is Thursday before it is "this morning", even on a Wednesday.
       if (!head && phrase.template === '{weekday}' && /^\p{L}{2,}$/u.test(tail)) rank = phrase.index + (rank - phrase.index) / 100;
-      if (head && !UNCONTRACTED.test(head) && UNCONTRACTED.test(`${head}${text} `)) continue;
+      if (head && !this.matches(UNCONTRACTED, head) && this.matches(UNCONTRACTED, `${head}${text} `)) continue;
       if (head && this.elides && !UNELIDED.test(head) && UNELIDED.test(`${head.slice(-10)}${text}`)) continue;
       result.push({ text: head + continueWith(tail, text), cost: cost + rank / 1000, ...groupOf(phrase), ...(phrase.month && { month: phrase.month }) });
       if (mode === 'range' && amount && /^[1-9]$/.test(amount.text) && !isInside) this.fromCommonAmounts(phrase, amount, tail, head, cost + rank / 1000, result);
@@ -1906,6 +1936,10 @@ export class Suggester {
     // "today am to 5pm" and the German "morgen übermorgen bis 17:00".
     const isNew = (word: string) => !words(typed).includes(word);
     if (list.some((word, i) => i > 0 && isNew(word) && this.has(list[i - 1]!, 'relativeDay') && (this.has(word, 'meridiem') || (this.has(word, 'relativeDay') && !this.has(word, 'time') && this.has(list[i - 1]!, 'time'))))) return true;
+    // "2 ore maggio".
+    if (list.some((word, i) => i > 1 && isNew(word) && this.has(word, 'month') && this.has(list[i - 1]!, 'unit') && isAt(list[i - 1]!) !== undefined && (/^\d+$/.test(list[i - 2]!) || this.has(list[i - 2]!, 'number')))) return true;
+    const ungrammatical = UNGRAMMATICAL[this.locale.tag.slice(0, 2)];
+    if (this.isMisplaced(list, isNew) || (ungrammatical?.test(text) && !ungrammatical.test(typed))) return true;
     // The Italian "ad" only comes before a vowel.
     if (this.locale.tag.startsWith('it') && /(?:^|\s)ad (?![ao])/iu.test(text)) return true;
     if (list.some((word, i) => word === list[i - 1] && /^\p{L}/u.test(word)) && !/(\p{L}+) \1(?!\p{L})/u.test(fold(typed))) return true;
@@ -1921,6 +1955,29 @@ export class Suggester {
     const isOpen = this.has(second, 'in') || this.has(second, 'until') || this.vocabulary.phrases.get(second)?.some((meaning) => meaning.type === 'filler' && meaning.on);
     if (this.has(first, 'ordinal') && !this.has(first, 'number')) return this.has(second, 'until');
     return this.has(first, 'relative') && !this.has(first, 'ordinal') && (isOpen || (first === second)) === true;
+  }
+
+  /** True for words that can be read where they stand, but that nobody would put there. */
+  private isMisplaced(list: readonly string[], isNew: (word: string) => boolean): boolean {
+    const isAmount = (word = '') => /^\d+$/.test(word) || this.has(word, 'number');
+    return list.some((word, i) => {
+      if (i === 0 || !isNew(word)) return false;
+      const [first = '', previous = ''] = [list[i - 2], list[i - 1]];
+      const meanings = this.vocabulary.phrases.get(word) ?? [];
+      const isUnit = meanings.some(({ type }) => type === 'unit');
+      const isHour = meanings.some((meaning) => (meaning.type === 'unit' && meaning.unit === 'hour') || meaning.type === 'hourMark');
+      // "tomorrow from 9 to 17 days", but not "in 3 to 5 days".
+      const to = list.slice(0, i).findLastIndex((other) => this.has(other, 'to') || this.has(other, 'and'));
+      const before = list.slice(0, Math.max(to, 0));
+      const isDated = before.some((other) => (['relativeDay', 'weekday', 'month', 'from'] as const).some((type) => this.has(other, type))) && !before.some((other) => this.has(other, 'in') && !this.has(other, 'from'));
+      if (isUnit && !isHour && to > 0 && to === i - 2 && isDated && /^\d+$/.test(previous)) return true;
+      // "between the 3rd and in 2 days".
+      if (to === i - 1 && this.has(previous, 'and') && !this.has(previous, 'to') && this.has(word, 'in') && !this.isFiller(word)) return true;
+      // "within 3 May".
+      if (this.has(word, 'month') && !isUnit && isAmount(previous) && this.has(first, 'in') && !this.isFiller(first)) return true;
+      // "this week a week ago" and "il y a trim".
+      return this.has(word, 'ago') && list.slice(0, i).some((other, j) => this.has(other, 'relative') && this.has(list[j + 1] ?? '', 'unit'));
+    });
   }
 
   /** True for "esta sábado" and "nächste Montag", which are understood, but wrong. */
@@ -2069,6 +2126,13 @@ export class Suggester {
 
   /** True for "tomorrow at", which can be read but is not finished. */
   private awaitsTime(text: string): boolean {
+    // The Italian "tra 2 ore" is complete, and "lunedì 20 ore" is not.
+    const [unit = '', count = '', word, ...others] = words(text).reverse();
+    const isBefore = word === undefined || (others.length < 2 && (this.has(word, 'in') || this.has(word, 'relative')));
+    const isUnit = this.vocabulary.phrases.get(unit)?.some((meaning) => meaning.type === 'unit' && !meaning.glued);
+    if (isBefore && isUnit && (/^\d+$/.test(count) || this.has(count, 'number'))) return false;
+    // The Turkish "yarım saat" is half an hour.
+    if (this.vocabulary.shortcuts.has(words(text).join(' '))) return false;
     return this.meaningsAtEnd(text).some((meaning) => (meaning.type === 'filler' || meaning.type === 'until') && meaning.at);
   }
 
@@ -2116,7 +2180,7 @@ export class Suggester {
     const isDay = last.some((meaning) => meaning.type === 'unit' && meaning.unit === 'day' && !meaning.short) && !last.some(({ type }) => type === 'filler');
     // In "2 ore", the Italian "ore" stands for hours, and not for "at".
     const isAmount = !tail && /^\d{1,2} \S+ $/.test(head) && last.some((meaning) => meaning.type === 'unit' && meaning.unit === 'hour');
-    if (AFTER_ARTICLE.test(head) || (tail && isDay) || isAmount) return;
+    if (this.matches(AFTER_ARTICLE, head) || (tail && isDay) || isAmount) return;
     const { hour12, words: vocabulary } = this.locale;
     const [am, pm] = [this.meridiem('am'), this.meridiem('pm')];
     const push = (times: string[]) => {

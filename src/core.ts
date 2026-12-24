@@ -134,7 +134,9 @@ class Engine implements DateShortcuts {
     this.vocabulary = base?.vocabulary ?? createVocabulary(locale, shortcuts, times);
     this.formatter = base?.formatter ?? new Formatter(locale, (text) => {
       const reading = attempt(() => this.readAnything(text));
-      return reading.ok ? toDateResult(reading.value.start, 'minute', this.timeZone).iso : null;
+      if (!reading.ok) return null;
+      const { start, end } = reading.value;
+      return [start, end].map((point) => toDateResult(point, 'minute', this.timeZone).iso) as [string, string];
     });
     this.suggester = base?.suggester ?? new Suggester(locale, this.vocabulary, Object.keys(shortcuts));
 

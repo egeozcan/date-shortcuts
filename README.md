@@ -221,6 +221,10 @@ Some phrases have no single right meaning. These are the choices made here:
 - **Since or from?** The Italian `da` and the Spanish `desde` mean both. `da lunedì` is since Monday. A day that is still to come needs an end: `dal 1 giugno al 5 giugno`. `since 9` is nine o'clock, like `until 9`, where people use am and pm; the day is `since the 9th`.
 - **Until which nine?** Where people count to 24, `bis um 9` and `hasta las 9` at ten in the morning are until 21:00, because people often say it like that. Written like a time, as in `bis 9 Uhr`, `hasta las 9:00` or `jusqu'à 9h30`, it is the next morning.
 - **Counting months stays within the month**: `1/31 +1m` is the last day of February.
+- **Half a day is 12 hours**, and half a week is rounded up to four days: `1.5 weeks` is 11 days from now. Other parts of a day are an error, as in `1.3 weeks`.
+- **`june 5 - june 3` is an error**, since it is more likely a mistake than a range of a year. Between two months, `june 5 - may 3` ends next year.
+- **`10 next month` is a day**, the 10th, and so is `5 last month`. `next 10 months` and `10 calendar months` are periods.
+- **`for` before a day changes nothing**: `for friday` is that Friday, while `for 3 days` is a range.
 
 ## Completion
 
@@ -238,7 +242,7 @@ It usually takes one to five milliseconds on a desktop computer, and rarely more
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 104 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 106 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -404,7 +408,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 92 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 72 kB for one:
+`createDateShortcuts` contains all languages, about 94 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 74 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';

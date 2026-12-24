@@ -14,7 +14,7 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['en', 'quarter to ', ['quarter to 11']], ['en', 'friday j', ['friday june 7', 'friday july 5']], ['nl', 'een week g', ['een week geleden']],
   ['tr', 'bir hafta ö', ['bir hafta önce']],
   // Hours that pass count from now, and have no day next to them.
-  ['en', '3 hours ', ['3 hours from now', '3 hours ago']], ['it', '3 ore ', ['3 ore fa']], ['tr', '3 saat ', ['3 saat sonra', '3 saat önce']],
+  ['en', '3 hours ', ['3 hours from now', '3 hours ago']], ['it', '3 ore ', ['3 ore', '3 ore fa']], ['tr', '3 saat ', ['3 saat sonra', '3 saat önce']],
   ['fr', 'une demi ', ['une demi heure']], ['it', 'entro la ', ['entro la fine del mese']], ['en', '2024-05-', ['2024-05-15', '2024-05-16']],
   // An article.
   ['en', 'end of the', ['end of the month', 'end of the week', 'end of the quarter', 'end of the year']],

@@ -6,7 +6,7 @@ type Cases = Record<string, Record<string, string>>;
 
 const DATES: Cases = {
   en: {
-    '1.5 weeks': 'invalid_date', 'may 20 week': '2024-05-19', '5/20 week': 'syntax', 'week of 20': '2024-05-19',
+    '1.5 weeks': '2024-05-26', '1.3 weeks': 'invalid_date', 'may 20 week': '2024-05-19', '5/20 week': 'syntax', 'week of 20': '2024-05-19',
     '15 minutes before 9': '2024-05-15T08:45', 'an hour before 5': '2024-05-15T16:00', '2 hours before 17 may': '2024-05-16T22:00',
     '15 minutes before 9 tomorrow': '2024-05-16T08:45', 'tomorrow am': '2024-05-16T09:00', 'friday pm': '2024-05-17T15:00',
     '13 pm': 'invalid_time', 'q3 24': '2024-07-01', 'first monday after june 5': '2024-06-10', 'monday after next week': '2024-05-27',

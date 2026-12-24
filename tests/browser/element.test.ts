@@ -2140,4 +2140,40 @@ describe('a page with habits of its own', () => {
     expect(await field('#a').inputValue()).toBe('Mon, Jun 3, 2024');
     expect([await value('#a'), await value('#b')]).toEqual(['2024-06-03', '']);
   });
+
+  it('has the name of its label when aria-label is empty', async () => {
+    await open('<label>Due <date-shortcut-input aria-label=" "></date-shortcut-input></label>');
+    expect(await field().getAttribute('aria-label')).toBe('Due');
+  });
+
+  it('keeps the list open when it is moved with moveBefore', async () => {
+    await open('<div id="from"><date-shortcut-input></date-shortcut-input></div><div id="to"></div>');
+    await field().click();
+    await page.keyboard.type('tom');
+    expect(await options().count()).toBeGreaterThan(0);
+    const isMoved = await host().evaluate((element) => {
+      const target = document.querySelector('#to') as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void };
+      target.moveBefore?.(element, null);
+      return target.contains(element);
+    });
+    expect(isMoved).toBe(true);
+    expect(await options().count()).toBeGreaterThan(0);
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-16');
+  });
+
+  it('reads a short year after a comma where only days are asked for', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await field().fill('May 20, 25');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2025-05-20');
+  });
+
+  it.each(['tra 2 ore', '2 ore '])('does not turn an amount of hours into a month: "%s"', async (text) => {
+    await open('<date-shortcut-input mode="datetime" locale="it"></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-05-15T14:00');
+  });
 });

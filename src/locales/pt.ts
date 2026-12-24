@@ -61,7 +61,7 @@ export const pt = defineLocale({
     before: ['antes de', 'antes do', 'antes da'],
     after: ['depois de', 'depois do', 'depois da', 'após'],
     starting: ['a partir de', 'a partir do', 'a partir da'],
-    lasting: ['durante', 'por'],
+    lasting: ['durante', 'por', 'para'],
     start: ['início', 'começo'],
     middle: ['meados', 'meio', 'em meados'],
     end: ['fim', 'final'],
@@ -71,7 +71,7 @@ export const pt = defineLocale({
     to: ['a', 'às', 'à', 'ao', 'até', 'até o', 'até às', 'até as'],
     untilDay: ['a', 'ao', 'até o'],
     onDay: ['ao', 'do', 'até o', 'desde o', 'a partir do'],
-    from: ['de', 'do', 'da', 'das', 'desde', 'desde as', 'entre', 'entre as', 'a partir de', 'a partir do', 'a partir da'],
+    from: ['de', 'do', 'da', 'das', 'desde', 'desde as', 'entre', 'entre as', 'a partir de', 'a partir do', 'a partir da', 'a partir das'],
     and: ['e'],
     latest: ['no máximo até', 'no máximo até o', 'o mais tardar', 'o mais tardar até', 'no mais tardar', 'no mais tardar até'],
     since: ['desde', 'desde as', 'desde o'],
@@ -81,7 +81,7 @@ export const pt = defineLocale({
     am: ['da madrugada'],
     quarterMark: ['t'],
     // Not "à": without its accent, it is the "a" in "dia 17 a 19".
-    at: ['às', 'das', 'até às', 'até as', 'desde as', 'entre as', 'pelas', 'por volta das', 'lá pelas'],
+    at: ['às', 'das', 'a partir das', 'até às', 'até as', 'desde as', 'entre as', 'pelas', 'por volta das', 'lá pelas'],
     later: ['depois', 'mais tarde'],
     on: ['no dia'],
     filler: [
@@ -121,7 +121,7 @@ export const pt = defineLocale({
     'resto da semana': 'hoje - eow', 'resto do mês': 'hoje - eom', 'resto do trimestre': 'hoje - eoq',
     'resto do ano': 'hoje - eoy', 'resto do dia': 'agora - eod',
     'uma quinzena': '15 dias', 'meia hora': '30 minutos', 'uma hora e meia': '90 minutos', 'um quarto de hora': '15 minutos',
-    'três quartos de hora': '45 minutos', 'meio ano': '6 meses', 'à uma hora': 'às 1:00', 'à 1 hora': 'às 1:00',
+    'três quartos de hora': '45 minutos', 'meio ano': '6 meses', 'num dia': 'em 1 dia', 'numa semana': 'em 1 semana', 'num mês': 'em 1 mês', 'num ano': 'em 1 ano', 'numa hora': 'em 1 hora', 'à uma hora': 'às 1:00', 'à 1 hora': 'às 1:00',
     'à 1h': 'às 1:00', 'à 1': 'às 1', 'à uma': 'às 1', 'a uma hora': 'às 1:00', 'esta noite': 'hoje noite', 'logo à noite': 'hoje noite', 'para a semana': 'próxima semana',
     
     'no dia seguinte': 'amanhã', 'dia seguinte': 'amanhã',

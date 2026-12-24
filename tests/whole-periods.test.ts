@@ -28,7 +28,7 @@ const RANGES: Record<string, Record<string, string>> = {
   },
   fr: {
     'toute la semaine prochaine': '2024-05-20/2024-05-26', "toute l'année": '2024-01-01/2024-12-31', "toute l'année dernière": '2023-01-01/2023-12-31', 'tout le mois de juin': '2024-06-01/2024-06-30',
-    'demain et après-demain': '2024-05-16/2024-05-17', 'pour 17h': 'syntax', 'pour 3 jours': '2024-05-15/2024-05-17', 'au plus tard vendredi': '2024-05-15/2024-05-17', '15 mar': '2025-03-15/2025-03-15', '15 jun': '2024-06-15/2024-06-15',
+    'demain et après-demain': '2024-05-16/2024-05-17', 'pour 17h': '2024-05-15T17:00/2024-05-15T17:00', 'pour 3 jours': '2024-05-15/2024-05-17', 'au plus tard vendredi': '2024-05-15/2024-05-17', '15 mar': '2025-03-15/2025-03-15', '15 jun': '2024-06-15/2024-06-15',
   },
   it: {
     'tutta la settimana prossima': '2024-05-20/2024-05-26', 'venerdì dopo le 17': 'syntax', 'lunedì dopo le 9': 'syntax', 'le prossime 2 settimane': '2024-05-15/2024-05-28', 'entro il primo trimestre': '2024-05-15/2025-03-31',

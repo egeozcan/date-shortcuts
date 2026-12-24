@@ -323,6 +323,8 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
     return { start: pointOn(first, seconds, context), end: pointOn(last, seconds, context), precision: only!.unit, isSpan: false };
   }
   if (e.isPeriod && explicitTime === null && base.unit === null) {
+    // "the week before June 2 in a month" goes back and forth.
+    if (new Set(operations.map((operation) => (operation.type === 'shift' ? Math.sign(operation.amount) : 0))).size > 1) return null;
     // "the week before June 5" ends the day before.
     const [first, last] = day < base.day ? [day, base.day - 1] : [base.day + 1, day];
     const bounds = [first, last].map((point) => pointOn(point, seconds, context)) as [Point, Point];
@@ -565,8 +567,10 @@ function shift(
   }
   // Half a month is 15 days, as in "a month and a half".
   if (unit === 'month' && Number.isInteger(amount * 2) && amount % 1 !== 0) return shiftPeriod(unit, day, Math.trunc(amount)) + Math.sign(amount) * 15;
+  // Half a week more is four days, as nobody means noon.
+  if (unit === 'week' && Number.isInteger(amount * 2)) return day + Math.sign(amount) * Math.round(Math.abs(amount) * 7);
   if (!Number.isInteger(amount)) {
-    throw new EvaluationError('invalid_date', 'Only years, months, hours and minutes can have a fraction.');
+    throw new EvaluationError('invalid_date', 'This unit cannot have a fraction like that.');
   }
   if (unit === 'day') return day + amount;
   if (unit === 'workday') {
@@ -846,8 +850,10 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
   }
 }
 
+const MILLISECONDS = { minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000 };
+
 /** "last 7 days" are seven days with today as the last one, "next 7 days" start today. */
-function resolveSpan({ unit, amount, isWhole }: NonNullable<Expression['span']>, context: Context): Base | null {
+function resolveSpan({ unit, amount, isWhole, others = [] }: NonNullable<Expression['span']>, context: Context): Base | null {
   const { today, now, calendar } = context;
   if (amount === 0) return null;
   if (!(Math.abs(amount) <= MAX_AMOUNT)) throw outOfRange();
@@ -858,16 +864,19 @@ function resolveSpan({ unit, amount, isWhole }: NonNullable<Expression['span']>,
     const [start, after] = (past ? [amount, 0] : [1, amount + 1]).map((n) => shift(unit, n, first, context) as EpochDay) as [EpochDay, EpochDay];
     return { day: start, unit: null, end: after - 1 };
   }
-  if (unit === 'minute' || unit === 'hour') {
-    const other = now + amount * (unit === 'hour' ? 3_600_000 : 60_000);
+  const parts = [{ unit, amount }, ...others];
+  if (parts.some((part) => part.unit === 'minute' || part.unit === 'hour')) {
+    // "the last 2 days and 3 hours" are 51 hours, but nobody knows how many a month has.
+    if (parts.some((part) => !(part.unit in MILLISECONDS))) return null;
+    const other = parts.reduce((sum, part) => sum + part.amount * MILLISECONDS[part.unit as keyof typeof MILLISECONDS], now);
     return { day: today, unit: null, exact: { start: Math.min(now, other), end: Math.max(now, other) } };
   }
-  if (unit === 'workday') {
+  if (unit === 'workday' && others.length === 0) {
     // Counts today only if it is a workday.
     const from = isWorkday(today, calendar) ? amount - Math.sign(amount) : amount;
     const other = shift('workday', from, today, context) as EpochDay;
     return past ? { day: other, unit: null, end: today } : { day: today, unit: null, end: other };
   }
-  const other = (shift(unit, amount, today, context) as EpochDay) + (past ? 1 : -1);
+  const other = parts.reduce((day, part) => shift(part.unit, part.amount, day, context) as EpochDay, today) + (past ? 1 : -1);
   return past ? { day: other, unit: null, end: today } : { day: today, unit: null, end: other };
 }

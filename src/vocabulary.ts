@@ -27,7 +27,7 @@ export type Meaning =
    * and `at` ones in `at`. `clock` is set for "horas", which goes with times, too. `plural` is only set where the
    * phrases of the language say so: "{day|days}".
    */
-  | { type: 'unit'; unit: Unit; short: boolean; glued?: true; mark?: true; at?: true; clock?: true; plural?: true; whole?: true }
+  | { type: 'unit'; unit: Unit; short: boolean; glued?: true; mark?: true; at?: true; clock?: true; plural?: true; singular?: true; whole?: true }
   /** "calendar", "full" or "entire", as in "last 3 full months": those that a calendar shows, and not the last 90 days or so. */
   | { type: 'whole' }
   /** `unit` is set if the word is a unit too: "sett" is September or a week in Italian. */
@@ -194,18 +194,19 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   const marks = folded(words.hourMark);
   const ats = folded(words.at);
   const clocks = folded(words.hours);
-  const plurals = pluralsOf(locale.phrases);
+  const [singulars, plurals] = formsOf(locale.phrases);
   const wholes = [...folded(words.whole)];
   for (const [unit, names] of Object.entries(locale.units) as [Unit, string[]][]) {
     add(names, (form) => ({
       type: 'unit',
       unit,
       short: form.length === 1,
-      ...(form.length === 1 && small.has(form) && { glued: true }),
+      ...(form.length === 1 && small.has(form) && !marks.has(form) && { glued: true }),
       ...(marks.has(form) && { mark: true }),
       ...(ats.has(form) && { at: true }),
       ...(clocks.has(form) && { clock: true }),
       ...(plurals.has(form) && { plural: true }),
+      ...(singulars.has(form) && { singular: true }),
       // "calendar months" and "Kalendermonate". A calendar day is a day like any other.
       ...(unit !== 'day' && wholes.some((word) => form !== word && form.startsWith(word)) && { whole: true }),
     }));
@@ -352,11 +353,13 @@ function decimalSeparator(tag: string): string {
   return new Intl.NumberFormat(tag, { numberingSystem: 'latn' }).formatToParts(0.5).find(({ type }) => type === 'decimal')?.value ?? '.';
 }
 
-/** The words that only stand behind a bar in "{day|days}". */
-function pluralsOf(phrases: readonly string[]): Set<string> {
+/** The words that only stand in front of a bar in "{day|days}", and those that only stand behind one. */
+function formsOf(phrases: readonly string[]): [singulars: Set<string>, plurals: Set<string>] {
   const pairs = phrases.flatMap((phrase) => [...phrase.matchAll(/\{([^|{}]+)\|([^{}]+)\}/g)]);
-  const singulars = new Set(pairs.map(([, one]) => fold(one!)));
-  return new Set(pairs.flatMap(([, , others]) => others!.split('|').map(fold)).filter((form) => !singulars.has(form)));
+  const ones = pairs.map(([, one]) => fold(one!));
+  const others = pairs.flatMap(([, , forms]) => forms!.split('|').map(fold));
+  const without = (forms: string[], excluded: string[]) => new Set(forms.filter((form) => !excluded.includes(form)));
+  return [without(ones, others), without(others, ones)];
 }
 
 /** What Intl puts between the parts of a date, so that it can be read back: "1 januari 2024 kl. 17:05". */

@@ -37,7 +37,7 @@ const DATES: Record<string, Record<string, string>> = {
     'fri 17': '2024-05-17', 'fri 13': '2024-09-13', 'wed 22': '2024-05-22', 'fri 9': '2024-05-17T09:00', 'fri 5': '2024-05-17T17:00',
     // Numbers that say too little.
     'next week 5': 'syntax', '2024 5': 'syntax', '17 2024': 'syntax', '5 17': 'syntax', 'may 17 and 18': 'unexpected_range', 'month 5': 'syntax',
-    'last quarter 2024 5': 'syntax', '1.5 days': 'invalid_date', '1.5 years': '2025-11-15', '2.5y': '2026-11-15',
+    'last quarter 2024 5': 'syntax', '1.5 days': '2024-05-16T22:00', '1.3 workdays': 'invalid_date', '1.5 years': '2025-11-15', '2.5y': '2026-11-15',
     // Joined with hyphens.
     '17-May-2024': '2024-05-17', '17-may-24': '2024-05-17', 'may-17-2024': '2024-05-17', '2024-may-17': '2024-05-17',
     'may-17': '2024-05-17', '17-may': '2024-05-17', 'may 13-17': 'unexpected_range', '13-17': 'unexpected_range', 'mon-fri': 'unexpected_range',

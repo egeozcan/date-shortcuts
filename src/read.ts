@@ -43,6 +43,14 @@ const LEADING = new Set<Meaning['type']>([
 export type ReadResult<T> = T | DateShortcutError;
 
 export function readDate(lexemes: readonly Lexeme[], attempt: Attempt, options: ReadOptions): ReadResult<Reading> {
+  if (lexemes.length > 1 && can(lexemes[0]!, 'lasting') && !can(lexemes[0]!, 'before') && !can(lexemes[0]!, 'filler')) {
+    // "for tomorrow" and "for June", but not "for 3" and "for 2 weeks from Monday".
+    const isNamed = lexemes[2] && !can(lexemes[2], 'unit') && (['month', 'meridiem', 'hourMark', 'time'] as const).some((type) => can(lexemes[2]!, type));
+    const isLength = can(lexemes[1]!, 'number') && !isNamed;
+    const isHour = isLength && lexemes.length === 3 && can(lexemes[2]!, 'hourMark') && (hourIn(lexemes[1]!) ?? 0) > 12 && hourIn(lexemes[1]!)! < 24;
+    const rest = isLength && !isHour ? new DateShortcutError('syntax', '', options.input) : readDate(lexemes.slice(1), attempt, options);
+    if (!(rest instanceof DateShortcutError) && !isAmount(rest.expression) && !isCount(rest.expression)) return rest;
+  }
   const { input, order, shortOrder, dayAfterMonth, hour12, bareHours, allowTime, budget } = options;
   // Words that join the halves of a range mean nothing here, but some of them double as small words.
   const usable = lexemes.map((lexeme) => ({
@@ -60,7 +68,7 @@ export function readDate(lexemes: readonly Lexeme[], attempt: Attempt, options: 
     const { preferHour = false, isBeforeDay = false, preferClock = false } = attempt;
     const isPast = options.isPast || !allowTime;
     const years = shortOrder === 'dmy' && !hour12 && !dayAfterMonth ? yearsNearby(attempt.context) : undefined;
-    const parser = new Parser(tokens, { order, shortOrder, hour12, bareHours, preferHour, isBeforeDay, preferClock, isPast, allowTime, years, thisYear: fromEpochDay(attempt.context.today).year % 100, budget });
+    const parser = new Parser(tokens, { order, shortOrder, hour12, bareHours, preferHour, isBeforeDay, preferClock, isPast, prefersPast: options.isPast, allowTime, years, thisYear: fromEpochDay(attempt.context.today).year % 100, budget });
     for (const expression of parser.expressions()) {
       if (!allowTime && expression.now) {
         delete expression.now;
@@ -138,7 +146,9 @@ export function isSplitRange(lexemes: readonly Lexeme[], context: Context, optio
   // The Dutch "15 uur voor 1 uur" is an hour from three o'clock on, and not 15 hours before one.
   if (lexemes.some((lexeme) => can(lexeme, 'lasting') && can(lexeme, 'before')) && readLasting(lexemes, context, options)) return true;
   const isElapsed = lexemes.some((lexeme, i) => i > 0 && can(lexeme, 'to') && areElapsed(lexemes.slice(0, i), lexemes.slice(i + 1), lexeme));
-  if (!isFramed && !isJoined && !isBetween && !isElapsed) return false;
+  // The Turkish "saat 22'den yarına kadar" lasts until tomorrow.
+  const isEnded = can(lexemes.at(-1)!, 'until') && lexemes.slice(1, -1).some((lexeme) => can(lexeme, 'to') && lexeme.readings.some((reading) => reading.some((meaning) => meaning.type === 'filler' && meaning.ending)));
+  if (!isFramed && !isJoined && !isBetween && !isElapsed && !isEnded) return false;
   const range = readRange(lexemes, context, { ...options, allowTime: true, budget: { ...options.budget } });
   // What was read as a whole has an expression.
   if (range instanceof DateShortcutError || 'expression' in range) return false;
@@ -181,11 +191,6 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
     const range = ordered(reading.end.seconds === null ? wholeDay(context) : rightNow(context), reading.end, lexemes, options);
     return range instanceof DateShortcutError ? range : { ...reading, ...range, isSpan: true };
   };
-  if (lexemes.length > 1 && can(lexemes[0]!, 'lasting') && !can(lexemes[0]!, 'before') && !can(lexemes[0]!, 'filler')) {
-    // "for the next 3 days" and "for June".
-    const rest = readDate(lexemes.slice(1), { context }, options);
-    if (!(rest instanceof DateShortcutError) && !isCount(rest.expression) && (rest.isSpan || rest.start.day !== rest.end.day)) return rest;
-  }
   const amounts = readAmounts(lexemes, context, options) ?? readLasting(lexemes, context, options) ?? readEnding(lexemes, context, options);
   if (amounts) return amounts;
   const named = readNamedDays(lexemes, context, options);
@@ -343,6 +348,9 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
         whole ??= readWhole();
         if (!(whole instanceof DateShortcutError)) return whole;
       }
+      // The "dalle" of "dalle 22 a domani" makes an hour of the number, and is not part of the first half.
+      const isHour = hasHours && left.length === 1 && hourIn(left[0]!) !== null;
+      const begin: readonly Lexeme[] = isHour ? [{ ...left[0]!, readings: [[{ type: 'filler', at: true }]] }, ...left] : left;
       if (hasHours || isAt(word) || isEnding(word)) {
         const hasFiller = left.some((lexeme) => can(lexeme, 'filler') && !isAt(lexeme) && !can(lexeme, 'and'));
         // "segunda 20 a sexta 24" has a day on both sides, so the numbers are no hours.
@@ -350,14 +358,14 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
         const hours = readHours(left, right, context, options, !hasFiller && !areDays);
         if (hours) return hours;
         // "de demain à la fin du mois" names two days, and "ce soir à 20 h" a time.
-        const halves = isDay(right, context, options) && readHalves(left, right, context, options);
+        const halves = isDay(right, context, options) && readHalves(begin, right, context, options);
         if (halves && !(halves instanceof DateShortcutError)) return halves;
         whole ??= readWhole();
         if (!(whole instanceof DateShortcutError)) return whole;
       }
       // "hoy hasta las 18": the number is an hour, and "hasta las" is not there anymore to say so.
       const hour: Lexeme[] = can(word, 'until') && isAt(word) ? [{ ...word, readings: [[{ type: 'filler', at: true }]] }] : [];
-      const range = attempt(readHalves(left, [...hour, ...right], context, options));
+      const range = attempt(readHalves(begin, [...hour, ...right], context, options));
       if (range) return range;
     }
     return null;
@@ -1269,6 +1277,11 @@ function joinHalves(
   if (isPlainWeekday(to) && end.end.day === begin.start.day && (!areTimes || isBefore(end.end, begin.start))) {
     // "Saturday to Saturday", "next Saturday to Saturday" and "Sat 3pm to Sat 11am" last a week, but "Sat 9am to Sat 11am" two hours.
     return { start: begin.start, end: onDay(end.end, end.end.day + 7, context) };
+  }
+  // "June 5 - June 3" is a mistake and no year without a day, but "April 6 - April 5" is one.
+  const isSameMonth = from.month !== undefined && from.month === to.month && from.year === undefined && to.year === undefined;
+  if (isSameMonth && from.day !== undefined && to.day !== undefined && to.day < from.day - 1 && !from.period && !to.period && from.yearly === undefined && to.yearly === undefined) {
+    return failure('reversed_range', 'The range ends before it starts.', [...left, ...right], options.input);
   }
   const isAboutNow = isOpenDate(from) && !isOpenDate(to) && (to.period?.bare === true || to.operations.some((operation) => operation.type === 'edge' && operation.unit !== undefined));
   if (isBefore(end.end, begin.start) && isAboutNow && !context.anchor) {
