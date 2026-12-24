@@ -37,10 +37,11 @@ export type Meaning =
   /** 2 is the one after the next. `coming` is the closest one ahead for days, and the next one for everything else. */
   | { type: 'relative'; value: Relative; coming?: true }
   | { type: 'ago' }
-  /** `suffix` words only come after an amount: "3 days later". */
-  | { type: 'in'; suffix?: true }
+  /** `suffix` words only come after an amount: "3 days later". `later` ones do not say "from now". */
+  | { type: 'in'; suffix?: true; later?: true }
   | { type: 'before' }
-  | { type: 'after' }
+  /** `from` is set if the word also begins a range: "Friday from 2 to 4". */
+  | { type: 'after'; from?: true }
   | { type: 'edge'; edge: Edge }
   /** An edge and its period in one word: "eom". */
   | { type: 'periodEdge'; edge: Edge; unit: Unit }
@@ -168,10 +169,14 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.this, { type: 'relative', value: 0 });
   // Several languages have one word for "ago" and "before". "Before" needs something to follow, so try it first.
   add(words.before, { type: 'before' });
-  add(words.after, { type: 'after' });
+  const froms = folded(words.from);
+  add(words.after, (form) => ({ type: 'after', ...(froms.has(form) && { from: true }) }));
   add(words.ago, { type: 'ago' });
   add(words.in, { type: 'in' });
-  add(words.later, { type: 'in', suffix: true });
+  const nows = [...folded(words.now)];
+  add(words.later, (form) => ({
+    type: 'in', suffix: true, ...(!nows.some((now) => form.split(' ').includes(now)) && { later: true }),
+  }));
   add(words.start, { type: 'edge', edge: 'start' });
   add(words.middle, { type: 'edge', edge: 'middle' });
   add(words.end, { type: 'edge', edge: 'end' });
@@ -218,7 +223,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     phrases,
     shortcuts: allShortcuts,
     longest,
-    ordinalSuffixes: [...locale.ordinalSuffixes, 'º'].map(fold).sort((a, b) => b.length - a.length),
+    ordinalSuffixes: [...locale.ordinalSuffixes, 'º', 'ª'].map(fold).sort((a, b) => b.length - a.length),
     ordinalDot: locale.ordinalDot,
     order: locale.order,
     separator: dateSeparator(locale.tag),

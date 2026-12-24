@@ -1,11 +1,17 @@
 import { defineLocale } from '../locale';
 
-/** "pazartesiden" is "from Monday". */
+/** "pazartesiden" is "from Monday", "marttan" "from March" and "geçen haftadan beri" "since last week". */
 function ablatives(): Record<string, string> {
-  const days = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi', 'bugün', 'yarın'];
-  return Object.fromEntries(days.map((day) => {
-    const ending = /[aıou][^aeıioöuü]*$/.test(day) ? 'dan' : 'den';
-    return [day + ending, `${day} ${ending}`];
+  const names = [
+    'pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi', 'bugün', 'yarın',
+    'ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran', 'temmuz', 'ağustos', 'eylül', 'ekim', 'kasım', 'aralık',
+    'gün', 'günü', 'hafta', 'ay', 'yıl', 'sene',
+  ];
+  return Object.fromEntries(names.map((name) => {
+    const vowel = /[aıou][^aeıioöuü]*$/.test(name) ? 'a' : 'e';
+    const isHard = /[fstkçşhp]$/.test(name);
+    // "günü" takes an "n" in between.
+    return [`${name}${name === 'günü' ? 'n' : ''}${isHard ? 't' : 'd'}${vowel}n`, `${name} d${vowel}n`];
   }));
 }
 
@@ -16,8 +22,11 @@ export const tr = defineLocale({
   hour12: false,
   weekStart: 1,
   months: [
-    ['ocak', 'oca'], ['şubat', 'şub'], ['mart', 'mar'], ['nisan', 'nis'], ['mayıs', 'may'], ['haziran', 'haz'],
-    ['temmuz', 'tem'], ['ağustos', 'ağu'], ['eylül', 'eyl'], ['ekim', 'eki'], ['kasım', 'kas'], ['aralık', 'ara'],
+    // "hazirana" is "to June" and "haziranda" "in June".
+    ['ocak', 'oca', 'ocağa', 'ocakta'], ['şubat', 'şub', 'şubata', 'şubatta'], ['mart', 'mar', 'marta', 'martta'],
+    ['nisan', 'nis', 'nisana', 'nisanda'], ['mayıs', 'may', 'mayısa', 'mayısta'], ['haziran', 'haz', 'hazirana', 'haziranda'],
+    ['temmuz', 'tem', 'temmuza', 'temmuzda'], ['ağustos', 'ağu', 'ağustosa', 'ağustosta'], ['eylül', 'eyl', 'eylüle', 'eylülde'],
+    ['ekim', 'eki', 'ekime', 'ekimde'], ['kasım', 'kas', 'kasıma', 'kasımda'], ['aralık', 'ara', 'aralığa', 'aralıkta'],
   ],
   // "cumaya" is "to Friday" and "ayın son cuması" the last Friday of the month.
   weekdays: [
@@ -27,11 +36,11 @@ export const tr = defineLocale({
     ['cumartesi', 'cmt', 'cts', 'cumartesiye', 'cumartesisi'],
   ],
   units: {
-    minute: ['dk', 'dakika'],
+    minute: ['dk', 'dakika', 'dk.'],
     hour: ['sa', 'saat'],
     day: ['g', 'gün', 'günü'],
     workday: ['iş', 'iş günü', 'işgünü', 'iş günleri', 'işgünleri'],
-    week: ['h', 'hafta', 'haftanın'],
+    week: ['h', 'hafta', 'haftanın', 'haftada'],
     weekend: ['hafta sonu', 'haftasonu'],
     month: ['a', 'ay', 'ayın', 'ayının'],
     quarter: ['ç', 'çeyrek', 'çeyreğin'],
@@ -62,7 +71,7 @@ export const tr = defineLocale({
     quarterMark: ['ç'],
     at: ['saat'],
     filler: [
-      'günü', 'ayı', 'yılı', 'tarihi', 'tarihinde', 'de', 'da', "'de", "'da", "'te", "'ta", "'a", "'e", "'ya", "'ye", "'ın",
+      'günü', 'gününe', 'ayı', 'ayına', 'yılı', 'yılına', 'tarihi', 'tarihinde', 'de', 'da', "'de", "'da", "'te", "'ta", "'a", "'e", "'ya", "'ye", "'ın",
       "'in", "'un", "'ün", "'nın", "'nin", 'kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'arası', 'arasında', 'dan', 'den',
     ],
   },
@@ -108,13 +117,14 @@ export const tr = defineLocale({
     'gelecek 7 gün', 'gelecek ay', 'gelecek {n} gün', 'bu çeyrek', 'geçen çeyrek', 'gelecek çeyrek', 'bu yıl',
     'geçen yıl', 'gelecek yıl', 'ytd', 'mtd', 'qtd', 'son {n} hafta', 'son {n} ay', 'son {n} yıl',
     'gelecek {n} hafta', 'gelecek {n} ay', 'bu hafta sonu', 'gelecek hafta sonu', 'geçen hafta sonu',
-    'pazartesi - cuma', 'Ç1', 'Ç2', 'Ç3', 'Ç4', '{month}',
+    '{weekday} - {until}', 'Ç1', 'Ç2', 'Ç3', 'Ç4', '{month}',
     'pazartesiden cumaya', 'cumaya kadar', 'pazartesiye kadar', 'ay sonuna kadar', 'yıl sonuna kadar',
     'pazartesiden beri', 'dünden beri', 'önümüzdeki hafta sonu',
   ],
   messages: {
     invalid: 'Bu bir tarih değil.',
     impossible: 'Böyle bir tarih yok.',
+    wrongWeekday: 'Haftanın günü bu tarihle uyuşmuyor.',
     noTime: 'Saat olmadan bir tarih girin.',
     noRange: 'Tek bir tarih girin.',
     required: 'Bir tarih girin.',

@@ -12,7 +12,8 @@ A rewrite. Everything about the API is new, so release this as 2.0.0. The README
 - Ranges: `parseRange` reads `mon - fri`, `last 7 days`, `since March`, `9 - 5pm`, `ytd` and more. Results
   have an exclusive end for queries.
 - `<date-shortcut-input>`, an accessible form control with completion, from `date-shortcut-parser/element`. It takes
-  dates, dates with a time, and ranges of days or hours.
+  dates, dates with a time, and ranges of days or hours. Dates can be edited in place, and `min="today"` works on
+  pages in any language.
 - Phrases next to the short forms, in any order: `next fri 5pm`, `3 days before end of month`,
   `first monday of june`, `in two weeks`, `w30`, `q3`, `tonight at 9`, `half past 5`, `17-may-24`.
 - Spanish, Italian, Dutch and Portuguese, regional conventions such as `en-GB`, and `defineLocale`,
@@ -39,7 +40,9 @@ A rewrite. Everything about the API is new, so release this as 2.0.0. The README
 ### Removed
 
 - `DateShortcutParser`, `Localization` and `datePatterns`. `defineLocale` replaces custom locales.
-- The word `weekday` for `wd`, as in `2weekday`.
+- The word `weekday` for `wd`, as in `2weekday`. `2 weekdays` are two workdays from today.
+- German `h` for today. German `werktage` and French `jo` count workdays from today, as in `2jo`, instead of naming
+  one of the month.
 
 ### Packaging
 

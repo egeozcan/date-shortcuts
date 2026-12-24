@@ -177,9 +177,9 @@ describe('suggestRange', () => {
     ['tomorrow 2-', ['tomorrow 2-3pm', 'tomorrow 2-4pm']],
     ['2pm - 3', ['2pm - 3pm']],
     ['10pm - 6a', ['10pm - 6am']],
-    ['from ', ['from monday to friday']],
-    ['from m', ['from monday to friday']],
-    ['between ', ['between monday and friday']],
+    ['from ', ['from Monday to Friday']],
+    ['from m', ['from monday to Friday']],
+    ['between ', ['between Monday and Friday']],
   ])('ends "%s" with something likely', (input, expected) => {
     expect(texts(en.suggestRange(input)).slice(0, expected.length)).toEqual(expected);
   });
@@ -202,7 +202,7 @@ describe('suggestRange', () => {
     ['mon..f', 'mon..friday', 'riday'],
     ['since mo', 'since monday', 'nday'],
     ['9am - 5', '9am - 5pm', 'pm'],
-    ['mon -', 'mon - today', ' today'],
+    ['mon -', 'mon - Friday', ' Friday'],
   ])('completes "%s" to "%s"', (input, text, completion) => {
     expect(en.suggestRange(input)[0]).toMatchObject({ text, completion });
   });

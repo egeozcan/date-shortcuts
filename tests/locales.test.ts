@@ -93,6 +93,7 @@ describe.each(LOCALES)('the vocabulary of $tag', (locale) => {
     const fill = (phrase: string, n: number) =>
       phrase
         .replace(/\{weekday(?::(\d)[\d,]*)?\}/, (_, day = '3') => locale.weekdays[Number(day)]![0]!)
+        .replace('{until}', locale.weekdays[5]![0]!)
         .replace('{month}', locale.months[6]![0]!)
         .replace('{d}', '12')
         .replace('{n}', String(n))
@@ -184,6 +185,13 @@ describe('regions', () => {
 });
 
 describe('locales of your own', () => {
+  it('is checked for mistakes', () => {
+    expect(() => defineLocale({ tag: 'sv', phrases: ['om {x} dagar'] })).toThrow(/^phrases: "\{x\}"/);
+    expect(() => defineLocale({ tag: 'sv', rangePhrases: ['{weekday:7}'] })).toThrow(/^rangePhrases: "\{weekday:7\}"/);
+    expect(() => defineLocale({ tag: 'sv', months: [['januari']] })).toThrow(/^months: .* not 12/);
+    expect(() => defineLocale({ tag: 'sv', weekdays: [] })).toThrow(/^weekdays: .* not 7/);
+  });
+
   const sv = defineLocale({
     tag: 'sv',
     units: { day: ['d', 'dag', 'dagar'], week: ['v', 'vecka', 'veckor'], month: ['mån', 'månad', 'månader'] },

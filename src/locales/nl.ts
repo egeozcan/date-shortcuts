@@ -3,7 +3,7 @@ import { defineLocale } from '../locale';
 /** "vrijdagavond" is "vrijdag avond". */
 function compounds(): Record<string, string> {
   const days = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
-  const parts = ['ochtend', 'middag', 'avond', 'nacht'];
+  const parts = ['ochtend', 'voormiddag', 'middag', 'namiddag', 'avond', 'nacht'];
   return Object.fromEntries(days.flatMap((day) => parts.map((part) => [day + part, `${day} ${part}`])));
 }
 
@@ -23,13 +23,13 @@ export const nl = defineLocale({
     ['vrijdag', 'vr'], ['zaterdag', 'za'],
   ],
   units: {
-    minute: ['min', 'minuut', 'minuten'],
+    minute: ['min', 'minuut', 'minuten', 'min.'],
     hour: ['u', 'uur', 'uren'],
     day: ['d', 'dag', 'dagen'],
     workday: ['wd', 'werkdag', 'werkdagen'],
-    week: ['w', 'wk', 'week', 'weken'],
+    week: ['w', 'wk', 'week', 'weken', 'wk.'],
     weekend: ['weekend', 'weekenden', 'weekeinde'],
-    month: ['m', 'mnd', 'maand', 'maanden'],
+    month: ['m', 'mnd', 'maand', 'maanden', 'mnd.'],
     quarter: ['kw', 'kwartaal', 'kwartalen'],
     year: ['j', 'jr', 'jaar', 'jaren'],
   },
@@ -43,7 +43,7 @@ export const nl = defineLocale({
     next: ['volgend', 'volgende'],
     coming: ['komend', 'komende', 'aanstaande', 'aankomende', 'a.s.', 'as'],
     last: ['vorig', 'vorige', 'afgelopen', 'laatste'],
-    this: ['deze', 'dit'],
+    this: ['deze', 'dit', 'huidig', 'huidige', 'lopend', 'lopende'],
     ago: ['geleden'],
     in: ['over', 'in'],
     later: ['later'],
@@ -81,7 +81,8 @@ export const nl = defineLocale({
   shortcuts: {
     vanochtend: 'vandaag ochtend', vanmiddag: 'vandaag middag', vanavond: 'vandaag avond', vannacht: 'vandaag nacht',
     vanmorgen: 'vandaag ochtend', gisterochtend: 'gisteren ochtend', gistermiddag: 'gisteren middag',
-    gisteravond: 'gisteren avond', 'half uur': '30 minuten', 'een half uur': '30 minuten', 'anderhalf uur': '90 minuten',
+    gisteravond: 'gisteren avond', kwartier: '15 minuten', 'een kwartier': '15 minuten', 'half jaar': '6 maanden', 'een half jaar': '6 maanden',
+    'half uur': '30 minuten', 'een half uur': '30 minuten', 'anderhalf uur': '90 minuten',
     ...compounds(),
     morgenochtend: 'morgen ochtend', morgenmiddag: 'morgen middag', morgenavond: 'morgen avond', morgenvroeg: 'morgen ochtend',
   },
@@ -104,7 +105,9 @@ export const nl = defineLocale({
     'laatste dag van de maand', 'eerste dag van volgende maand', 'laatste {weekday} van de maand',
     'eerste {weekday} van de maand', 'op {weekday}', 'op {d} {month}', 'aanstaande {weekday}', 'komende {weekday}',
     'over een dag', 'over een week', 'over een maand', 'over een jaar', 'over een uur', 'over een half uur',
-    'een dag', 'een week', 'een maand', 'een jaar',
+    'een dag', 'een week', 'een maand', 'een jaar', 'de eerste {weekday} van de maand', 'de laatste {weekday} van de maand',
+    'de laatste werkdag van de maand', 'de laatste dag van de maand', 'de eerste werkdag van volgende maand',
+    'de volgende werkdag',
   ],
   rangePhrases: [
     'deze week', 'afgelopen 7 dagen', 'deze maand', 'afgelopen {n} {dag|dagen}', 'vorige week', 'vorige maand',
@@ -112,12 +115,16 @@ export const nl = defineLocale({
     'dit kwartaal', 'vorig kwartaal', 'volgend kwartaal', 'dit jaar', 'vorig jaar', 'volgend jaar', 'ytd', 'mtd',
     'qtd', 'afgelopen {n} {week|weken}', 'afgelopen {n} {maand|maanden}', 'afgelopen {n} jaar',
     'volgende {n} {week|weken}', 'volgende {n} {maand|maanden}', 'dit weekend', 'volgend weekend', 'vorig weekend',
-    'maandag tot vrijdag', 'sinds {weekday}', 'tot {weekday}', 'K1', 'K2', 'K3', 'K4', '{month}',
+    '{weekday} tot {until}', 'van {weekday} tot {until}', 'tussen {weekday} en {until}',
+    'de afgelopen {n} {dag|dagen}', 'de afgelopen {n} {week|weken}', 'de afgelopen {n} {maand|maanden}',
+    'de komende {n} {dag|dagen}', 'de komende {n} {week|weken}', 'de komende {n} {maand|maanden}', 'de afgelopen week',
+    'de komende week', 'de afgelopen maand', 'de komende maand', 'sinds {weekday}', 'tot {weekday}', 'K1', 'K2', 'K3', 'K4', '{month}',
     'sinds {n} {dag|dagen}', 'komend weekend', 'komende week', 'komende {n} {dag|dagen}',
   ],
   messages: {
     invalid: 'Dit is geen datum.',
     impossible: 'Deze datum bestaat niet.',
+    wrongWeekday: 'De dag van de week klopt niet met de datum.',
     noTime: 'Voer een datum zonder tijd in.',
     noRange: 'Voer één datum in.',
     required: 'Voer een datum in.',

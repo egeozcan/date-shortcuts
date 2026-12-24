@@ -29,10 +29,12 @@ export interface DateShortcutsOptions {
   defaultTime?: string;
   /** Set to false to accept dates only. Default: true. */
   allowTime?: boolean;
-  /** Earliest result. An ISO date or any other shortcut, such as "today". */
-  min?: string;
-  /** Latest result. An ISO date or any other shortcut, such as "+1y". */
-  max?: string;
+  /** Earliest result. An ISO date or any other shortcut, such as "today", or a function that returns one. */
+  min?: string | (() => string);
+  /** Latest result. An ISO date or any other shortcut, such as "+1y", or a function that returns one. */
+  max?: string | (() => string);
+  /** Set to false to ignore the weekday in "Fri, May 25" where that is a Saturday. Default: true. */
+  checkWeekday?: boolean;
   /** Your own words, each standing for a longer input: `{ payday: '25th.', xmas: '12/25' }`. */
   shortcuts?: Record<string, Shortcut>;
   /** Days that are not workdays, as ISO dates or as a function that decides. */

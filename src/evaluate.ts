@@ -29,6 +29,10 @@ export interface Context {
   endOfDay: number;
   /** The other half of a range: open dates are looked for from there instead of from today. */
   anchor?: Point;
+  /** Accepts "Fri, May 25" where that is another day of the week. */
+  ignoresWeekday?: boolean;
+  /** Amounts still count from today: "-7d .. +7d". */
+  countsFromToday?: boolean;
 }
 
 export interface Point {
@@ -81,6 +85,10 @@ const SIGNATURE: readonly [keyof Expression, string][] = [
 /** Returns null when the fields do not add up to a date, so the next reading gets its chance. */
 export function evaluate(e: Expression, context: Context): Evaluation | null {
   const { today } = context;
+  if (context.ignoresWeekday && e.day !== undefined && e.month !== undefined) {
+    const { weekday, weekdayRelative, ...date } = e;
+    e = date;
+  }
   // Numbered weeks are ISO weeks, which start on Monday everywhere.
   if (e.week !== undefined) context = { ...context, weekStart: 1 };
   const signature = SIGNATURE.filter(([key]) => e[key] !== undefined).map(([, letter]) => letter).join('');
@@ -92,7 +100,7 @@ export function evaluate(e: Expression, context: Context): Evaluation | null {
 
   // "June 1 - +2w" counts from June 1, but "June 1 - 2 days ago" from today.
   const isFromToday =
-    e.isFromToday || [...e.operations, ...e.deferred].some((operation) => operation.type === 'shift' && operation.amount < 0);
+    e.isFromToday || context.countsFromToday || [...e.operations, ...e.deferred].some((operation) => operation.type === 'shift' && operation.amount < 0);
   const anchor = signature === '' && isFromToday ? undefined : context.anchor;
   const base = signature === '' ? { day: anchor?.day ?? today, unit: null } : resolveBase(e, signature, context);
   if (!base) return null;
@@ -244,6 +252,11 @@ function operate(
     }
     case 'nth':
       return nth(operation.n, operation.of, day, unit ?? 'month', context);
+    case 'weekday': {
+      const { weekday, direction } = operation;
+      const last = unit !== null && direction === 1 ? endOf(unit, day, weekStart, calendar.weekend) : day;
+      return last + direction * (mod(direction * (weekday - weekdayOf(last)) - 1, 7) + 1);
+    }
     case 'shift':
       return shift(operation.unit, operation.amount, day, context);
   }
@@ -477,7 +490,10 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
         if (dayOfMonth > daysInMonth(month.year, month.month)) continue;
         if (e.weekday === undefined || weekdayOf(day) === e.weekday) candidates.push(day);
       }
-      const day = pick(candidates, reference, prefer);
+      // "el próximo día 20" is not today, and "el pasado día 10" is behind us.
+      const day = e.yearly === 1 ? candidates.find((candidate) => candidate > today)
+        : e.yearly === -1 ? candidates.filter((candidate) => candidate < today).at(-1)
+        : pick(candidates, reference, prefer);
       if (day === undefined || (e.isNear && Math.abs(day - reference) > NEAR_DAYS)) return null;
       return { day, unit: null };
     }

@@ -73,6 +73,17 @@ const DATES: Record<string, Record<string, string>> = {
     'fri 5.30': '2024-05-17T17:30', 'the 20th at 4pm': '2024-05-20T16:00', '20th 9': '2024-05-20T09:00', 'this coming friday': '2024-05-17',
     'in fifteen minutes': '2024-05-15T10:15', 'in 2 days time': '2024-05-17', '3 days later': '2024-05-18', '2024-05-17 17:00:00Z': '2024-05-17T17:00',
     'in 3 days 9-5': 'unexpected_range', 'fri 9-5': 'unexpected_range', '9-5': '2024-09-05',
+    // Months with a number, and quarters with a year.
+    '06-2024': '2024-06-01', '2025/01': '2025-01-01', '4q2024': '2024-10-01', '2q24': '2024-04-01', "q4 '24": '2024-10-01',
+    // Counted from the end, and from another date.
+    'second to last friday': '2024-05-03', '2nd to last friday of may': '2024-05-24', 'second to last day of may': '2024-05-30',
+    'second to last workday of the month': '2024-05-30', 'friday before may 24': '2024-05-17', 'monday after may 20': '2024-05-27',
+    'friday before friday': '2024-05-10', 'in 3 weekdays': '2024-05-20', '5 weekdays ago': '2024-05-08', 'next weekday': '2024-05-16',
+    // Typed in passing.
+    'nxt friday': '2024-05-24', 'friday!': '2024-05-17', 'friday?': '2024-05-17', 'may 17;': '2024-05-17', 'tonight a': 'syntax',
+    // Twelve in the morning is noon if someone writes it like this.
+    '12 in the morning': '2024-05-15T12:00', 'last night': '2024-05-14T20:00', 'this morning': '2024-05-15T09:00',
+    '3-5 days': 'unexpected_range', 'last hour': 'unexpected_range',
   },
   'en-GB': {
     '3 mar 25': '2025-03-03', 'wed 22': '2024-05-22', 'sat 1': '2024-06-01', 'fri 17': '2024-05-17', 'fri 13': '2024-05-17T13:00',
@@ -93,6 +104,8 @@ const DATES: Record<string, Record<string, string>> = {
     'kommenden Freitag': '2024-05-17', 'nächsten Freitag': '2024-05-24', 'kommende Woche': '2024-05-20', 'kommenden Monat': '2024-06-01',
     'Mitte Juni': '2024-06-15', 'in einer halben Stunde': '2024-05-15T10:30', 'ab Montag': 'syntax', '2.5 Jahre': '2026-11-15',
     'Tag nach Freitag': '2024-05-18', '24 Uhr': '2024-05-16T00:00',
+    'in 5 Min.': '2024-05-15T10:05', 'in 2 Std.': '2024-05-15T12:00', 'in 2 Wo.': '2024-05-29', 'heute und morgen': 'syntax',
+    'im Jahr 2023': '2023-01-01', 'laufende Woche': '2024-05-13', 'in einer Viertelstunde': '2024-05-15T10:15',
   },
   fr: {
     'demain de 9h à 11h': 'unexpected_range', 'le 17 mai 14h à 16h': 'unexpected_range', 'vendredi de 9 à 11': 'unexpected_range', 'le 17 à 20h': '2024-05-17T20:00',
@@ -103,6 +116,8 @@ const DATES: Record<string, Record<string, string>> = {
     'vendredi 17': '2024-05-17', '14h-16h': 'unexpected_range', '17 à 20 mai': 'unexpected_range', '9h et demie': '2024-05-15T09:30',
     'mi-juin': '2024-06-15', '15 mars dernier': '2024-03-15', '5 juin prochain': '2024-06-05', 'dans une demi-heure': '2024-05-15T10:30',
     '+1a': '2025-05-15', '2 ans': '2026-05-15', 'dans quinze jours': '2024-05-30',
+    'midi et demi': '2024-05-15T12:30', "dans un quart d'heure": '2024-05-15T10:15', 'semaine en cours': '2024-05-13',
+    'vendredi précédent': '2024-05-10', 'mois précédent': '2024-04-01', 'dans 5 min.': '2024-05-15T10:05',
   },
   es: {
     'mar 2024': '2024-03-01', 'fin de mar': '2025-03-31', '15 mar': '2025-03-15', 'mar': '2024-05-21', 'mar, 21 may 2024': '2024-05-21', 'mar próximo': '2024-05-21',
@@ -115,6 +130,9 @@ const DATES: Record<string, Record<string, string>> = {
     'a las 5 y media': '2024-05-15T05:30', 'a las 5 y media de la tarde': '2024-05-15T17:30', '17 a 20 de mayo': 'unexpected_range',
     '9 a 17': 'unexpected_range', '1 a 5 de junio': 'unexpected_range', 'el día 20': '2024-05-20', 'mañana en la tarde': '2024-05-16T15:00',
     'hoy en la noche': '2024-05-15T20:00', 'en media hora': '2024-05-15T10:30', '2a': '2026-05-15', 'mediados de junio': '2024-06-15',
+    'a las 17 horas': '2024-05-15T17:00', 'próximo día 20': '2024-05-20', 'pasado día 10': '2024-05-10', 'el próximo 20 de mayo': '2024-05-20',
+    'mes actual': '2024-05-01', 'a las 3 y media p.m.': '2024-05-15T15:30', 'cinco de mayo': '2025-05-05', 'en 5 min.': '2024-05-15T10:05',
+    '12 de la mañana': '2024-05-15T12:00', 'entre las 2 y las 5 de la tarde': 'unexpected_range',
   },
   it: {
     'mar 2024': '2024-03-01', '15 mar': '2025-03-15', 'sab.': '2024-05-18', '1 giu.': '2024-06-01', 'stasera alle 8 e mezza': '2024-05-15T20:30', 'ore 17,30': '2024-05-15T17:30',
@@ -123,6 +141,8 @@ const DATES: Record<string, Record<string, string>> = {
     'sabato 18 alle 21': '2024-05-18T21:00', '18 ore': '2024-05-16T04:00', 'stasera alle 8': '2024-05-15T20:00',
     'domani alle 9 del mattino': '2024-05-16T09:00', '5 del pomeriggio': '2024-05-15T17:00', 'tra 2 sett': '2024-05-29',
     '15 sett': '2024-09-15', 'metà giugno': '2024-06-15', '17 a 20 maggio': 'unexpected_range', 'alle 5 e mezza': '2024-05-15T05:30',
+    '2a domenica di giugno': '2024-06-09', 'fra 2 sett.': '2024-05-29', 'dopo domani': '2024-05-17', 'mese corrente': '2024-05-01',
+    'settimana precedente': '2024-05-06', 'alle 17 ore': '2024-05-15T17:00',
   },
   nl: {
     '17-5': '2024-05-17', 'komend weekend': '2024-05-18', 'za.': '2024-05-18', '1 dec.': '2024-12-01', 'vanavond half 8': '2024-05-15T19:30', 'morgen 9-11': 'unexpected_range', '3 dagen later': '2024-05-18',
@@ -131,6 +151,7 @@ const DATES: Record<string, Record<string, string>> = {
     'komende maand': '2024-06-01', 'aanstaande vrijdag': '2024-05-17', 'woensdag 22': '2024-05-22', '17 mei 24': '2024-05-17',
     'half 9': '2024-05-15T08:30', 'half juni': '2024-06-15', zaterdagavond: '2024-05-18T18:00', gisteravond: '2024-05-14T18:00',
     vanmorgen: '2024-05-15T09:00', 'over een half uur': '2024-05-15T10:30',
+    vrijdagnamiddag: '2024-05-17T15:00', 'huidige maand': '2024-05-01', '06-2024': '2024-06-01',
   },
   pt: {
     'hoje à noite às 8 e meia': '2024-05-15T20:30', 'amanhã das 9h às 11h': 'unexpected_range', 'sexta das 9 às 11': 'unexpected_range', 'de terça a quinta': 'unexpected_range',
@@ -138,6 +159,7 @@ const DATES: Record<string, Record<string, string>> = {
     'hoje à noite às 20h': '2024-05-15T20:00', 'amanhã às 9h da manhã': '2024-05-16T09:00', 'quarta 22': '2024-05-22',
     '5 da tarde': '2024-05-15T17:00', '17 a 20 de maio': 'unexpected_range', '14h - 16h': 'unexpected_range', 'dia 20': '2024-05-20',
     'final de semana': '2024-05-18', 'às 5 e meia': '2024-05-15T05:30', 'meados de junho': '2024-06-15',
+    '6ª feira': '2024-05-17', 'deste mês': '2024-05-01', 'dia 1º': '2024-06-01', 'mês atual': '2024-05-01', 'às 17 horas': '2024-05-15T17:00',
   },
   tr: {
     'Cmt.': '2024-05-18', '1 haz.': '2024-06-01', 'önümüzdeki hafta sonu': '2024-05-18', "ayın 15'i": '2024-05-15', "bu ayın 15'i": '2024-05-15', 'yarın akşam 7 buçuk': '2024-05-16T19:30',
@@ -146,6 +168,7 @@ const DATES: Record<string, Record<string, string>> = {
     'çarşamba 22': '2024-05-22', 'önümüzdeki cuma': '2024-05-17', "saat 9'da": '2024-05-15T09:00', "yarın 17:30'da": '2024-05-16T17:30',
     "17 Mayıs'ta": '2024-05-17', haftaya: '2024-05-20', 'haftaya cuma': '2024-05-24', 'ayın son cuması': '2024-05-31', 'ertesi gün': '2024-05-16',
     'haziran ortası': '2024-06-15',
+    haziranda: '2024-06-01',
   },
   'en-CA': { '3/5': '2025-03-05', '3/5/2024': '2024-03-05', '3/5/24': '2024-03-05', '12/25/2024': '2024-12-25', '2024-12-25': '2024-12-25' },
   'fr-CA': { '25/12': '2024-12-25', '25/12/2024': '2024-12-25', '2024-12-25': '2024-12-25' },
@@ -207,6 +230,17 @@ const RANGES: Record<string, Record<string, string>> = {
     'eom 9-5': '2024-05-31T09:00/2024-05-31T17:00', 'tonight 11 - 1': '2024-05-15T23:00/2024-05-16T01:00', '9-5 5/17': '2024-05-17T09:00/2024-05-17T17:00',
     '9-5': '2024-05-15T09:00/2024-05-15T17:00', '1-15': '2024-05-01/2024-05-15', 'mon-fri 9-5': 'syntax', 'mon to fri 9-5': 'syntax', '31 next month': 'invalid_date',
     'fri 1030 - 1130': '2024-05-17T10:30/2024-05-17T11:30',
+    // A dash after "from" and "between".
+    'from may 17 - may 20': '2024-05-17/2024-05-20', 'between mon - fri': '2024-05-20/2024-05-24', '17 - 3d': '2024-05-17/2024-05-20',
+    // "3 to 5" of something.
+    '3-5 days': '2024-05-18/2024-05-20', '3-5 days ago': '2024-05-10/2024-05-12', 'in 3-5 days': '2024-05-18/2024-05-20',
+    '2 to 3 weeks': '2024-05-29/2024-06-05', '3-5 hours': '2024-05-15T13:00/2024-05-15T15:00',
+    // From today in both directions, but from the start where the text says so.
+    '-7d .. +7d': '2024-05-08/2024-05-22', 'friday to 3 days later': '2024-05-17/2024-05-20', 'last monday - last friday': '2024-05-06/2024-05-10',
+    // Days with a suffix, and hours that look like days.
+    'may 17-19th': '2024-05-17/2024-05-19', '17-19th may': '2024-05-17/2024-05-19',
+    '9 to 5 friday': '2024-05-17T09:00/2024-05-17T17:00', '9 to 13 friday': '2024-05-17T09:00/2024-05-17T13:00',
+    'last hour': '2024-05-15T09:00/2024-05-15T10:00', 'next hour': '2024-05-15T10:00/2024-05-15T11:00', 'past 2 hours': '2024-05-15T08:00/2024-05-15T10:00',
   },
   'en-GB': {
     '9.30 - 11.10': '2024-05-15T09:30/2024-05-15T11:10', 'tomorrow 9.10 - 10.10': '2024-05-16T09:10/2024-05-16T10:10', '10-14': '2024-06-10/2024-06-14', '9-17:30': '2024-05-15T09:00/2024-05-15T17:30', 'fri 9 - 17': '2024-05-17T09:00/2024-05-17T17:00' },
@@ -220,6 +254,8 @@ const RANGES: Record<string, Record<string, string>> = {
     '9-17 Uhr': '2024-05-15T09:00/2024-05-15T17:00', 'heute 14h-16h': '2024-05-15T14:00/2024-05-15T16:00', '22 Uhr bis morgen 6 Uhr': '2024-05-15T22:00/2024-05-16T06:00',
     'morgen von 9 bis 17 Uhr': '2024-05-16T09:00/2024-05-16T17:00', 'ab 1. Juni bis 5. Juni': '2024-06-01/2024-06-05', 'ab Montag': 'syntax',
     'KW 20-22': '2024-05-13/2024-06-02', '20 - 24 Uhr': '2024-05-15T20:00/2024-05-16T00:00', 'kommende 7 Tage': '2024-05-15/2024-05-21',
+    'von 2 bis 5 Uhr nachmittags': '2024-05-15T14:00/2024-05-15T17:00', '9 bis 5': '2024-05-15T09:00/2024-05-15T17:00',
+    '9-17 Freitag': '2024-05-17T09:00/2024-05-17T17:00',
   },
   fr: {
     'du lundi 20 au vendredi 24': '2024-05-20/2024-05-24', 'de 2023 à 2024': '2023-01-01/2024-12-31', 'vendredi 17 de 9 à 11h': '2024-05-17T09:00/2024-05-17T11:00',
@@ -230,6 +266,8 @@ const RANGES: Record<string, Record<string, string>> = {
     '9h - 17h': '2024-05-15T09:00/2024-05-15T17:00', '9h à 17h': '2024-05-15T09:00/2024-05-15T17:00', '9 à 17h': '2024-05-15T09:00/2024-05-15T17:00',
     'demain de 9h à 17h': '2024-05-16T09:00/2024-05-16T17:00', '17 à 20 mai': '2024-05-17/2024-05-20', '17-20 mai': '2024-05-17/2024-05-20',
     'lundi à vendredi': '2024-05-20/2024-05-24', '1 avril à 17h': '2025-04-01T17:00/2025-04-01T17:00', 'du 5 au 7 juin': '2024-06-05/2024-06-07',
+    'de demain à la fin du mois': '2024-05-16/2024-05-31', 'les sept derniers jours': '2024-05-09/2024-05-15', 'ces 7 derniers jours': '2024-05-09/2024-05-15',
+    "jusqu'en juin": '2024-05-15/2024-06-30', "de 2h à 5h de l'après-midi": '2024-05-15T14:00/2024-05-15T17:00', 'de 2 à 5 heures': '2024-05-15T02:00/2024-05-15T05:00',
   },
   es: {
     'del lunes 20 al viernes 24': '2024-05-20/2024-05-24', 'mañana 9-11': '2024-05-16T09:00/2024-05-16T11:00', 'de las 9 a las 17': '2024-05-15T09:00/2024-05-15T17:00',
@@ -239,6 +277,8 @@ const RANGES: Record<string, Record<string, string>> = {
     'viernes 17 de 9 a 11': '2024-05-17T09:00/2024-05-17T11:00', 'desde hace 3 días': '2024-05-12/2024-05-15', 'desde las 8': '2024-05-15T08:00/2024-05-15T10:00',
     '17 a 20 de mayo': '2024-05-17/2024-05-20', 'mañana de 9 a 17': '2024-05-16T09:00/2024-05-16T17:00', 'hasta el día 20': '2024-05-15/2024-05-20',
     '3 de mayo a 5 de junio': '2024-05-03/2024-06-05', 'del 3 al 5 de junio': '2024-06-03/2024-06-05', '14h - 16h': '2024-05-15T14:00/2024-05-15T16:00',
+    'entre las 2 y las 5 de la tarde': '2024-05-15T14:00/2024-05-15T17:00', 'de 2 a 5 de la tarde': '2024-05-15T14:00/2024-05-15T17:00',
+    'de 9 a 17 horas': '2024-05-15T09:00/2024-05-15T17:00', 'las próximas 2 sem.': '2024-05-15/2024-05-28', 'del lunes al viernes': '2024-05-20/2024-05-24',
   },
   it: {
     'dal lunedì 20 al venerdì 24': '2024-05-20/2024-05-24', 'gen-mar': '2025-01-01/2025-03-31', "dall'8 al 15 giugno": '2024-06-08/2024-06-15', "dall'1 al 15 giugno": '2024-06-01/2024-06-15',
@@ -247,6 +287,7 @@ const RANGES: Record<string, Record<string, string>> = {
     'dalle ore 9 alle ore 17': '2024-05-15T09:00/2024-05-15T17:00', 'dalle 9 alle 11 di venerdì': '2024-05-17T09:00/2024-05-17T11:00',
     'dalle 9 alle 17': '2024-05-15T09:00/2024-05-15T17:00', 'domani dalle 9 alle 17': '2024-05-16T09:00/2024-05-16T17:00',
     'domani 9-17': '2024-05-16T09:00/2024-05-16T17:00', 'negli ultimi 7 giorni': '2024-05-09/2024-05-15', 'dal 3 al 5 giugno': '2024-06-03/2024-06-05',
+    'dalle 2 alle 5 del pomeriggio': '2024-05-15T14:00/2024-05-15T17:00', 'sett. prossima': '2024-05-20/2024-05-26',
   },
   nl: {
     '17-5': '2024-05-17/2024-05-17', 'maandag 20 t/m vrijdag 24': '2024-05-20/2024-05-24', 'morgen 9-11': '2024-05-16T09:00/2024-05-16T11:00', 'vrijdag 17 van 9 tot 11 uur': '2024-05-17T09:00/2024-05-17T11:00',
@@ -254,6 +295,7 @@ const RANGES: Record<string, Record<string, string>> = {
     'van 9 tot 11 op 17 mei': '2024-05-17T09:00/2024-05-17T11:00',
     '9 uur - 17 uur': '2024-05-15T09:00/2024-05-15T17:00', '9-17 uur': '2024-05-15T09:00/2024-05-15T17:00', 'komende 7 dagen': '2024-05-15/2024-05-21',
     'vanaf 1 juni': 'syntax', 'komende week': '2024-05-20/2024-05-26',
+    '17-5 10-12': '2024-05-17T10:00/2024-05-17T12:00', '17-5 - 20-5': '2024-05-17/2024-05-20', '17-5-2024 - 20-5-2024': '2024-05-17/2024-05-20',
   },
   pt: {
     'segunda 20 a sexta 24': '2024-05-20/2024-05-24', 'de terça a quinta': '2024-05-21/2024-05-23', 'segunda a quarta': '2024-05-20/2024-05-22', 'sexta a segunda': '2024-05-17/2024-05-20',
@@ -262,12 +304,14 @@ const RANGES: Record<string, Record<string, string>> = {
     'das 9h às 17h': '2024-05-15T09:00/2024-05-15T17:00', 'das 9 às 17': '2024-05-15T09:00/2024-05-15T17:00', '14h - 16h': '2024-05-15T14:00/2024-05-15T16:00',
     'amanhã das 9 às 17': '2024-05-16T09:00/2024-05-16T17:00', 'final de semana': '2024-05-18/2024-05-19', 'nos últimos 7 dias': '2024-05-09/2024-05-15',
     'até dia 31': '2024-05-15/2024-05-31', 'este final de semana': '2024-05-18/2024-05-19', 'próximo final de semana': '2024-05-25/2024-05-26',
+    '2ª a 6ª': '2024-05-20/2024-05-24', 'das 2 às 5 da tarde': '2024-05-15T14:00/2024-05-15T17:00',
   },
   tr: {
     'pazartesi 20 - cuma 24': '2024-05-20/2024-05-24', 'cuma günü 9-11': '2024-05-17T09:00/2024-05-17T11:00', 'cuma günü saat 9-11': '2024-05-17T09:00/2024-05-17T11:00',
     'cuma 9-11': '2024-05-17T09:00/2024-05-17T11:00', '17 Mayıs 10-12 arası': '2024-05-17T10:00/2024-05-17T12:00', 'önümüzdeki hafta sonu': '2024-05-18/2024-05-19',
     '17-20 mayıs': '2024-05-17/2024-05-20', 'cumaya kadar': '2024-05-15/2024-05-17', 'pazartesiden beri': '2024-05-13/2024-05-15',
     'pazartesiden cumaya': '2024-05-20/2024-05-24', 'pazartesiden cumaya kadar': '2024-05-20/2024-05-24', "saat 9'dan 17'ye": '2024-05-15T09:00/2024-05-15T17:00',
+    'hazirandan ağustosa': '2024-06-01/2024-08-31', "1 haziran'dan 5 haziran'a": '2024-06-01/2024-06-05', 'ocaktan marta': '2025-01-01/2025-03-31',
   },
   'es-MX': {
     'lunes 3 al viernes 7': '2024-06-03/2024-06-07', 'mañana 9-5': '2024-05-16T09:00/2024-05-16T17:00', 'mañana de 9 a 5': '2024-05-16T09:00/2024-05-16T17:00',

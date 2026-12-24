@@ -1,7 +1,7 @@
 /** Text folding: what people type and what the vocabulary contains only have to agree after this. */
 
 const SPECIAL: Record<string, string> = {
-  ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', º: 'º', ª: 'º', '°': 'º',
+  ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', º: 'º', ª: 'ª', '°': 'º',
   '’': "'", '‘': "'", 'ʼ': "'", '`': "'", '´': "'", '−': '-', '‐': '-', '‑': '-',
 };
 

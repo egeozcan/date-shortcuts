@@ -35,8 +35,10 @@ const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/;
 const YEAR_FIRST = /^(\d{4})([./-])(\d{1,2})\2(\d{1,2})(?!\d)/;
 /** "2024. 5. 17.", as in Hungarian and Korean. */
 const SPACED_YEAR_FIRST = /^(\d{4})\. (\d{1,2})\. (\d{1,2})(?!\d)/;
-const YEAR_MONTH = /^(\d{4})-(\d{1,2})(?!\d)/;
-const MONTH_YEAR = /^(\d{1,2})[./](\d{4})(?!\d)/;
+const YEAR_MONTH = /^(\d{4})[-/](\d{1,2})(?!\d)/;
+const MONTH_YEAR = /^(\d{1,2})([./-])(\d{4})(?!\d)/;
+/** The 13 in "13-17/5" and in "13-17th", where the dash joins two days. */
+const FIRST_DAY = /^(\d{1,2})-\d{1,2}(?:([./])\d|(\p{L}+))/u;
 const FULL_DATE = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/;
 const DOTTED_DATE = /^(\d{1,2})\. ?(\d{1,2})\. ?(\d{4})(?!\d)/;
 /** "17. 5." and "1. 6." */
@@ -53,7 +55,7 @@ const SNAP = /^\. ?(?:$|\.\.|[\u2026\u2013\u2014\u2192])/;
 /** "17,30", as some write the time in Italian. */
 const COMMA_CLOCK = /^(\d{1,2}),([0-5]\d)(?![\d,])/;
 /** Commas of several scripts, and the brackets around weekdays. */
-const COMMAS = ',\u060c\u3001\uff0c\u1363()';
+const COMMAS = ',\u060c\u3001\uff0c\u1363()!?;\u00a1\u00bf';
 const DECIMAL = /^(\d{1,3})[.,](\d{1,2})(?= ?\p{L})/u;
 
 function number(digits: string): Meaning {
@@ -167,15 +169,22 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     return { length: yearDot(text), readings: [[shortDate(a!, b!, shortOrder, c)]] };
   }
   match = MONTH_YEAR.exec(rest);
-  if (match) {
+  // "10-1130" are two times.
+  if (match && (match[2] !== '-' || (isPlausibleYear(Number(match[3])) && Number(match[1]) <= 12))) {
+    const [text, month, separator, year] = match;
     return {
-      length: match[0].length,
+      length: text.length,
       readings: [
-        [{ type: 'date', year: Number(match[2]), month: Number(match[1]) }],
+        [{ type: 'date', year: Number(year), month: Number(month) }],
+        ...(separator === '-' ? [[number(month!), { type: 'sign' as const, value: -1 as const }, number(year!)]] : []),
         // "Q3/2025" and "W12/2025".
-        [number(match[1]!), number(match[2]!)],
+        [number(month!), number(year!)],
       ],
     };
+  }
+  match = FIRST_DAY.exec(rest);
+  if (match && (match[2] ? match[2] === vocabulary.separator : isOrdinalSuffix(match[3]!, vocabulary))) {
+    return { length: match[1]!.length, readings: [[number(match[1]!)]] };
   }
   match = SHORT_DATE.exec(rest);
   if (match) {
@@ -211,8 +220,10 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
   if (digits.length <= 2) {
     const suffix = vocabulary.ordinalSuffixes.find((s) => after.startsWith(s) && !isLetter(after[s.length]));
     const ordinal: Meaning = { type: 'ordinal', value: Number(digits) };
-    // "2d" is two days in Portuguese and "2e" an ordinal in French: units win over ordinal endings.
-    if (suffix !== undefined && !isUnit(suffix, vocabulary)) {
+    // "2d" is two days in Portuguese and "2e" an ordinal in French: units win over ordinal endings, except in the
+    // Italian "la 2a domenica".
+    const isCounted = () => vocabulary.phrases.get(/^ ?(\p{L}+)/u.exec(after.slice(suffix!.length))?.[1] ?? '')?.[0]?.type === 'weekday';
+    if (suffix !== undefined && (!isUnit(suffix, vocabulary) || isCounted())) {
       return { length: digits.length + suffix.length, readings: [[ordinal]] };
     }
     if (vocabulary.ordinalDot && CLOSING_DOT.test(after)) {
@@ -220,6 +231,10 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     }
   }
   return { length: digits.length === 4 ? yearDot(digits) : digits.length, readings: [[number(digits)]] };
+}
+
+function isOrdinalSuffix(word: string, vocabulary: Vocabulary): boolean {
+  return vocabulary.ordinalSuffixes.includes(word) && !isUnit(word, vocabulary);
 }
 
 function isUnit(word: string, vocabulary: Vocabulary): boolean {
@@ -345,6 +360,7 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
 }
 
 /**
+ * Puts the more likely meaning of words that are months, too, first.
  * "mar" is Tuesday and March in Spanish and Italian. Tuesday comes first, except where something next to it goes
  * with a month: "15 mar", "mar 2024", "ene-mar", "fin de mar".
  */
@@ -357,7 +373,13 @@ function sortMonths(lexemes: Lexeme[]): void {
     return i;
   };
   lexemes.forEach((lexeme, i) => {
-    if (!has(lexeme, 'weekday') || !has(lexeme, 'month')) return;
+    if (!has(lexeme, 'month')) return;
+    // "sept" is September and seven in French: "sept jours", "les sept derniers jours".
+    const following = has(lexemes[i + 1], 'relative') ? lexemes[i + 2] : lexemes[i + 1];
+    if (has(lexeme, 'number') && has(following, 'unit') && !has(following, 'month')) {
+      lexeme.readings.sort(([a], [b]) => Number(b!.type === 'number') - Number(a!.type === 'number'));
+    }
+    if (!has(lexeme, 'weekday')) return;
     const [previous, next] = [step(i, -1), step(i, 1)];
     const isMonth = (j: number) => has(lexemes[j], 'month') && !has(lexemes[j], 'weekday');
     const isYear = lexemes[next]?.readings.some(

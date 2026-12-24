@@ -41,7 +41,43 @@ describe('options', () => {
   });
 });
 
+describe('an abbreviation with a dot', () => {
+  it('is no workday on a Saturday', () => {
+    const now = new Date('2024-05-18T10:00:00Z');
+    expect(read(engine({ now }), 'in 5 min.')).toBe('2024-05-18T10:05');
+    expect(read(engine({ now, locale: 'de' }), 'in 5 Min.')).toBe('2024-05-18T10:05');
+    expect(read(engine({ now, locale: 'es' }), 'en 2 sem.')).toBe('2024-06-01');
+    // The dot after anything else still moves it.
+    expect(read(engine({ now }), 'today.')).toBe('2024-05-17');
+  });
+});
+
 describe('suggestions', () => {
+  it.each([
+    ['en', 'from ', 'from Monday to Friday'], ['en', 'from fri to ', 'from fri to Saturday'], ['en', 'mon - ', 'mon - Friday'],
+    ['en', 'between 9', 'between 9am and 5pm'], ['en', '3-5 d', '3-5 days'], ['en', 'tomorrow f', 'tomorrow from 9am to 5pm'],
+    ['es', 'del lunes al ', 'del lunes al viernes'], ['es', 'de lunes a ', 'de lunes a viernes'], ['es', 'hasta el ', 'hasta el viernes'],
+    ['es', 'de las 9 a las ', 'de las 9 a las 17:00'], ['fr', 'du lundi au ', 'du lundi au vendredi'], ['fr', "jusqu'au ", "jusqu'au mois prochain"],
+    ['it', 'dal lunedì al ', 'dal lunedì al venerdì'], ['it', 'da lunedì a ', 'da lunedì a venerdì'], ['pt', 'das 9 às ', 'das 9 às 17:00'],
+    ['de', 'von Montag bis ', 'von Montag bis Freitag'], ['nl', 'van maandag tot ', 'van maandag tot vrijdag'], ['tr', 'pazartesi - ', 'pazartesi - Cuma'],
+  ])('continue a range in %s: "%s"', (locale, input, expected) => {
+    expect(texts(engine({ locale }).suggestRange(input))).toContain(expected);
+  });
+
+  it('do not mix up the articles', () => {
+    const [es, fr, it] = ['es', 'fr', 'it'].map((locale) => engine({ locale }));
+    for (const text of texts(es!.suggestRange('hasta el '))) expect(text).not.toMatch(/ el (?:est|la |hoy|\d+:)/);
+    for (const text of texts(fr!.suggestRange('du lundi au '))) expect(text).not.toMatch(/ au (?:ce|la |l'|demain|semaine|année|\d+:)/);
+    for (const text of texts(it!.suggestRange('dal lunedì al '))) expect(text).not.toMatch(/ al (?:domenica|oggi|prossima|quest|\d+:)/);
+  });
+
+  it.each([
+    ['tomorow 5pm', 'tomorrow 5pm'], ['5pm f', '5pm friday'], ['first monday of ', 'first monday of May'], ['15th of ', '15th of May'],
+    ['tomorrow at ', 'tomorrow at 9am'], ['this ', 'this morning'], ['in 3 b', 'in 3 business days'],
+  ])('continue "%s" with "%s"', (input, expected) => {
+    expect(texts(en.suggest(input))[0]).toBe(expected);
+  });
+
   it.each([
     ['next week f', 'next week friday'], ['first monday of j', 'first monday of june'], ['a week from f', 'a week from friday'],
     ['3 days before e', '3 days before end of month'], ['on f', 'on friday'], ['next f', 'next friday'],

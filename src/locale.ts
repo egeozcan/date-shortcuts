@@ -105,14 +105,15 @@ export interface Locale {
   ordinals: string[][];
   /** Endings that make a number an ordinal: "st", "nd". */
   ordinalSuffixes: string[];
-  /** Whether "3." means "3rd". */
+  /** Whether "3." means "3rd". Default: whether Intl writes days like that. */
   ordinalDot: boolean;
   /** Words that stand for a longer expression of the same language: "tonight" for "today night". */
   shortcuts: Record<string, string>;
   /**
    * What to suggest, best first. `{n}` is a number, and `{day|days}` picks the singular or the plural by that
    * number. `{weekday}`, `{month}` and `{d}` (a day of the month) are filled in too; `{weekday:0,6}` stands for
-   * Sunday and Saturday only, for languages that need another form for some days.
+   * Sunday and Saturday only, for languages that need another form for some days. `{until}` is the weekday that a
+   * range from `{weekday}` is likely to end on: "from {weekday} to {until}".
    */
   phrases: string[];
   /** Like `phrases`, but for ranges. The entries of `phrases` are suggested after these. */
@@ -126,8 +127,10 @@ export interface Locale {
 export interface LocaleMessages {
   /** The text is not a date. */
   invalid: string;
-  /** The text is a date that does not exist, or that contradicts itself: "February 30". */
+  /** The text is a date that does not exist: "February 30". */
   impossible: string;
+  /** The text names another day of the week than that of its date: "Mon, May 24, 2024". */
+  wrongWeekday: string;
   /** There is a time where only a day is wanted. */
   noTime: string;
   /** There is a range where a single date is wanted. */
@@ -184,6 +187,12 @@ function hour12Of(tag: string): boolean {
   return new Intl.DateTimeFormat(tag, { hour: 'numeric' }).resolvedOptions().hour12 ?? false;
 }
 
+/** Whether days are written with a dot: "1. Juni", "június 1.". */
+function ordinalDotOf(tag: string): boolean {
+  const parts = new Intl.DateTimeFormat(gregorian(tag), { day: 'numeric', month: 'long', timeZone: 'UTC' }).formatToParts(0);
+  return parts[parts.findIndex(({ type }) => type === 'day') + 1]?.value.startsWith('.') ?? false;
+}
+
 /** Names as Intl writes them, both on their own and inside of a date, since languages inflect them. */
 function intlNames(tag: string, field: 'month' | 'weekday'): string[][] {
   const count = field === 'month' ? 12 : 7;
@@ -198,9 +207,9 @@ function intlNames(tag: string, field: 'month' | 'weekday'): string[][] {
         const parts = new Intl.DateTimeFormat(gregorian(tag), { ...option, timeZone: 'UTC' }).formatToParts(
           day * DAY_MS,
         );
-        const name = parts.find((part) => part.type === field)?.value.replace(/\.$/, '');
+        const name = parts.find((part) => part.type === field)?.value;
         // Some languages only have numbers for short months; those are read as numeric dates anyway.
-        if (name && !/^\d+$/.test(name)) names.add(name);
+        if (name && !/^\d+$/.test(name)) names.add(name.replace(/\.$/, '')).add(name);
       }
     }
     return [...names];
@@ -214,6 +223,7 @@ function intlNames(tag: string, field: 'month' | 'weekday'): string[][] {
  */
 export function defineLocale(definition: LocaleDefinition): Locale {
   const { tag } = definition;
+  checkLocale(definition);
   return {
     order: definition.order ?? orderOf(tag),
     hour12: definition.hour12 ?? hour12Of(tag),
@@ -227,7 +237,7 @@ export function defineLocale(definition: LocaleDefinition): Locale {
     numbers: [],
     ordinals: [],
     ordinalSuffixes: [],
-    ordinalDot: false,
+    ordinalDot: ordinalDotOf(tag),
     shortcuts: {},
     phrases: [],
     rangePhrases: [],
@@ -235,6 +245,7 @@ export function defineLocale(definition: LocaleDefinition): Locale {
     messages: {
       invalid: 'This is not a date.',
       impossible: 'This date does not exist.',
+      wrongWeekday: 'The day of the week does not match the date.',
       noTime: 'Enter a date without a time.',
       noRange: 'Enter a single date.',
       required: 'Enter a date.',
@@ -245,6 +256,18 @@ export function defineLocale(definition: LocaleDefinition): Locale {
     ...withoutUndefined(definition),
     tag,
   };
+}
+
+/** A mistake in a list of words is hard to notice otherwise, since nothing but these words stops working. */
+function checkLocale({ months, weekdays, phrases = [], rangePhrases = [] }: LocaleDefinition): void {
+  if (months && months.length !== 12) throw new TypeError(`months: there are ${months.length} of them, not 12.`);
+  if (weekdays && weekdays.length !== 7) throw new TypeError(`weekdays: there are ${weekdays.length} of them, not 7.`);
+  for (const [name, list] of Object.entries({ phrases, rangePhrases })) {
+    for (const phrase of list) {
+      const [unknown] = phrase.match(/\{(?!(?:n|d|month|until|weekday(?::[0-6](?:,[0-6])*)?|[^{}|]*\|[^{}|]*)\})[^}]*\}?/) ?? [];
+      if (unknown) throw new TypeError(`${name}: "${unknown}" in "${phrase}" stands for nothing.`);
+    }
+  }
 }
 
 function withoutUndefined<T extends object>(value: T): Omit<T, 'messages'> {

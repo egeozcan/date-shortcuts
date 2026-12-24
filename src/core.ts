@@ -9,7 +9,7 @@ import { Formatter, toDateResult } from './format';
 import { MAX_STEPS } from './grammar';
 import { lex, type Lexeme } from './lexer';
 import { regionalize, type DayPart, type Locale } from './locale';
-import { isHourRange, readDate, readRange, type RangeReading, type ReadOptions } from './read';
+import { isSplitRange, readDate, readRange, type RangeReading, type ReadOptions } from './read';
 import { Suggester, type Session } from './suggest';
 import type {
   DateResult, DateShortcuts, DateShortcutsOptions, FormatOptions, ParseResult, RangeResult, SuggestOptions, Suggestion,
@@ -77,12 +77,14 @@ class Engine implements DateShortcuts {
   private readonly formatter: Formatter;
   private readonly suggester: Suggester;
 
-  private limits: { now: number; min: Point | null; max: Point | null } | undefined;
+  private limits: { key: string; min: Point | null; max: Point | null } | undefined;
 
   constructor(
     options: DateShortcutsOptions,
     private readonly resolveLocale: LocaleResolver,
   ) {
+    // Frameworks and JSON have null where nothing is set.
+    options = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== null && value !== undefined));
     // An iterator can only be read once, but `with` needs the holidays again.
     if (options.holidays && typeof options.holidays !== 'function') options = { ...options, holidays: [...options.holidays] };
     this.options = options;
@@ -118,14 +120,15 @@ class Engine implements DateShortcuts {
     const context = this.context();
     for (const [name, value] of Object.entries({ ...locale.shortcuts, ...shortcuts })) {
       if (typeof value !== 'string') continue;
-      const reading = attempt(() => this.readAnything(name));
+      // Those of a locale can be parts of a phrase, so only their words are checked.
+      const reading = attempt<unknown>(() => (name in shortcuts ? this.readAnything(name) : this.lex(name, context)));
       if (!reading.ok) {
         throw new RangeError(`shortcuts: "${name}" stands for "${value}", which is not a date: ${reading.error.message}`);
       }
     }
     const { min, max } = this.limitsAt(context);
     // "today" may well pass a fixed maximum one day, which is no reason to throw.
-    const isFixed = [options.min, options.max].every((limit) => /\d{4}/.test(limit ?? ''));
+    const isFixed = [options.min, options.max].every((limit) => typeof limit === 'string' && /\d{4}/.test(limit));
     if (min && max && isFixed && (min.seconds === null || max.seconds === null ? min.day > max.day : min.instant > max.instant)) {
       throw new RangeError(`min: "${options.min}" is after max, "${options.max}".`);
     }
@@ -148,6 +151,7 @@ class Engine implements DateShortcuts {
       prefer: this.prefer,
       defaultTime: this.defaultTime,
       endOfDay: this.endOfDay,
+      ignoresWeekday: this.options.checkWeekday === false,
     };
   }
 
@@ -164,16 +168,16 @@ class Engine implements DateShortcuts {
     return reading;
   }
 
-  private lex(input: string, context: Context): Lexeme[] {
+  private lex(given: string, context: Context): Lexeme[] {
+    const input = String(given ?? '');
     const lexemes = lex(input, { vocabulary: this.vocabulary, today: () => isoDate(context.today) });
     if (lexemes.length === 0) throw new DateShortcutError('empty', 'Nothing was typed.', input);
     return lexemes;
   }
 
   /** Resolves `min` or `max`. Relative limits move along with the current time. */
-  private limit(name: 'min' | 'max', context: Context): Point | null {
-    const value = this.options[name];
-    if (value === undefined || value === '') return null;
+  private limit(name: 'min' | 'max', value: string, context: Context): Point | null {
+    if (value === '') return null;
     let reading: RangeReading | DateShortcutError;
     try {
       reading = readRange(this.lex(value, context), { ...context, defaultTime: null }, this.readOptions(value, true));
@@ -188,8 +192,10 @@ class Engine implements DateShortcuts {
   }
 
   private limitsAt(context: Context): { min: Point | null; max: Point | null } {
-    if (this.limits?.now !== context.now) {
-      this.limits = { now: context.now, min: this.limit('min', context), max: this.limit('max', context) };
+    const [min, max] = [this.options.min, this.options.max].map((limit) => String((typeof limit === 'function' ? limit() : limit) ?? ''));
+    const key = `${context.now} ${min} ${max}`;
+    if (this.limits?.key !== key) {
+      this.limits = { key, min: this.limit('min', min!, context), max: this.limit('max', max!, context) };
     }
     return this.limits;
   }
@@ -216,7 +222,7 @@ class Engine implements DateShortcuts {
       return this.dateAt(input, context);
     } catch (error) {
       // "mon - fri" is not nonsense, it is just not a single date.
-      const canBeRange = error instanceof DateShortcutError && error.code !== 'unknown_word';
+      const canBeRange = error instanceof DateShortcutError && !['unknown_word', 'too_early', 'too_late', 'out_of_range'].includes(error.code);
       if (canBeRange && attempt(() => this.rangeAt(input, context)).ok) {
         throw unexpectedRange(input);
       }
@@ -230,7 +236,7 @@ class Engine implements DateShortcuts {
 
   private dateAt(input: string, context: Context): DateResult {
     const lexemes = this.lex(input, context);
-    if (isHourRange(lexemes, context, this.readOptions(input))) throw unexpectedRange(input);
+    if (isSplitRange(lexemes, context, this.readOptions(input))) throw unexpectedRange(input);
     const reading = readDate(lexemes, { context }, this.readOptions(input));
     if (reading instanceof DateShortcutError) throw reading;
     if (reading.isSpan) throw unexpectedRange(input);
@@ -279,6 +285,7 @@ class Engine implements DateShortcuts {
     const cache = new Map<string, DateResult | RangeResult | null>();
     return {
       today: context.today,
+      now: context.now,
       isPast: this.prefer === 'past',
       month,
       year,

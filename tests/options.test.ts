@@ -107,6 +107,15 @@ describe('min and max', () => {
     expect(() => engine({ max: '2/30' })).toThrow(RangeError);
   });
 
+  it('can come from a function', () => {
+    let limit = 'tomorrow';
+    const moving = engine({ min: () => limit });
+    expect(read(moving, 'today')).toBe('too_early');
+    limit = 'yesterday';
+    expect(read(moving, 'today')).toBe('2024-05-15');
+    expect(() => engine({ max: () => 'nonsense' })).toThrow(/^max: "nonsense" is not a date/);
+  });
+
   it('hide suggestions that are not allowed', () => {
     const texts = dates.suggest('').map(({ result }) => result.iso);
     expect(texts.length).toBeGreaterThan(3);
@@ -180,6 +189,20 @@ describe('workdays', () => {
     expect(() => engine({ snap: 'up' as never })).toThrow(RangeError);
     expect(() => engine({ prefer: 'tomorrow' as never })).toThrow(RangeError);
     expect(() => engine({ weekStart: 7 })).toThrow(RangeError);
+  });
+});
+
+describe('checkWeekday', () => {
+  it('can accept a weekday that does not match the date', () => {
+    const dates = engine({ checkWeekday: false });
+    expect(read(engine(), 'Mon, May 24, 2024')).toBe('weekday_mismatch');
+    expect(read(dates, 'Mon, May 24, 2024')).toBe('2024-05-24');
+    expect(read(dates, 'Mon, 5/24')).toBe('2024-05-24');
+    expect(readRange(dates, 'Mon, May 24 – Tue, May 27, 2024')).toBe('2024-05-24/2024-05-27');
+    // Where the weekday says which date it is, it still counts.
+    expect(read(dates, 'mon')).toBe('2024-05-20');
+    expect(read(dates, 'fri 13')).toBe('2024-09-13');
+    expect(read(dates, 'last friday of may')).toBe('2024-05-31');
   });
 });
 
