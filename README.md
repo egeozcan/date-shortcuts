@@ -186,6 +186,8 @@ Some phrases have no single right meaning. These are the choices made here:
 - **Open dates are ahead.** `march`, `5/3`, `q1` or `friday` mean the next one, today included. Use the option [`prefer`](#options) for forms that ask about the past, such as a date of birth. What has already begun but is not over counts as ahead: `week of may 13`, and `3 weeks after may 1`, which is May 22. Only a length of a few months can reach back like that: `a year from june 1` is June 1 of next year.
 - **Parts of the current month are in this month**, even if they are over: `start of may` and `first week of may` are in 2024, while `may 6` is in 2025.
 - **`last 7 days` includes today**, and so does `next 7 days`. `last week` is the week before this one, but `past week` and `in the last week` are the last seven days, and `within the next week` the next seven.
+- **`3 calendar months` and `2 full weeks`** leave out the current one: `last 2 full weeks` ends with last Saturday, and `last 2 weeks` today. `all of may` and `the whole week` are those periods.
+- **`7 days`** are the next ones for `parseRange`, today included, or the last ones with `prefer: 'past'`. For `parse`, and in `+7d`, it is a single day.
 - **The first week of a month** is its first seven days, whatever day it begins on. The first week of a year is the ISO week 1, which may begin in December.
 - **A period next to a range** is about both halves: `mon - fri next week`, `june to august next year`. `friday to monday next week` still begins this Friday.
 - **`2 weeks starting monday`** is a range. Where a single date is expected, it is the day after its end.
@@ -198,7 +200,7 @@ Some phrases have no single right meaning. These are the choices made here:
 - **A number after a weekday** is the day of the month if that weekday falls on it within five weeks: `fri 17`. If not, it is an hour where it can be one: `fri 5` is Friday at 17:00. `fri at 17` is always an hour. In other languages than English, it is always the day: `Freitag 13` and `vendredi 13` are the next one, however far away.
 - **Two numbers after a weekday** are hours if they can be: `mon 9-11`. In locales with am and pm, they go up to 12, so there `fri 17-19` are days.
 - **After a period is after its end**: `day after the weekend` is Monday, and `3 days after next week` counts from its last day. `3 days from next week` counts from its first.
-- **`until june` includes June**, and `until friday` includes Friday. `by june` ends on its first day.
+- **`until june` includes June**, and `until friday` includes Friday. `by june` ends on its first day, but `no later than june` on its last.
 - **A night belongs to the day it begins on**: `tonight at 1` and `friday night at 1am` are early the next morning, `10pm - 2am friday` ends on Saturday (but `5pm - 9am friday` on Friday), and `tonight at midnight` is the end of today. `tomorrow 2 at night` is early tomorrow.
 - **`9-5` is a range for `parseRange`** where dates have slashes or dots. Where they have dashes, as in Dutch, it is May 9.
 - **`9 to 5` is a working day**, from 9:00 to 17:00, also where people count to 24. `9 to 17` are days of the month unless there is an hour or a day next to them.
@@ -212,7 +214,7 @@ Some phrases have no single right meaning. These are the choices made here:
 - **`2 hours` counts from now**, like `in 2 hours`, so `2 hours tomorrow` is an error. `tomorrow at 2` is a time.
 - **`12 in the morning` is noon**, and so are its translations, such as `12 de la mañana`. `12am` is midnight.
 - **Midnight is where a day begins**: `friday midnight` is the first moment of Friday.
-- **A number after a month and a day** is a year if it has two digits: `may 17 24`. `may 17 at 10` is an hour.
+- **A number after a month and a day** is a year if it has two digits: `may 17 24`. `may 17 at 10` is an hour. After a comma it has to be close to this year, because `may 17, 18` are two days, which is an error.
 - **A number after a month** is a day in English: `oct 25`. In languages that write the day first, it is a year if it is one of the next: `Okt 25` is October 2025, and `Mai 20` is May 20.
 - **The same twice** is as long as it can be: `saturday to saturday` is a week, `next saturday to saturday` as well, `8 to 8` twelve hours, and `noon to noon` a day.
 - **`next` and `following` at the end of a range** differ: `june 3 to the following friday` ends on June 7, while `next friday` counts from today and is before June 3, so `june 3 to next friday` is an error.
@@ -236,7 +238,7 @@ It usually takes one to five milliseconds on a desktop computer, and rarely more
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 101 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 104 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
@@ -244,7 +246,7 @@ It usually takes one to five milliseconds on a desktop computer, and rarely more
 | `value` | The initial value: an ISO date or any shortcut, such as `today`. A shortcut is resolved once and keeps its date from then on. |
 | `locale` | Default: the closest `lang` attribute, followed when it changes, or English if that language is not available. |
 | `time-zone`, `prefer`, `min`, `max`, `default-time` | See [options](#options). |
-| `name`, `form`, `required`, `disabled`, `readonly`, `autofocus`, `placeholder`, `title`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. Without a label, the `title` names the field. In a modal `<dialog>`, browsers may focus something else first; call `focus()` after `showModal()`. |
+| `name`, `form`, `required`, `disabled`, `readonly`, `autofocus`, `placeholder`, `title`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. Without a label, the `title` names the field, and otherwise it describes it. In a modal `<dialog>`, browsers may focus something else first; call `focus()` after `showModal()`. |
 | `autocomplete`, `inputmode`, `enterkeyhint` | For the browser and the keyboard on the screen. `autocomplete` is `off` by default, so that the browser does not cover the suggestions with its own. It is a property too. |
 
 Shortcuts in `value`, `min`, `max` and your own `shortcuts` may be in English on any page, whatever its language: `min="today"` works in a German field as well. If the field follows the language of the page, English also wins where a text means something in both languages: `dec 25` is Christmas in French too, where it would be December 2025. Dates in numbers alone are read as people there write them: `5/3` is March 5 on a French page. With a `locale`, that language wins. What people type is only read in the language of the field.
@@ -264,11 +266,11 @@ Attributes have a property of the same name, such as `timeZone` for `time-zone` 
 | `suggestion` | The highlighted suggestion or `null`. |
 | `dates` | The engine behind the field. |
 
-`input` and `change` fire when the value changes because a date was chosen, corrected or removed, not on every key. That includes a text that was rejected and becomes a date because `min` has changed. If a script submits the form before that, the field first takes what the text says. `preview` fires when another suggestion is highlighted; use it to show the date in a calendar next to the field.
+`input` and `change` fire when the value changes because a date was chosen, corrected or removed, not on every key. That includes a text that was rejected and becomes a date because `min` has changed. If a script submits the form before that, the field first takes what the text says. A text that is no date leaves `value` empty: where the browser does not check the form, as with `novalidate`, ask `checkValidity()` before you use the value. `preview` fires when another suggestion is highlighted; use it to show the date in a calendar next to the field.
 
 | Key | |
 | :--- | :--- |
-| ↓ ↑ | Open the list and move in it. |
+| ↓ ↑ | Open the list and move in it. If there is a date in the field, the first press only opens it, and so does Alt+↓. |
 | → or End, at the end of the text | Accept the completion and go on typing. |
 | Enter, Tab | Choose what is highlighted. Tab also moves on. |
 | Escape | Close the list, then go back to the last date. |
@@ -277,7 +279,7 @@ The field never takes a date that nobody asked for. While you type, a suggestion
 
 A date in the field can be edited in place. Changing the 24 in `Fri, May 24, 2024` to 25 is enough; the field corrects the weekday, which it wrote itself. If the year is deleted on the way, as in `Fri, May 25`, it stays the same, unless the date would be over by now and was not before.
 
-Style it with the custom properties `--date-shortcut-accent`, `-accent-text`, `-background`, `-text`, `-muted`, `-border`, `-error` and `-radius`, and with `::part()`: `field`, `input`, `ghost`, `hint`, `list`, `option`, `option-text`, `option-typed`, `option-label`, `option-hint`, `message`. The completion behind the text, `ghost`, takes its font and padding from `input`. By default it follows the font and the color scheme of the page.
+Style it with the custom properties `--date-shortcut-accent`, `-accent-text`, `-background`, `-text`, `-muted`, `-border`, `-error` and `-radius`, and with `::part()`: `field`, `input`, `ghost`, `hint`, `list`, `option`, `option-text`, `option-typed`, `option-label`, `option-hint`, `message`. The completion behind the text, `ghost`, takes its font and padding from `input`. By default it follows the font and the color scheme of the page, so a dark page needs `color-scheme: dark`. Set `-accent-text` along with `-accent`, because its default is light on light pages and dark on dark ones.
 
 The field is 20em wide, 25em for ranges and for dates with a time, and 31em in the mode `datetime-range`. It shrinks where there is less room. With `display: block`, and in a grid or a column of a flexbox, it is as wide as its container. A `width` works as for any other element.
 
@@ -285,7 +287,7 @@ It also works on right-to-left pages. The element needs a browser from 2023 or l
 
 ### In a framework
 
-It is an ordinary element, so there is nothing to install. The property `value` can be bound to state in both directions. A text that is rejected leaves `value` empty, and `change` tells you so if there was a date before. `preview` does not bubble, so listen to it on the element itself.
+It is an ordinary element, so there is nothing to install. The property `value` can be bound to state in both directions. A text that is rejected leaves `value` empty, and `change` tells you so if there was a date before. Because of that, setting an empty value does not remove such a text: a button that empties the field calls `clear()`. `preview` does not bubble, so listen to it on the element itself.
 
 **React 19**, which is the first version that knows custom elements: `onChange`, `onpreview` in lower case, and properties as props: `options={{ weekStart: 1 }}`.
 
@@ -402,7 +404,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 89 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 70 kB for one:
+`createDateShortcuts` contains all languages, about 92 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 72 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';

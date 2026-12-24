@@ -83,7 +83,7 @@ export interface Expression {
   /** "next week". A `bare` period ("month") only serves to say what an edge or a count refers to. */
   period?: { unit: Container; offset: Relative; bare?: true; coming?: true; isOpen?: true };
   /** "last 7 days": negative for the past. */
-  span?: { unit: Unit; amount: number };
+  span?: { unit: Unit; amount: number; isWhole?: true };
   toDate?: 'week' | 'month' | 'quarter' | 'year';
   /** "first 3 days of June" and "last week of the year": a part of the period that is the base. */
   slice?: { unit: Unit; skip: number; count: number; fromEnd: boolean };
@@ -136,6 +136,8 @@ export interface GrammarOptions {
   preferClock?: boolean;
   /** Two-digit years close by, where people write the day first, so that "Okt 25" is about 2025. */
   years?: readonly number[] | undefined;
+  /** The last two digits of the current year. */
+  thisYear: number;
   budget: Budget;
 }
 
@@ -187,7 +189,10 @@ export class Parser {
       if (hasContent(expression) && isClear(expression)) yield expression;
       return;
     }
-    for (const [next, result] of this.stepsAt(i, expression)) yield* this.walk(next, result);
+    // "spätestens nächste Woche" is before that week is over.
+    const isLatest = i > index && isBlank(expression) && this.namesPeriod(i) && this.tokens.slice(index, i).some(({ meaning }) => meaning.type === 'filler' && meaning.latest);
+    const begun: Expression = isLatest ? { ...expression, isUntil: true } : expression;
+    for (const [next, result] of this.stepsAt(i, begun)) yield* this.walk(next, result);
   }
 
   private meaning(index: number): Meaning | undefined {
@@ -262,6 +267,8 @@ export class Parser {
         if (token.days === -2 && isEnding(this.meaning(i - 1)) && !isBlank(e) && !e.time && e.deferred.length === 0) {
           return [[i + 1, { ...e, deferred: [{ type: 'shift', unit: 'day', amount: -1 }] }]];
         }
+        // The "t" in "the 15t" is on its way to "th", and not today.
+        if (this.meaning(i - 1)?.type === 'number' && !this.tokens[i]!.spaced && this.tokens[i]!.end - this.tokens[i]!.start === 1) return [];
         return free(e) ? [[i + 1, { ...e, relativeDay: token.days }]] : [];
       case 'instant':
         return free(e) && !hasTime(e) ? [[i + 1, { ...e, instant: token.instant }]] : [];
@@ -304,6 +311,8 @@ export class Parser {
         return this.minutes(i, e, token.value);
       case 'clock':
         return token.comma && !this.follows('at', i) && !(token.hour > 12 && this.isHours(i + 1)) ? [] : this.clock(i, e);
+      case 'whole':
+        return this.whole(i, e);
       case 'relative':
         return this.relative(i, e, token);
       case 'weekday':
@@ -349,6 +358,9 @@ export class Parser {
           return steps;
         }
         if (token.within && (token.until || token.by) && this.isHourOfDay(i + 1)) return [];
+        // The Italian "entro il primo trimestre" is before it ends.
+        const part = this.meaning(this.skip(j + 1));
+        if (token.until && this.meaning(j)?.type === 'ordinal' && ((part?.type === 'unit' && isContainer(part.unit)) || part?.type === 'half')) return [[i + 1, { ...e, isUntil: true }]];
         return this.prefixed(i, e, 'in').map(([next, result]) => [next, token.within ? { ...result, isWithin: true } : result]);
       case 'number':
         return this.number(i, e, token);
@@ -480,11 +492,48 @@ export class Parser {
     return this.meaning(i)?.type === 'number' && unit?.type === 'unit' && (isContainer(unit.unit) || unit.unit === 'day' || unit.unit === 'workday');
   }
 
+  /** "the whole week", "all of May" and "entire last month", or "mayo completo". */
+  private whole(i: number, e: Expression): Step[] {
+    const j = this.skip(i + 1);
+    const next = this.meaning(j);
+    if (!isBlank(e)) {
+      const isPeriod = e.day === undefined && e.weekday === undefined && (e.month !== undefined || e.period !== undefined || e.quarter !== undefined || e.year !== undefined);
+      return isPeriod && isWhole(e) && this.previous(i)?.type !== 'filler' ? [[i + 1, e]] : [];
+    }
+    const unit = this.meaning(this.skip(j + 1));
+    // The Spanish "toda la semana que viene" is all of next week, and "the whole month of June" all of June.
+    if (next?.type === 'unit' && isContainer(next.unit) && !next.plural) return [...(j + 1 < this.tokens.length ? [[i + 1, e] satisfies Step] : []), ...this.period(j + 1, e, next.unit, 0)];
+    if (next?.type === 'unit') return [];
+    const isNamed = this.isMonth(j) || next?.type === 'quarterMark' || (next?.type === 'number' && next.digits.length === 4) ||
+      (next?.type === 'relative' && ((unit?.type === 'unit' && isContainer(unit.unit)) || unit?.type === 'month'));
+    return isNamed ? [[i + 1, e]] : [];
+  }
+
+  /** "3 full months", "3 calendar months" and "3 mois complets", from the number on. */
+  private wholeUnits(i: number): { next: number; unit: Unit; amount: number } | null {
+    const number = this.meaning(i);
+    const isBefore = this.meaning(i + 1)?.type === 'whole';
+    const j = isBefore ? i + 2 : i + 1;
+    const unit = this.meaning(j);
+    const isAfter = this.meaning(j + 1)?.type === 'whole';
+    if (number?.type !== 'number' || unit?.type !== 'unit' || !(isBefore || isAfter || unit.whole)) return null;
+    if (unit.unit !== 'day' && (!isContainer(unit.unit) || unit.unit === 'weekend')) return null;
+    return { next: isAfter ? j + 2 : j + 1, unit: unit.unit, amount: number.value };
+  }
+
   private relative(i: number, e: Expression, { value, coming, rolling, nearby }: Extract<Meaning, { type: 'relative' }>): Step[] {
     const j = this.skip(i + 1);
     const next = this.meaning(j);
     const steps: Step[] = [];
     if (!rolling && next?.type === 'half') return half(j + 1, e, false, next.unit, value);
+    if (value === 1 || value === -1) {
+      // "last full week" and "past calendar month", but not "last full week of June".
+      const unit = next?.type === 'whole' ? this.meaning(j + 1) : next;
+      const isWhole = next?.type === 'whole' || (next?.type === 'unit' && next.whole);
+      if (isWhole && unit?.type === 'unit' && isContainer(unit.unit) && !unit.plural) return this.period(next.type === 'whole' ? j + 2 : j + 1, e, unit.unit, value);
+      const units = this.wholeUnits(next?.type === 'whole' ? j + 1 : j);
+      if (units && Number.isInteger(units.amount)) return free(e) ? [[units.next, { ...e, span: { unit: units.unit, amount: value * units.amount, isWhole: true } }]] : [];
+    }
     if (nearby && isEnding(this.meaning(i - 1)) && !isBlank(e) && !e.time && e.deferred.length === 0) {
       // The Turkish "1 hazirandan önceki cuma" is the Friday before June 1.
       if (next?.type === 'weekday') return [[j + 1, { ...e, deferred: [{ type: 'weekday', weekday: next.weekday, direction: value === 1 ? 1 : -1 }] }]];
@@ -648,6 +697,8 @@ export class Parser {
     const next = this.meaning(j);
     // "the month of June".
     if (unit === 'month' && next?.type === 'month' && this.previous(i)?.type !== 'number') return [[j, e]];
+    // The Portuguese "a semana toda".
+    if (next?.type === 'whole' && j === i + 1 && isBlank(e) && isContainer(unit)) return this.period(j + 1, e, unit, 0);
     const steps: Step[] = [];
     const relative = this.relativeAt(j);
     const isOf = isBlank(e) && j > i + 1 && !this.follows('at', j) && !this.follows('and', j) && !this.follows('on', j);
@@ -820,6 +871,8 @@ export class Parser {
       }
     }
     const start = typeof prefix === 'number' ? i + 1 : this.skip(i + 1);
+    // The Portuguese "antes das 18h" is no 18 hours ago.
+    if (prefix === 'ago' && this.tokens.slice(i + 1, start).some(({ meaning }) => meaning.type === 'filler' && (meaning.at || meaning.hourly))) return steps;
     // The "m" in "now-15m" and "5pm +30m" stands for minutes, but not the one in "in 3m".
     const isTimed = typeof prefix === 'number' && (e.now === true || (e.time !== undefined && !e.time.part));
     const amounts = this.amounts(start, sign, true, isTimed);
@@ -1046,6 +1099,9 @@ export class Parser {
     }
     if (next?.type === 'relative' && (next.value === 1 || next.value === -1)) {
       const unit = this.meaning(i + 2);
+      if (unit?.type === 'unit' && this.meaning(i + 3)?.type === 'whole' && (unit.unit === 'day' || (isContainer(unit.unit) && unit.unit !== 'weekend')) && free(e) && Number.isInteger(value)) {
+        return [[i + 4, { ...e, span: { unit: unit.unit, amount: next.value * value, isWhole: true } }]];
+      }
       // "7 derniers jours" is a span, but "15 next month" is a day.
       if (unit?.type === 'unit' && unit.unit === 'month' && value > 12) return this.smallNumber(i, e, value, digits);
       if (unit?.type === 'unit') {
@@ -1227,7 +1283,10 @@ export class Parser {
     const isTomorrow = before?.type === 'time' && before.isDay === true && !this.follows('on', i);
     // The 30 in "Friday 5 30" is no day of a month that nobody has named.
     const isAfterHour = e.time !== undefined && !e.time.part && this.meaning(i - 1)?.type === 'number' && this.tokens[i]!.spaced;
-    const day = (isFull = false): Step[] => (!(isAfterHour && !isFull) && canTakeDay(e, isFull) && !(isTomorrow && !isFull) && !(isAfterNoon && value <= 3) ? [[i + 1, { ...e, day: value }]] : []);
+    // The Italian "venerdì dopo le 17" and the Spanish "antes de las 5" are about hours.
+    const article = this.meaning(i - 1);
+    const isHourly = article?.type === 'filler' && article.hourly === true;
+    const day = (isFull = false): Step[] => (!(isAfterHour && !isFull) && canTakeDay(e, isFull) && !(isTomorrow && !isFull) && !(isAfterNoon && value <= 3) && !isHourly ? [[i + 1, { ...e, day: value }]] : []);
     // The "ore" in the Italian "2 ore domani" is no "at", because no time comes after it.
     const at = this.meaning(i + 1);
     const isAmount = at?.type === 'filler' && at.at === true && !at.to && !at.on && !['number', 'clock', 'time'].includes(this.meaning(this.skip(i + 1))?.type ?? '');
@@ -1275,7 +1334,12 @@ export class Parser {
     }
     // "June 1, 2" is on the way to "June 1, 2pm" or "June 1, 2024".
     const previous = this.meaning(i - 1);
-    if (e.day !== undefined && e.month !== undefined && digits.length === 1 && previous?.type === 'filler' && previous.mark && !this.options.preferHour) return [];
+    if (e.day !== undefined && e.month !== undefined && previous?.type === 'filler' && previous.mark && !this.options.preferHour && value <= 31) {
+      // "June 15, 22" names two days rather than a year or an hour, but "June 15, 24" is this year.
+      const { isPast, thisYear } = this.options;
+      const isYear = digits.length === 2 && (isPast ? value <= thisYear : value >= thisYear - 1 && value <= thisYear + 2);
+      return isYear ? this.shortYear(i, e, value) : [];
+    }
     if (free(e) && hour12 && value <= 12 && this.follows('by', i) && !e.operations.length) return [...hour('at'), ...day()];
     // "Q3 24" and "H1 24".
     if ((e.quarter !== undefined || (e.half?.unit === 'year' && e.half.relative === undefined)) && digits.length === 2 && value > 12 && free(e, 'quarter')) return this.shortYear(i, e, value);

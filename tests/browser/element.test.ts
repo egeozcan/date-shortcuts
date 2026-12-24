@@ -124,6 +124,27 @@ describe('choosing', () => {
     expect(await value()).toBe('2024-05-16');
   });
 
+  it('takes more than a look at the list', async () => {
+    for (const key of ['ArrowDown', 'ArrowUp', 'Alt+ArrowDown']) {
+      await open('<date-shortcut-input value="2024-06-01"></date-shortcut-input><button>Next</button>');
+      await field().focus();
+      await page.keyboard.press(key);
+      expect(await options().count(), key).toBe(8);
+      await page.keyboard.press('Tab');
+      expect(await value(), key).toBe('2024-06-01');
+      expect(await takeLog(page), key).toEqual([]);
+    }
+    await field().focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Tab');
+    expect(await value()).toBe('2024-05-15');
+    await field().focus();
+    await page.keyboard.press('Alt+ArrowDown');
+    await page.keyboard.press('Alt+ArrowUp');
+    expect(await options().count()).toBe(0);
+  });
+
   it('works with the mouse, without losing the focus', async () => {
     await open('<date-shortcut-input id="a"></date-shortcut-input>');
     await field().click();
@@ -531,6 +552,50 @@ describe('guesses', () => {
     await field().fill('next fri');
     await page.locator('p').click();
     expect(await value()).toBe('2024-05-24');
+  });
+});
+
+describe('a text that the browser fills in', () => {
+  const fillIn = (text: string) => field().evaluate((element, given) => {
+    (element as HTMLInputElement).value = given;
+    element.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  }, text);
+
+  it('is taken at once, because nobody is there to leave the field', async () => {
+    await open('<form><date-shortcut-input name="due"></date-shortcut-input></form>');
+    await fillIn('may 24');
+    expect(await value()).toBe('2024-05-24');
+    expect(await options().count()).toBe(0);
+    expect(await takeLog(page)).not.toEqual([]);
+    await fillIn('blah');
+    expect(await value()).toBe('');
+    expect(await options().count()).toBe(0);
+    await expect.poll(message).toBe('This is not a date.');
+  });
+});
+
+describe('an accepted completion', () => {
+  it('can be undone', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await field().click();
+    await page.keyboard.type('next f');
+    await page.keyboard.press('ArrowRight');
+    expect(await field().inputValue()).toBe('next friday');
+    expect(await options().first().textContent()).toContain('next friday');
+    await page.keyboard.press('Control+z');
+    expect(await field().inputValue()).not.toBe('next friday');
+    expect('next f').toContain(await field().inputValue());
+  });
+});
+
+describe('a form without an id', () => {
+  it('does not lose the field when a framework sets the property', async () => {
+    await open('<form><date-shortcut-input name="due"></date-shortcut-input></form>');
+    expect(await host().evaluate((element) => {
+      const input = element as DateShortcutInputElement;
+      input.form = element.closest('form');
+      return input.form === element.closest('form');
+    })).toBe(true);
   });
 });
 
@@ -1907,6 +1972,14 @@ describe('a page with habits of its own', () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     expect(await value()).toBe('2024-05-20');
+  });
+
+  it('describes the field with a title if there is a label', async () => {
+    await open('<label for="due">Due</label><date-shortcut-input id="due" title="The day it must arrive"></date-shortcut-input>');
+    expect(await field().getAttribute('aria-label')).toBe('Due');
+    expect(await host().locator('[part=description]').textContent()).toBe('The day it must arrive');
+    await host().evaluate((element) => element.removeAttribute('title'));
+    expect(await host().locator('[part=description]').textContent()).toBe('');
   });
 
   it('names the field with a title if there is nothing else', async () => {

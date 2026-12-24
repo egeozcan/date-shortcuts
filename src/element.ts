@@ -456,6 +456,11 @@ export class DateShortcutInputElement extends BaseElement {
       this.#isEditing = true;
       this.#isDirty = true;
       this.#clearError();
+      // The browser fills in fields that nobody is in, and that nobody leaves afterwards.
+      if (!this.#hasFocus) {
+        this.#commitText();
+        return;
+      }
       this.#update();
       this.#open();
     });
@@ -814,10 +819,11 @@ export class DateShortcutInputElement extends BaseElement {
 
   /** The id of a form elsewhere on the page. Frameworks set the property of a custom element where it has one. */
   set form(id: string | HTMLFormElement | null | undefined) {
-    if (id === null || id === undefined) this.removeAttribute('form');
-    else this.setAttribute('form', typeof id === 'string' ? id : id.id);
+    const name = typeof id === 'string' ? id : id?.getAttribute('id');
+    // A form around the field may have no id.
+    if (name || id === '') this.setAttribute('form', name ?? '');
+    else this.removeAttribute('form');
   }
-
 
   get labels(): NodeList {
     return this.#internals.labels;
@@ -1279,8 +1285,10 @@ export class DateShortcutInputElement extends BaseElement {
     const names = this.#referenced('aria-labelledby');
     // A label that wraps the field contains nothing of its text, which lives in the shadow tree.
     const labels = [...(this.#internals.labels ?? [])] as HTMLElement[];
-    write(this.#description, textOf(descriptions));
-    const name = this.#name = textOf(names) || (this.getAttribute('aria-label') ?? (textOf(labels) || this.title));
+    const own = textOf(names) || (this.getAttribute('aria-label') ?? textOf(labels));
+    const name = this.#name = own || this.title;
+    // As in the built-in fields, a title that is not needed as the name says more about the field.
+    write(this.#description, textOf(descriptions) || (own ? this.title : ''));
     if (name) this.#input.setAttribute('aria-label', name);
     else this.#input.removeAttribute('aria-label');
     this.#updateListLabel();
@@ -1534,9 +1542,15 @@ export class DateShortcutInputElement extends BaseElement {
       case 'ArrowUp': {
         if (event.shiftKey || event.ctrlKey || event.metaKey) return;
         event.preventDefault();
+        if (event.altKey && this.#isOpen) {
+          if (event.key === 'ArrowUp') this.#close();
+          return;
+        }
         if (!this.#isOpen) {
           this.#update();
           this.#open();
+          // Having a look at the list is no wish to replace the date.
+          if (event.altKey || (this.#result && !this.#isEditing)) return;
           if (this.#active < 0 && this.#isOpen) this.#choose(event.key === 'ArrowDown' ? 0 : this.#suggestions.length - 1);
           return;
         }
@@ -1552,6 +1566,8 @@ export class DateShortcutInputElement extends BaseElement {
         if (!ghost || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
         if (selectionStart !== value.length || selectionEnd !== value.length) return;
         event.preventDefault();
+        // Can be undone, unlike a new value, and is an input like any other. There is nothing else that can do this.
+        if (document.execCommand?.('insertText', false, ghost) && this.#input.value === value + ghost) return;
         this.#input.value = value + ghost;
         this.#update();
         this.#open();

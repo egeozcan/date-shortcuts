@@ -847,11 +847,17 @@ function resolveBase(e: Expression, signature: string, context: Context): Base |
 }
 
 /** "last 7 days" are seven days with today as the last one, "next 7 days" start today. */
-function resolveSpan({ unit, amount }: NonNullable<Expression['span']>, context: Context): Base | null {
+function resolveSpan({ unit, amount, isWhole }: NonNullable<Expression['span']>, context: Context): Base | null {
   const { today, now, calendar } = context;
   if (amount === 0) return null;
   if (!(Math.abs(amount) <= MAX_AMOUNT)) throw outOfRange();
   const past = amount < 0;
+  if (isWhole) {
+    // "last 3 full months" ends before this one, which is not over, and "next 3 full months" begins after it.
+    const first = unit === 'day' ? today : startOf(unit as Container, today, context.weekStart, calendar.weekend);
+    const [start, after] = (past ? [amount, 0] : [1, amount + 1]).map((n) => shift(unit, n, first, context) as EpochDay) as [EpochDay, EpochDay];
+    return { day: start, unit: null, end: after - 1 };
+  }
   if (unit === 'minute' || unit === 'hour') {
     const other = now + amount * (unit === 'hour' ? 3_600_000 : 60_000);
     return { day: today, unit: null, exact: { start: Math.min(now, other), end: Math.max(now, other) } };

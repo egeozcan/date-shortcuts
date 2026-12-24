@@ -85,6 +85,7 @@ export const tr = defineLocale({
     next: ['gelecek', 'bir sonraki', 'sonraki'],
     coming: ['önümüzdeki'],
     afterNext: ['öbür'],
+    whole: ['takvim', 'tam', 'tüm', 'bütün'],
     last: ['geçen', 'son', 'önceki', 'bir önceki', 'geçtiğimiz'],
     this: ['bu'],
     ago: ['önce', 'evvel'],
@@ -100,6 +101,7 @@ export const tr = defineLocale({
     // Endings: "9'dan 17'ye", "pazartesiden cumaya kadar". Days are written "9'undan 17'sine".
     to: ["'dan", "'den", "'tan", "'ten", 'dan', 'den', 'ile'],
     and: ['ve', 'ile'],
+    latest: ['en geç'],
     since: ['beri', "'dan beri", "'den beri", "'tan beri", "'ten beri", 'dan beri', 'den beri'],
     until: ['kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'dek'],
     minutesPast: ['geçe', 'geçiyor'],
@@ -109,7 +111,7 @@ export const tr = defineLocale({
     at: ['saat'],
     on: ["'de", "'da", "'te", "'ta"],
     filler: [
-      "'yi", "'yı", 'günü', 'gününe', 'ayı', 'ayına', 'ayında', 'yılı', 'yılına', 'yılında', 'tarihi', 'tarihinde', 'de', 'da', "'a", "'e", "'ya", "'ye", "'ın",
+      "'yi", "'yı", 'günü', 'gününe', 'ayı', 'ayına', 'ayında', 'yılı', 'yılına', 'yılında', 'tarihi', 'tarihinde', 'tarihleri', 'de', 'da', "'a", "'e", "'ya", "'ye", "'ın",
       "'in", "'un", "'ün", "'nın", "'nin", 'kadar', "'a kadar", "'e kadar", "'ya kadar", "'ye kadar", 'arası', 'arasında', 'içinde', 'dan', 'den', "'dan", "'den", "'tan", "'ten",
     ],
   },
@@ -141,7 +143,7 @@ export const tr = defineLocale({
     'yılın geri kalanı': 'bugün - eoy', 'günün geri kalanı': 'şimdi - eod',
     ...ablatives(), ...hourForms(), haftaya: 'gelecek hafta', 'gelecek haftaya': 'gelecek hafta', 'bu gece': 'bugün gece', 'bu sabah': 'bugün sabah', 'yarım saat': '30 dakika',
     'çeyrek saat': '15 dakika', başından: 'başı dan', sonundan: 'sonu dan', ortasından: 'ortası dan', 'haftaya bugün': '7 gün sonra',
-    seneye: 'gelecek yıl', 'bütün hafta': 'bu hafta', 'tüm hafta': 'bu hafta', 'bütün ay': 'bu ay', 'tüm ay': 'bu ay', 'bütün yıl': 'bu yıl', 'tüm yıl': 'bu yıl', yılbaşı: '1 ocak',
+    seneye: 'gelecek yıl', yılbaşı: '1 ocak',
   },
   phrases: [
     'bugün', 'yarın', '{weekday}', 'gelecek {weekday}', 'gelecek hafta', 'gelecek ay', 'ay sonu',
@@ -159,6 +161,7 @@ export const tr = defineLocale({
     'ayın son günü', 'gelecek ayın ilk günü', 'önümüzdeki {weekday}', 'önümüzdeki hafta', 'bir gün sonra',
     'bir hafta sonra', 'bir ay sonra', 'bir yıl sonra', 'bir saat sonra', 'yarım saat sonra', 'bir gün', 'bir hafta',
     'bir ay', 'bir yıl', 'bir gün önce', 'bir hafta önce', 'bir ay önce', 'bir yıl önce', 'bir saat önce', '{n} saat önce', '{n} dakika önce', 'haftaya {weekday}', 'haftaya bugün',
+    '{n} gün içinde', '{n} hafta içinde', '{n} ay içinde', 'ay ortası', 'hafta başı', 'yıl başı', 'gelecek ayın başı', 'gelecek haftanın başı', 'gelecek ayın sonu',
   ],
   rangePhrases: [
     'bu hafta', 'son 7 gün', 'bu ay', 'son {n} gün', 'geçen hafta', 'geçen ay', 'son 30 gün', 'gelecek hafta',

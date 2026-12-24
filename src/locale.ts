@@ -33,6 +33,8 @@ export interface LocaleWords {
   beforeLast?: string[];
   /** "last", as in "last Friday", "last 7 days" and "last Friday of March". */
   last?: string[];
+  /** Words that make a month one of the calendar: "last 3 full months" and "calendar months" are not the last 90 days or so. */
+  whole?: string[];
   /** Like "last", but up to now: "past month" are the last 30 days or so. */
   past?: string[];
   /** Like "next", but from now on: "within the next" week. */
@@ -50,6 +52,8 @@ export interface LocaleWords {
   within?: string[];
   /** Like "until" in a range, but only up to where a period begins: "by June". On its own, it is that date. */
   by?: string[];
+  /** "at the latest": like "by", but up to the end of a period, and it may stand after the date as well. */
+  latest?: string[];
   /** "before", as in "3 days before Christmas". */
   before?: string[];
   /** "after", as in "2 weeks after Friday". */
@@ -322,7 +326,7 @@ export function defineLocale(definition: LocaleDefinition): Locale {
 /** All lists of words that there are; the compiler complains about a missing one. */
 const WORDS = Object.keys({
   now: 0, today: 0, tomorrow: 0, yesterday: 0, dayAfterTomorrow: 0, dayBeforeYesterday: 0, next: 0, coming: 0, afterNext: 0,
-  beforeLast: 0, last: 0, past: 0, ahead: 0, this: 0, ago: 0, in: 0, later: 0, within: 0, by: 0, before: 0, after: 0, starting: 0, ending: 0,
+  beforeLast: 0, last: 0, whole: 0, past: 0, ahead: 0, this: 0, ago: 0, in: 0, later: 0, within: 0, by: 0, latest: 0, before: 0, after: 0, starting: 0, ending: 0,
   lasting: 0, start: 0, middle: 0, end: 0, half: 0, halfMonth: 0, halfYear: 0, to: 0, untilDay: 0, onDay: 0, from: 0, and: 0, following: 0, since: 0, sinceOrFrom: 0, until: 0, am: 0, pm: 0,
   hourMark: 0, hours: 0, minutesPast: 0, minutesTo: 0, nthWorkday: 0, quarterMark: 0, at: 0, on: 0, filler: 0,
 } satisfies Record<keyof LocaleWords, 0>);

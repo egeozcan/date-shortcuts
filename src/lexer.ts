@@ -30,6 +30,8 @@ const MAX_SHORTCUT_DEPTH = 8;
 const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})t(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(z|[+-]\d{2}(?::?\d{2})?)?(?![\d\p{L}])/u;
 /** Logs and databases write a space instead of the "T". */
 const ISO_UTC = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(z)(?![\d\p{L}])/u;
+/** PostgreSQL: "2024-05-16 10:00:00+02". Without seconds, "10:00-12:00" is a range. */
+const SQL_OFFSET = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.\d+)?([+-]\d{2}(?::?\d{2})?)(?![\d\p{L}:])/u;
 const ISO_WEEK = /^(\d{4})-?w(\d{2})(?:-?([1-7]))?(?![\d\p{L}])/u;
 /** The same without separators, as in calendar files: "20240515T100000Z". */
 const ISO_BASIC = /^(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})(\d{2})?(z?)(?![\d\p{L}])/u;
@@ -146,7 +148,7 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
     const [text, year, month, day, hour, minute, second = '00', zone] = basic;
     return { ...readDigits(`${year}-${month}-${day}t${hour}:${minute}:${second}${zone}`, vocabulary), length: text.length };
   }
-  let match = ISO_DATE_TIME.exec(rest) ?? ISO_UTC.exec(rest);
+  let match = ISO_DATE_TIME.exec(rest) ?? ISO_UTC.exec(rest) ?? SQL_OFFSET.exec(rest);
   if (match) {
     const [text, date, hour, minute, second = '00', offset] = match;
     // ISO 8601 has no am and pm, so this is as unmistakable as a leading zero.
@@ -361,6 +363,10 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
         break;
       }
       const meanings = vocabulary.phrases.get(phrase);
+      // The "quarter to" in "last quarter to today" is no time.
+      const isPeriod = meanings?.every(({ type }) => type === 'minutes') && vocabulary.phrases.get(phrase.split(' ')[0]!)?.some(({ type }) => type === 'unit') &&
+        ['relative', 'ordinal', 'edge'].includes(lexemes.findLast(({ readings }) => readings[0]![0]!.type !== 'filler')?.readings[0]![0]!.type ?? '');
+      if (isPeriod) continue;
       // "3 days from now" is one word, but "from now until 5pm" is not.
       const isMisplaced = lexemes.length === 0 && phrase.includes(' ') && meanings?.every((meaning) => meaning.type === 'in' && meaning.suffix);
       if (meanings && !isMisplaced) {
@@ -429,7 +435,11 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     // "heute, morgen" and "hoy, mañana" are two days, and "morgen" is no morning there.
     const isListed = lexemes[i - 1]?.readings.some(([first]) => first?.type === 'filler' && first.mark) && lexemes[i - 2]?.readings.some(([first]) => first?.type === 'relativeDay' || first?.type === 'weekday');
     const others = lexeme.readings.filter(([first]) => first?.type !== 'time');
-    if (isListed && others.some(([first]) => first?.type === 'relativeDay')) lexeme.readings = others;
+    // Neither is it in "morgen und Montag" and "mañana y pasado mañana", but "Montag Morgen und Dienstag" has one.
+    const isDay = (other: Lexeme | undefined) => other?.readings.some(([first]) => first?.type === 'relativeDay' || first?.type === 'weekday') ?? false;
+    const isJoined = lexemes[i + 1]?.readings.some(([first]) => first?.type === 'and') && !isDay(lexemes[i - 1]) &&
+      isDay(lexemes.slice(i + 2).find(({ readings }) => !readings.every(([first]) => first?.type === 'filler')));
+    if ((isListed || isJoined) && others.some(([first]) => first?.type === 'relativeDay')) lexeme.readings = others;
   });
   joinClocks(lexemes);
   sortMonths(lexemes);

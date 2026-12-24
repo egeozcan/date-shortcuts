@@ -51,6 +51,7 @@ export const en = defineLocale({
     following: ['following'],
     halfYear: ['half-year'],
     last: ['last', 'previous', 'prev', 'prior', ...inTheLast],
+    whole: ['calendar', 'full', 'complete', 'whole', 'entire', 'all'],
     past: ['past', 'trailing', 'rolling', ...around('past'), ...inTheLast],
     ahead: inTheNext,
     this: ['this', 'current'],
@@ -70,6 +71,7 @@ export const en = defineLocale({
     to: ['to', 'through', 'thru', 'until', 'till', 'til', 'up to', 'up until'],
     from: ['from', 'between'],
     and: ['and'],
+    latest: ['no later than', 'not later than', 'at the latest', 'latest'],
     since: ['since'],
     until: ['until', 'till', 'til', 'through', 'thru', 'up to', 'up until'],
     by: ['by'],
@@ -132,10 +134,7 @@ export const en = defineLocale({
     'this week so far': 'wtd', 'this month so far': 'mtd', 'this quarter so far': 'qtd', 'this year so far': 'ytd', 'to date': 'to today',
     'this time tomorrow': 'now + 1 day', 'same time tomorrow': 'now + 1 day', 'this time yesterday': 'now - 1 day', 'just now': 'now', 'right now': 'now',
     'quarter after next': 'q after next', plus: '+',
-    ...Object.fromEntries(['all', 'the entire', 'the whole'].flatMap((word) => ['week', 'month', 'quarter', 'year'].flatMap((unit) => [
-      [`${word} ${unit}`, `this ${unit}`], ...(word === 'all' ? [[`all this ${unit}`, `this ${unit}`], [`all next ${unit}`, `next ${unit}`]] : []),
-    ]))),
-    'end of today': 'eod', 'end of tomorrow': 'tomorrow eod', 'last full week': 'last week', 'last full month': 'last month', 'last full quarter': 'last quarter', 'last full year': 'last year',
+    'end of today': 'eod', 'end of tomorrow': 'tomorrow eod',
     'week-to-date': 'wtd', 'month-to-date': 'mtd', 'quarter-to-date': 'qtd', 'year-to-date': 'ytd',
   },
   phrases: [
@@ -162,6 +161,7 @@ export const en = defineLocale({
     '{n} {day|days} from now', '{n} {week|weeks} from now', '{n} {month|months} from now', '{n} {hour|hours} ago', '{n} {hour|hours} from now', '{n} {minute|minutes} ago', 'second to last {weekday} of the month',
     'q1', 'q2', 'q3', 'q4', 'middle of the month', 'middle of the week', 'middle of the year', 'coming {weekday}', 'upcoming {weekday}', 'weekend of {month} {d}',
     'in a couple of days', 'in a couple of weeks', 'a day', 'a week', 'a month', 'a year', 'close of business', 'end of business',
+    'end of this week', 'end of this month', 'end of this year',
   ],
   rangePhrases: [
     'this week', 'last 7 days', 'this month', 'last {n} {day|days}', 'last week', 'last month', 'last 30 days',

@@ -5,7 +5,7 @@ import { engine, read, readRange } from './helpers';
 const DATES: Record<string, Record<string, string>> = {
   en: {
     'past friday': '2024-05-10', 'past weekend': '2024-05-11', 'last month': '2024-04-01', 'june 1 - 31': 'invalid_date',
-    'feb 1 - 29': 'invalid_date', 'sept 5 10': '2024-09-05T10:00', 'sept 5 24': '2024-09-05', 'sept 5, 10': '2024-09-05T10:00',
+    'feb 1 - 29': 'invalid_date', 'sept 5 10': '2024-09-05T10:00', 'sept 5 24': '2024-09-05', 'sept 5, 10': 'syntax', 'sept 5, 10am': '2024-09-05T10:00',
     'week beginning may 20': '2024-05-20', 'week of may 20': '2024-05-19', 'week starting monday': '2024-05-20',
     '3 days starting june 1': '2024-06-04', 'a couple of weeks ago': '2024-05-01', 'in a few days': '2024-05-18',
     'half a year': '2024-11-15', "in 2 weeks' time": '2024-05-29', "in a week's time": '2024-05-22',

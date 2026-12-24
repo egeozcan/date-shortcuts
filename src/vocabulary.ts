@@ -27,7 +27,9 @@ export type Meaning =
    * and `at` ones in `at`. `clock` is set for "horas", which goes with times, too. `plural` is only set where the
    * phrases of the language say so: "{day|days}".
    */
-  | { type: 'unit'; unit: Unit; short: boolean; glued?: true; mark?: true; at?: true; clock?: true; plural?: true }
+  | { type: 'unit'; unit: Unit; short: boolean; glued?: true; mark?: true; at?: true; clock?: true; plural?: true; whole?: true }
+  /** "calendar", "full" or "entire", as in "last 3 full months": those that a calendar shows, and not the last 90 days or so. */
+  | { type: 'whole' }
   /** `unit` is set if the word is a unit too: "sett" is September or a week in Italian. */
   | { type: 'month'; month: number; unit?: true }
   /** The year in "May '25". */
@@ -88,9 +90,10 @@ export type Meaning =
   /**
    * `at` marks words that a time follows, `on` those that a day follows, and `and` those that only join amounts:
    * "1 year and 2 months". `to` is set if the same word also connects a range, such as the French "à", and `mark` for
-   * dots and commas. `ending` is set for endings that mean "from", such as the Turkish "-dan".
+   * dots and commas. `ending` is set for endings that mean "from", such as the Turkish "-dan". `latest` words include all
+   * of a period, unlike "by June", and `hourly` ones are articles that only hours have: the Italian "le" in "dopo le 17".
    */
-  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true; by?: true; mark?: true; ending?: true; day?: true; onDay?: true; dative?: 'ending' | 'until' };
+  | { type: 'filler'; latest?: true; hourly?: true; at?: true; to?: true; on?: true; and?: true; by?: true; mark?: true; ending?: true; day?: true; onDay?: true; dative?: 'ending' | 'until' };
 
 /** A shortcut of the user: text in the same language, or a function that returns such text. */
 export type Shortcut = string | ((context: { today: string }) => string);
@@ -192,6 +195,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   const ats = folded(words.at);
   const clocks = folded(words.hours);
   const plurals = pluralsOf(locale.phrases);
+  const wholes = [...folded(words.whole)];
   for (const [unit, names] of Object.entries(locale.units) as [Unit, string[]][]) {
     add(names, (form) => ({
       type: 'unit',
@@ -202,8 +206,11 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
       ...(ats.has(form) && { at: true }),
       ...(clocks.has(form) && { clock: true }),
       ...(plurals.has(form) && { plural: true }),
+      // "calendar months" and "Kalendermonate". A calendar day is a day like any other.
+      ...(unit !== 'day' && wholes.some((word) => form !== word && form.startsWith(word)) && { whole: true }),
     }));
   }
+  add(words.whole, { type: 'whole' });
   add([...(words.quarterMark ?? []), 'q'], { type: 'quarterMark' });
   add(words.nthWorkday, { type: 'nthWorkday' });
   // "last" stands before a number: "May last 3 days" are three days of May, and "el mes pasado 3 días" are not.
@@ -280,11 +287,12 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   add(words.at?.filter((word) => !untils.has(fold(word))), (form) => ({ type: 'filler', at: true, ...(tos.has(form) && { to: true }) }));
   add(words.on, { type: 'filler', on: true });
   add(ands, { type: 'filler', and: true });
-  add(words.by, (form) => ({ type: 'until', by: true, ...(ats.has(form) && { at: true }), ...onDay(form) }));
-  add(words.by?.filter((word) => !ats.has(fold(word))), { type: 'filler', by: true });
+  const latest = folded(words.latest);
+  add([...(words.by ?? []), ...(words.latest ?? [])], (form) => ({ type: 'until', ...(!latest.has(form) && { by: true }), ...(ats.has(form) && { at: true }), ...onDay(form) }));
+  add([...(words.by ?? []), ...(words.latest ?? [])].filter((word) => !ats.has(fold(word))), (form) => ({ type: 'filler', by: true, ...(latest.has(form) && { latest: true }) }));
   const ons = folded(words.on);
   add(words.filler?.filter((word) => !ons.has(fold(word))), (form) => ({
-    type: 'filler', ...((tos.has(form) && tos.has(`'${form}`)) || (form.startsWith("'") && tos.has(form)) ? { ending: true } : {}), ...(days.has(form) && { day: true }), ...onDay(form),
+    type: 'filler', ...((tos.has(form) && tos.has(`'${form}`)) || (form.startsWith("'") && tos.has(form)) ? { ending: true } : {}), ...(ats.has(form) && { hourly: true }), ...(days.has(form) && { day: true }), ...onDay(form),
     // "'e" is the ending of "'e kadar".
     ...(datives.includes(form) ? { dative: 'until' as const } : datives.some((word) => word.startsWith(`${form} `)) && { dative: 'ending' as const }),
   }));

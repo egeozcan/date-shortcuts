@@ -60,7 +60,7 @@ export function readDate(lexemes: readonly Lexeme[], attempt: Attempt, options: 
     const { preferHour = false, isBeforeDay = false, preferClock = false } = attempt;
     const isPast = options.isPast || !allowTime;
     const years = shortOrder === 'dmy' && !hour12 && !dayAfterMonth ? yearsNearby(attempt.context) : undefined;
-    const parser = new Parser(tokens, { order, shortOrder, hour12, bareHours, preferHour, isBeforeDay, preferClock, isPast, allowTime, years, budget });
+    const parser = new Parser(tokens, { order, shortOrder, hour12, bareHours, preferHour, isBeforeDay, preferClock, isPast, allowTime, years, thisYear: fromEpochDay(attempt.context.today).year % 100, budget });
     for (const expression of parser.expressions()) {
       if (!allowTime && expression.now) {
         delete expression.now;
@@ -181,6 +181,11 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
     const range = ordered(reading.end.seconds === null ? wholeDay(context) : rightNow(context), reading.end, lexemes, options);
     return range instanceof DateShortcutError ? range : { ...reading, ...range, isSpan: true };
   };
+  if (lexemes.length > 1 && can(lexemes[0]!, 'lasting') && !can(lexemes[0]!, 'before') && !can(lexemes[0]!, 'filler')) {
+    // "for the next 3 days" and "for June".
+    const rest = readDate(lexemes.slice(1), { context }, options);
+    if (!(rest instanceof DateShortcutError) && !isCount(rest.expression) && (rest.isSpan || rest.start.day !== rest.end.day)) return rest;
+  }
   const amounts = readAmounts(lexemes, context, options) ?? readLasting(lexemes, context, options) ?? readEnding(lexemes, context, options);
   if (amounts) return amounts;
   const named = readNamedDays(lexemes, context, options);
@@ -404,6 +409,12 @@ export function readRange(lexemes: readonly Lexeme[], context: Context, options:
     if (halves) return halves;
   }
   whole ??= readWhole();
+  // "30 days" are the next ones, or the last ones in a form that asks about the past. "+30d" is a single day.
+  if (!(whole instanceof DateShortcutError) && isAmount(whole.expression) && !lexemes.some((lexeme) => can(lexeme, 'sign'))) {
+    const value = context.prefer === 'past' ? -1 : 1;
+    const span = readDate([{ ...lexemes[0]!, readings: [[{ type: 'relative', value }]] }, ...lexemes], { context }, options);
+    if (!(span instanceof DateShortcutError) && span.isSpan) return span;
+  }
   if (!(whole instanceof DateShortcutError)) return whole;
   for (const [left, right] of dashes) {
     const range = attempt(readHalves(left, right, context, options));
@@ -601,7 +612,14 @@ function readAmounts(lexemes: readonly Lexeme[], context: Context, options: Read
 /** "June 3 for 2 weeks" and "for 2 weeks from June 3" are "2 weeks starting June 3". */
 function readLasting(lexemes: readonly Lexeme[], context: Context, options: ReadOptions): RangeReading | null {
   // The Dutch "3 dagen voor maandag" counts back from Monday, and "maandag voor 3 dagen" lasts three days.
-  const at = lexemes.findIndex((lexeme, i) => can(lexeme, 'lasting') && !(can(lexeme, 'before') && !can(lexemes[i + 2] ?? lexeme, 'unit')));
+  const at = lexemes.findIndex((lexeme, i) => {
+    if (!can(lexeme, 'lasting')) return false;
+    const [amount, unit] = [lexemes[i + 1], lexemes[i + 2]];
+    // "voor 9 uur" and the French "pour 17h" are about a time, unless there is one already: "morgen 15 uur voor 1 uur".
+    const isTimed = lexemes.slice(0, i).some((other) => can(other, 'clock') || can(other, 'hourMark'));
+    if (amount && unit && !isTimed && can(unit, 'hourMark') && (can(lexeme, 'before') || (hourIn(amount) ?? 0) > 12)) return false;
+    return !can(lexeme, 'before') || (unit !== undefined && can(unit, 'unit'));
+  });
   const [first, number, unit] = [lexemes[0]!, lexemes.at(-2), lexemes.at(-1)!];
   const isFrom = can(first, 'from') || first.readings.some(([meaning]) => meaning?.type === 'since' && meaning.orFrom);
   if (at < 0 && lexemes.length > 3 && isFrom && !lexemes.slice(1, -2).some((lexeme) => can(lexeme, 'to') || can(lexeme, 'and')) && number && isNumber(number) && can(unit, 'unit') && !can(unit, 'hourMark')) {
@@ -796,6 +814,11 @@ const isNakedWeekday = (e: Expression): boolean =>
   e.operations.length + e.deferred.length === 0;
 
 /** True for "Friday" and "Friday 5pm". */
+/** True for "end of month" and "3 days before end of month", where nothing says which month. */
+const isPeriodEdge = (e: Expression): boolean =>
+  (e.period === undefined || e.period.bare === true) && [...e.operations, ...e.deferred].some((operation) => operation.type === 'edge' && operation.unit !== undefined) &&
+  Object.keys(e).every((key) => ['period', 'operations', 'deferred'].includes(key));
+
 const isPlainWeekday = (e: Expression): boolean =>
   e.weekday !== undefined && Object.keys(e).every((key) => ['weekday', 'time', 'operations', 'deferred'].includes(key)) &&
   e.operations.length + e.deferred.length === 0;
@@ -1236,6 +1259,11 @@ function joinHalves(
     // "last month to Friday" ends on the next one, and not on the first one of last month.
     const coming = readEnd(begin, wholeDay(context));
     if (!(coming instanceof DateShortcutError)) end = coming;
+  }
+  if (!context.anchor && !isLater && begin.start.day < today && end.end.day <= today && from.year === undefined && !isOpenDate(from) && isPeriodEdge(to)) {
+    // "start of year to end of month" and "last month to end of month" end with this month, and not with January or the last one.
+    const current = readEnd(begin, wholeDay(context));
+    if (!(current instanceof DateShortcutError)) end = current;
   }
   const areTimes = begin.start.seconds !== null && end.end.seconds !== null;
   if (isPlainWeekday(to) && end.end.day === begin.start.day && (!areTimes || isBefore(end.end, begin.start))) {

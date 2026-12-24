@@ -11,8 +11,8 @@ export const fr = defineLocale({
   hour12: false,
   weekStart: 1,
   months: [
-    ['janvier', 'janv', 'jan'], ['février', 'févr', 'fév'], ['mars'], ['avril', 'avr'], ['mai'], ['juin'],
-    ['juillet', 'juil', 'juill', 'juill.'], ['août'], ['septembre', 'sept', 'sep'], ['octobre', 'oct'], ['novembre', 'nov'],
+    ['janvier', 'janv', 'jan'], ['février', 'févr', 'fév'], ['mars', 'mar'], ['avril', 'avr'], ['mai'], ['juin', 'jun'],
+    ['juillet', 'juil', 'juill', 'juill.', 'jul'], ['août', 'aoû'], ['septembre', 'sept', 'sep'], ['octobre', 'oct'], ['novembre', 'nov'],
     ['décembre', 'déc'],
   ],
   weekdays: [
@@ -22,7 +22,7 @@ export const fr = defineLocale({
   units: {
     minute: ['min', 'mn', 'minute', 'minutes', 'min.'],
     hour: ['h', 'heure', 'heures'],
-    day: ['j', 'jour', 'jours'],
+    day: ['j', 'jour', 'jours', 'jour calendaire', 'jours calendaires'],
     workday: ['jo', 'jour ouvré', 'jours ouvrés', 'jour ouvrable', 'jours ouvrables'],
     week: ['s', 'sem', 'semaine', 'semaines', 'sem.'],
     weekend: ['week-end', 'week-ends', 'weekend', 'weekends'],
@@ -41,6 +41,7 @@ export const fr = defineLocale({
     coming: ['qui vient', 'qui viennent'],
     following: ['suivant', 'suivante'],
     beforeLast: ['avant-dernier', 'avant-dernière'],
+    whole: ['complet', 'complète', 'complets', 'complètes', 'entier', 'entière', 'entiers', 'entières', 'plein', 'pleine', 'pleins', 'pleines', 'tout', 'toute', 'calendaire', 'calendaires', 'civil', 'civile', 'civils', 'civiles'],
     last: ['dernier', 'dernière', 'derniers', 'dernières', 'passé', 'passée', 'précédent', 'précédente', ...rolling],
     past: rolling,
     this: ['ce', 'cet', 'cette', 'ces', 'courant', 'en cours', 'actuel', 'actuelle'],
@@ -63,6 +64,7 @@ export const fr = defineLocale({
     onDay: ['au', 'du', "jusqu'au", "d'ici au", "d'ici le", 'à partir du'],
     from: ['de', 'du', 'entre', 'à partir de', "à partir d'", 'à partir du', 'depuis'],
     and: ['et'],
+    latest: ['au plus tard', 'au plus tard le'],
     since: ['depuis'],
     until: ["d'ici", "d'ici à", "d'ici au", "d'ici la", "d'ici le", "jusqu'au", "jusqu'à", "jusqu'en"],
     hourMark: ['h', 'heure', 'heures'],
@@ -106,7 +108,7 @@ export const fr = defineLocale({
   shortcuts: {
     // "S3" and "S01" are weeks.
     s1: 'premier semestre', s2: 'second semestre', 'le jour suivant': 'demain', 'fin de journée': 'eod', 'en fin de journée': 'eod', 'midi moins le quart': '11h45', 'midi moins quart': '11h45', 'midi trente': '12h30', 'midi quinze': '12h15', 'midi dix': '12h10', 'midi vingt': '12h20', 'minuit trente': '0h30',
-    'le lendemain': 'demain', 'toute la semaine': 'cette semaine', 'tout le mois': 'ce mois', "toute l'année": 'cette année',
+    'le lendemain': 'demain', 'avant-midi': 'matin',
     'reste de la semaine': 'auj - eow', 'reste du mois': 'auj - eom', 'reste du trimestre': 'auj - eoq',
     "reste de l'année": 'auj - eoy', 'reste de la journée': 'maintenant - eod',
     "quart d'heure": '15 minutes', "un quart d'heure": '15 minutes', "trois quarts d'heure": '45 minutes',
@@ -136,7 +138,7 @@ export const fr = defineLocale({
     "l'année prochaine", '1er {month}', 'le 1er {month}', 'dans un jour', 'dans une semaine', 'dans un mois',
     'dans un an', 'dans une heure', 'dans une demi-heure', 'un jour', 'une semaine', 'un mois', 'un an',
     'ce matin', 'cet après-midi', 'le mois dernier', 'la semaine dernière', "l'année dernière", 'le week-end dernier',
-    'midi', 'mi-{month}',
+    'midi', 'mi-{month}', 'la semaine passée', "l'année passée",
   ],
   rangePhrases: [
     'cette semaine', '7 derniers jours', 'ce mois', '{n} {dernier jour|derniers jours}', 'semaine dernière',
