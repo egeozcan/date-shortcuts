@@ -543,7 +543,8 @@ describe('a guess that Enter has highlighted', () => {
     expect(await field().getAttribute('aria-activedescendant')).toBe('option-0');
     await page.locator('p').click();
     expect(await value()).toBe('');
-    expect(await message()).toBe('This is not a date.');
+    // The message waits until the click is over, so that nothing moves away from under it.
+    await expect.poll(message).toBe('This is not a date.');
   });
 });
 
