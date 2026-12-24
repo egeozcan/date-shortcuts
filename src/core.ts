@@ -9,7 +9,7 @@ import { Formatter, toDateResult, toMs } from './format';
 import { MAX_STEPS } from './grammar';
 import { lex, type Lexeme } from './lexer';
 import { regionalize, type DayPart, type Locale } from './locale';
-import { isSplitRange, readDate, readRange, type RangeReading, type Reading, type ReadOptions } from './read';
+import { isWhole, isSplitRange, readDate, readRange, type RangeReading, type Reading, type ReadOptions } from './read';
 import { Suggester, type Session } from './suggest';
 import type {
   DateResult, DateShortcuts, DateShortcutsOptions, FormatOptions, ParseResult, RangeResult, SuggestOptions, Suggestion,
@@ -65,6 +65,12 @@ function createCalendar({ weekend = [6, 0], holidays }: DateShortcutsOptions): W
 /** Options that change neither the words nor the way dates are written. */
 const LIGHT: ReadonlySet<string> = new Set<keyof DateShortcutsOptions>(['min', 'max', 'allowTime', 'checkWeekday']);
 
+/** All options that there are; the compiler complains about a missing one. */
+const OPTIONS = Object.keys({
+  locale: 0, timeZone: 0, now: 0, prefer: 0, defaultTime: 0, allowTime: 0, min: 0, max: 0, checkWeekday: 0, shortcuts: 0, holidays: 0,
+  weekend: 0, weekStart: 0, snap: 0, dayParts: 0,
+} satisfies Record<keyof DateShortcutsOptions, 0>);
+
 const METHODS = ['parse', 'safeParse', 'parseRange', 'safeParseRange', 'suggest', 'suggestRange', 'format', 'hint', 'with'] as const;
 
 class Engine implements DateShortcuts {
@@ -92,6 +98,8 @@ class Engine implements DateShortcuts {
   ) {
     // Frameworks and JSON have null where nothing is set.
     options = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== null && value !== undefined));
+    const unknown = Object.keys(options).find((name) => !OPTIONS.includes(name));
+    if (unknown) throw new TypeError(`${unknown}: there is no such option.`);
     // An iterator can only be read once, but `with` needs the holidays again.
     if (options.holidays && typeof options.holidays !== 'function') options = { ...options, holidays: [...options.holidays] };
     this.options = options;
@@ -167,9 +175,9 @@ class Engine implements DateShortcuts {
   }
 
   private readOptions(input: string, allowTime = this.allowTime): ReadOptions {
-    const { order, shortOrder } = this.vocabulary;
+    const { order, shortOrder, dayAfterMonth } = this.vocabulary;
     const { hour12, bareHours } = this.locale;
-    return { input, order, shortOrder, hour12, bareHours, allowTime, isPast: this.prefer === 'past', budget: { steps: MAX_STEPS } };
+    return { input, order, shortOrder, dayAfterMonth, hour12, bareHours, allowTime, isPast: this.prefer === 'past', budget: { steps: MAX_STEPS } };
   }
 
   /** Reads a date or a range, whatever the options allow. */
@@ -215,11 +223,12 @@ class Engine implements DateShortcuts {
   /** Where the future is out of reach, "this week" ends today, and where the past is, it starts today. */
   private clamp(reading: RangeReading | Reading, context: Context): void {
     const { today } = context;
-    if (!('precision' in reading) || reading.precision === 'day' || reading.precision === 'minute') return;
+    const { startsWhole, endsWhole } = 'precision' in reading ? { startsWhole: isWhole(reading), endsWhole: isWhole(reading) } : reading;
+    if (!startsWhole && !endsWhole) return;
     const { min, max } = this.limitsAt(context);
     if (reading.start.day > today || reading.end.day < today) return;
-    if (min?.day === today && reading.start.day < today) reading.start = min;
-    if (max?.day === today && reading.end.day > today) reading.end = max;
+    if (startsWhole && min?.day === today && reading.start.day < today) reading.start = min;
+    if (endsWhole && max?.day === today && reading.end.day > today) reading.end = max;
   }
 
   private checkLimits({ start, end }: RangeReading, context: Context, input: string): void {
@@ -279,7 +288,8 @@ class Engine implements DateShortcuts {
       }
       // In a form about next year, "May 17" is the one of that year, but "Friday" is not the first one in January.
       const anchor = isFuture ? min : isPast ? max : null;
-      if (!anchor) throw error;
+      // From today on is what was read already.
+      if (!anchor || anchor.day === context.today) throw error;
       const [near, far] = [attempt(() => read(context, true)), attempt(() => read({ ...context, prefer, anchor }))];
       const days = (value: DateResult | RangeResult) => value.iso.replace(/\d{4}-/g, '');
       if (!near.ok || !far.ok || days(near.value) !== days(far.value)) throw error;

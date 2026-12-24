@@ -37,6 +37,9 @@ const REFLECTED = {
 /** The attributes that JSX writes for `timeZone` and `defaultTime` on a server, where it knows nothing of properties. */
 const WITHOUT_HYPHEN: Record<string, string> = { 'time-zone': 'timezone', 'default-time': 'defaulttime' };
 
+/** In front of a text that is no date, in the state that a browser keeps of a form. */
+const REJECTED = 'text:';
+
 /** Input types in which Enter only sends a form without a button if they are the only one. */
 const TEXT_FIELDS =
   'input:is(:not([type]), [type=text], [type=search], [type=tel], [type=url], [type=email], [type=password], ' +
@@ -164,7 +167,7 @@ export class DateShortcutInputElement extends BaseElement {
   static get observedAttributes(): string[] {
     return [
       'locale', 'mode', 'time-zone', 'prefer', 'default-time', 'min', 'max', 'value', 'placeholder', 'required',
-      'readonly', 'aria-label', 'aria-labelledby', 'aria-describedby', 'lang', ...Object.values(WITHOUT_HYPHEN),
+      'readonly', 'aria-label', 'aria-labelledby', 'aria-describedby', 'title', 'lang', ...Object.values(WITHOUT_HYPHEN),
     ];
   }
 
@@ -308,7 +311,9 @@ export class DateShortcutInputElement extends BaseElement {
     this.#message = part('div', 'message', { id: 'message', hidden: '' });
     this.#status = part('div', 'status', { role: 'status', class: 'visually-hidden' });
     this.#description = part('div', 'description', { id: 'description', hidden: '' });
-    root.append(this.#field, this.#message, this.#description, this.#list, this.#status);
+    const width = document.createElement('div');
+    width.className = 'width';
+    root.append(this.#field, this.#message, this.#description, this.#list, this.#status, width);
 
     this.#input.addEventListener('input', (event) => {
       // The host sends its own event when its value changes.
@@ -380,7 +385,7 @@ export class DateShortcutInputElement extends BaseElement {
     if (this.autofocus && document.activeElement === document.body) this.#input.focus();
     // The hint depends on the room there is, which may be none yet.
     this.#resizes ??= globalThis.ResizeObserver && new ResizeObserver(() => this.#render());
-    this.#resizes?.observe(this.#input);
+    this.#resizes?.observe(this.#field);
     DateShortcutInputElement.#connected.add(this);
     DateShortcutInputElement.#watchLanguage();
     this.#watchHosts();
@@ -438,7 +443,7 @@ export class DateShortcutInputElement extends BaseElement {
     else if (name === 'readonly') {
       this.#input.readOnly = value !== null;
       if (value !== null) this.#close();
-    } else if (name === 'aria-label' || name === 'aria-labelledby' || name === 'aria-describedby') this.#updateLabel();
+    } else if (name === 'aria-label' || name === 'aria-labelledby' || name === 'aria-describedby' || name === 'title') this.#updateLabel();
     else if (name === 'lang') this.#languageChanged();
     else if (name === 'value') {
       if (!this.#isDirty && this.#isReady) this.#setFrom(value ?? '');
@@ -504,7 +509,14 @@ export class DateShortcutInputElement extends BaseElement {
   }
 
   formStateRestoreCallback(state: string | File | FormData | null): void {
-    if (typeof state === 'string') this.value = state;
+    if (typeof state !== 'string') return;
+    if (!state.startsWith(REJECTED)) {
+      this.value = state;
+      return;
+    }
+    this.#input.value = state.slice(REJECTED.length);
+    this.#isEditing = true;
+    this.#commitText();
   }
 
   /** The value in ISO form: "2024-05-17", "2024-05-17T17:00", or "2024-05-13/2024-05-17" for ranges. */
@@ -592,7 +604,7 @@ export class DateShortcutInputElement extends BaseElement {
 
   set name(name: string) {
     // Frameworks have null where nothing is set.
-    if (name === null) this.removeAttribute('name');
+    if (name === null || name === undefined) this.removeAttribute('name');
     else this.setAttribute('name', name);
   }
 
@@ -741,7 +753,7 @@ export class DateShortcutInputElement extends BaseElement {
   #pageLanguage(): string {
     for (let element: Element | null = this; element; ) {
       const lang = element.closest('[lang]')?.getAttribute('lang');
-      if (lang) return lang;
+      if (lang) return lang.replace(/_/g, '-');
       const root = element.getRootNode();
       element = root instanceof ShadowRoot ? root.host : null;
     }
@@ -817,6 +829,8 @@ export class DateShortcutInputElement extends BaseElement {
     const previous = this.value;
     this.#isTouched = true;
     this.#rejected = null;
+    // From now on, the page gives something else if it gives the value from before.
+    this.#given = result?.iso ?? '';
     this.#result = result;
     this.#last = result;
     this.#source = result?.iso ?? '';
@@ -854,6 +868,7 @@ export class DateShortcutInputElement extends BaseElement {
     // Keep the text, so that a mistake can be corrected instead of typed again.
     this.#rejected = result;
     this.#result = null;
+    this.#given = '';
     this.#source = '';
     this.#isDirty = true;
     this.#isEditing = false;
@@ -885,7 +900,8 @@ export class DateShortcutInputElement extends BaseElement {
   #validate(): void {
     const result = this.#isEditing ? this.#draft : this.#result;
     const value = result instanceof DateShortcutError ? '' : (result?.iso ?? '');
-    this.#internals.setFormValue(value, value);
+    // The browser brings the second one back when someone returns to the page.
+    this.#internals.setFormValue(value, this.#rejected && !this.#isEditing ? REJECTED + this.#input.value : value);
     const { messages } = this.dates.locale;
     const fail = (flags: ValidityStateFlags, message: string) => this.#internals.setValidity(flags, message, this.#input);
     // The value may have been set by a script, or the limits may have moved since.
@@ -959,7 +975,7 @@ export class DateShortcutInputElement extends BaseElement {
     // A label that wraps the field contains nothing of its text, which lives in the shadow tree.
     const labels = [...(this.#internals.labels ?? [])] as HTMLElement[];
     write(this.#description, textOf(descriptions));
-    const name = textOf(names) || (this.getAttribute('aria-label') ?? textOf(labels));
+    const name = textOf(names) || (this.getAttribute('aria-label') ?? (textOf(labels) || this.title));
     for (const element of [this.#input, this.#list]) {
       if (name) element.setAttribute('aria-label', name);
       else element.removeAttribute('aria-label');
@@ -1270,6 +1286,8 @@ for (const [property, attribute] of Object.entries(REFLECTED)) {
       return this.getAttribute(attribute) ?? '';
     },
     set(this: HTMLElement, value: unknown) {
+      const written = WITHOUT_HYPHEN[attribute];
+      if (written) this.removeAttribute(written);
       if (value === null || value === undefined) this.removeAttribute(attribute);
       else this.setAttribute(attribute, String(value));
     },

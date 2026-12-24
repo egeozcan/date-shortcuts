@@ -1548,3 +1548,90 @@ describe('touch', () => {
     await expect.poll(message).toBe('This is not a date.');
   });
 });
+
+describe('the width', () => {
+  const widths = (selector: string) => page.locator(selector).evaluateAll((all) => all.map((element) => Math.round(element.getBoundingClientRect().width)));
+
+  it('fits into any layout on a small screen', async () => {
+    const element = '<date-shortcut-input mode="datetime-range" value="2024-05-17T09:00/2024-05-18T17:00"></date-shortcut-input>';
+    const layouts = [
+      `<fieldset>${element}</fieldset>`, `<div style="display: grid">${element}</div>`, `<div style="display: flex">${element}</div>`,
+      `<div style="display: flex; flex-direction: column">${element}</div>`, `<fieldset><div style="display: flex">${element}</div></fieldset>`, `<p>${element}</p>`,
+    ];
+    await open(layouts.join(''), { viewport: { width: 375, height: 700 } });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    for (const width of await widths('date-shortcut-input')) expect(width).toBeGreaterThan(280);
+  });
+
+  it('is set like that of any other element', async () => {
+    await open(`
+      <style>date-shortcut-input { font-size: 16px }</style>
+      <date-shortcut-input></date-shortcut-input><br><date-shortcut-input mode="range"></date-shortcut-input><br>
+      <date-shortcut-input mode="datetime-range"></date-shortcut-input><br><date-shortcut-input style="width: 200px"></date-shortcut-input>
+      <div style="display: grid; width: 600px"><date-shortcut-input></date-shortcut-input></div>
+      <div style="display: flex; flex-direction: column; width: 500px"><date-shortcut-input></date-shortcut-input></div>
+      <div style="width: 450px"><date-shortcut-input style="display: block"></date-shortcut-input></div>`, { viewport: { width: 1000, height: 700 } });
+    expect(await widths('date-shortcut-input')).toEqual([320, 400, 496, 200, 600, 500, 450]);
+    expect(await widths('date-shortcut-input >> [part=field]')).toEqual([320, 400, 496, 200, 600, 500, 450]);
+  });
+});
+
+describe('a page with habits of its own', () => {
+  it('can set a value again while the list is open', async () => {
+    await open('<date-shortcut-input></date-shortcut-input>');
+    await set({ value: '2024-05-20' });
+    await field().click();
+    await page.keyboard.type('june 3');
+    await page.keyboard.press('Enter');
+    expect(await value()).toBe('2024-06-03');
+    await page.keyboard.type('j');
+    await set({ value: '2024-05-20' });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    expect(await value()).toBe('2024-05-20');
+  });
+
+  it('names the field with a title if there is nothing else', async () => {
+    await open('<date-shortcut-input title="Due date"></date-shortcut-input>');
+    expect(await field().getAttribute('aria-label')).toBe('Due date');
+    await host().evaluate((element) => element.setAttribute('title', 'Deadline'));
+    expect(await field().getAttribute('aria-label')).toBe('Deadline');
+    await host().evaluate((element) => element.setAttribute('aria-label', 'End'));
+    expect(await field().getAttribute('aria-label')).toBe('End');
+  });
+
+  it('may write its language with an underscore', async () => {
+    await open('<div lang="de_DE"><date-shortcut-input value="2024-05-17"></date-shortcut-input></div>');
+    expect(await field().inputValue()).toBe('Fr., 17. Mai 2024');
+  });
+
+  it('may set undefined, and properties after a server has written attributes', async () => {
+    await open('<date-shortcut-input name="due" timezone="Asia/Tokyo"></date-shortcut-input>');
+    expect(await host().evaluate((element) => {
+      const field = element as DateShortcutInputElement;
+      (field as { name?: string | undefined }).name = undefined;
+      (field as { timeZone?: string | undefined }).timeZone = undefined;
+      return [field.hasAttribute('name'), field.hasAttribute('timezone'), field.timeZone];
+    })).toEqual([false, false, '']);
+  });
+
+  it('gets the date and the mistake back when someone returns to it', async () => {
+    await open('');
+    const html = `<!doctype html><html lang="en"><script type="module" src="/src/element.ts"></script>
+      <form action="/away.html"><date-shortcut-input id="a" name="a"></date-shortcut-input><date-shortcut-input id="b" name="b"></date-shortcut-input>
+      <button formnovalidate>Go</button></form>`;
+    await page.route('**/form.html', (route) => route.fulfill({ contentType: 'text/html', body: html }));
+    await page.route('**/away.html*', (route) => route.fulfill({ contentType: 'text/html', headers: { 'cache-control': 'no-store' }, body: 'Sent' }));
+    await page.goto(new URL('/form.html', page.url()).href);
+    await field('#a').fill('june 3');
+    await field('#b').fill('tomorow blah');
+    await page.keyboard.press('Tab');
+    await page.getByRole('button', { name: 'Go' }).click();
+    await page.waitForURL('**/away.html*');
+    expect(new URL(page.url()).search).toBe('?a=2024-06-03&b=');
+    await page.goBack();
+    await expect.poll(() => field('#b').inputValue()).toBe('tomorow blah');
+    expect(await field('#a').inputValue()).toBe('Mon, Jun 3, 2024');
+    expect([await value('#a'), await value('#b')]).toEqual(['2024-06-03', '']);
+  });
+});

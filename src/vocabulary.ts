@@ -39,13 +39,16 @@ export type Meaning =
    * 2 is the one after the next. `coming` is the closest one ahead for days, and the next one for everything else.
    * A `rolling` one ends or begins now: "past month", "within the next month".
    */
-  | { type: 'relative'; value: Relative; coming?: true; rolling?: true }
-  | { type: 'ago' }
+  | { type: 'relative'; value: Relative; coming?: true; rolling?: true; counts?: true }
+  /** An `alone` one can stand before a unit without a number. */
+  | { type: 'ago'; alone?: true }
   /** `suffix` words only come after an amount: "3 days later". `later` ones do not say "from now". */
-  | { type: 'in'; suffix?: true; later?: true; within?: true; until?: true }
+  | { type: 'in'; suffix?: true; later?: true; within?: true; until?: true; by?: true }
   | { type: 'before' }
   /** "2 weeks starting Monday". */
   | { type: 'starting' }
+  /** "for", as in "Friday for 3 days". */
+  | { type: 'lasting' }
   /** `from` is set if the word also begins a range: "Friday from 2 to 4". */
   | { type: 'after'; from?: true }
   | { type: 'edge'; edge: Edge }
@@ -75,9 +78,10 @@ export type Meaning =
   | { type: 'until'; at?: true; by?: true }
   /**
    * `at` marks words that a time follows, `on` those that a day follows, and `and` those that only join amounts:
-   * "1 year and 2 months". `to` is set if the same word also connects a range, such as the French "à".
+   * "1 year and 2 months". `to` is set if the same word also connects a range, such as the French "à", and `mark` for
+   * dots and commas.
    */
-  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true };
+  | { type: 'filler'; at?: true; to?: true; on?: true; and?: true; mark?: true };
 
 /** A shortcut of the user: text in the same language, or a function that returns such text. */
 export type Shortcut = string | ((context: { today: string }) => string);
@@ -97,6 +101,8 @@ export interface Vocabulary {
   separator: string;
   /** What stands before the fraction of a number. */
   decimal: string;
+  /** Whether a number after a month is a day, as in "May 24". Elsewhere it can be a year: "Mai 24". */
+  dayAfterMonth: boolean;
   /** Whether a dot follows the year: "1. lipnja 2024." */
   yearDot: boolean;
 }
@@ -180,13 +186,18 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   }
   add([...(words.quarterMark ?? []), 'q'], { type: 'quarterMark' });
   add(words.nthWorkday, { type: 'nthWorkday' });
+  // "last" stands before a number: "May last 3 days" are three days of May, and "el mes pasado 3 días" are not.
+  const templates = [...locale.phrases, ...locale.rangePhrases, ...Object.entries(locale.continuations).flatMap(([head, list]) => list.map((next) => `${head} ${next}`))];
+  const counting = new Set(templates.flatMap((template) => fold(/^(.*\S) \{n\}/.exec(template)?.[1] ?? '').split(' ').slice(-1)));
+  const relative = (value: Relative, flags: { coming?: true; rolling?: true } = {}) =>
+    (form: string): Meaning => ({ type: 'relative', value, ...flags, ...(counting.has(form.split(' ').at(-1)!) && { counts: true }) });
   // "in the last month" is up to now, but "in the last week of June" is not.
-  add(words.past, { type: 'relative', value: -1, rolling: true });
-  add(words.ahead, { type: 'relative', value: 1, rolling: true });
-  add(words.next, { type: 'relative', value: 1 });
-  add(words.coming, { type: 'relative', value: 1, coming: true });
+  add(words.past, relative(-1, { rolling: true }));
+  add(words.ahead, relative(1, { rolling: true }));
+  add(words.next, relative(1));
+  add(words.coming, relative(1, { coming: true }));
   add(words.afterNext, { type: 'relative', value: 2 });
-  add(words.last, { type: 'relative', value: -1 });
+  add(words.last, relative(-1));
   add(words.beforeLast, { type: 'relative', value: -2 });
   add(words.this, { type: 'relative', value: 0 });
   // Several languages have one word for "ago" and "before". "Before" needs something to follow, so try it first.
@@ -194,10 +205,14 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
   const froms = folded(words.from);
   add(words.after, (form) => ({ type: 'after', ...(froms.has(form) && { from: true }) }));
   add(words.starting, { type: 'starting' });
-  add(words.ago, { type: 'ago' });
+  add(words.lasting, { type: 'lasting' });
+  // The Italian "prima settimana" is the first week, and not a week ago.
+  const firsts = folded(locale.ordinals.flat());
+  add(words.ago, (form) => ({ type: 'ago', ...(!firsts.has(form) && { alone: true }) }));
   const withins = folded(words.within);
   const untils = folded(words.until);
-  add(words.in, (form) => ({ type: 'in', ...(withins.has(form) && { within: true }), ...(untils.has(form) && { until: true }) }));
+  const bys = folded(words.by);
+  add(words.in, (form) => ({ type: 'in', ...(withins.has(form) && { within: true }), ...(untils.has(form) && { until: true }), ...(bys.has(form) && { by: true }) }));
   const nows = [...folded(words.now)];
   add(words.later, (form) => ({
     type: 'in', suffix: true, ...(withins.has(form) && { within: true }), ...(!nows.some((now) => form.split(' ').includes(now)) && { later: true }),
@@ -265,6 +280,7 @@ export function createVocabulary(locale: Locale, shortcuts: Record<string, Short
     order: locale.order,
     separator: dateSeparator(locale.tag),
     decimal: decimalSeparator(locale.tag),
+    dayAfterMonth: locale.phrases.some((phrase) => /\{month\} \{d\}/.test(phrase)),
     yearDot: hasYearDot(locale.tag),
     shortOrder: locale.order === 'ymd' ? (isDayFirst(locale.tag) ? 'dmy' : 'mdy') : locale.order,
   };

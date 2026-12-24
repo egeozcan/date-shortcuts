@@ -5,7 +5,7 @@ import { largerNumbers } from './numbers';
 const rolling = ['na última', 'no último', 'nas últimas', 'nos últimos', 'durante a última', 'durante o último', 'durante os últimos', 'durante as últimas'];
 
 /** "2ª" is Monday, and "2a" where there is no ª on the keyboard. */
-const numbered = (n: number): string[] => [`${n}ª`, `${n}ª-feira`, `${n}ª feira`, `${n}a`, `${n}a-feira`, `${n}a feira`];
+const numbered = (n: number): string[] => [`${n}ª`, `${n}.ª`, `${n}.ª feira`, `${n}.ª-feira`, `${n}ª-feira`, `${n}ª feira`, `${n}a`, `${n}a-feira`, `${n}a feira`];
 
 /** Portuguese. "pt" follows the conventions of Brazil. */
 export const pt = defineLocale({
@@ -58,6 +58,7 @@ export const pt = defineLocale({
     before: ['antes de', 'antes do', 'antes da'],
     after: ['depois de', 'depois do', 'depois da', 'após'],
     starting: ['a partir de', 'a partir do', 'a partir da'],
+    lasting: ['durante', 'por'],
     start: ['início', 'começo'],
     middle: ['meados', 'meio', 'em meados'],
     end: ['fim', 'final'],
@@ -90,7 +91,7 @@ export const pt = defineLocale({
   },
   minutes: {
     'e meia': 30, 'e meio': 30, 'e quinze': 15, 'e trinta': 30, 'cinco para as': -5, '5 para as': -5, 'dez para as': -10,
-    '10 para as': -10, 'quinze para as': -15, '15 para as': -15, 'vinte para as': -20, '20 para as': -20,
+    'e um quarto': 15, 'e quarto': 15, 'menos um quarto': -15, 'menos cinco': -5, 'menos dez': -10, 'menos vinte': -20, '10 para as': -10, 'quinze para as': -15, '15 para as': -15, 'vinte para as': -20, '20 para as': -20,
   },
   numbers: [
     ['um', 'uma'], ['dois', 'duas', 'um par de'], ['três'], ['quatro'], ['cinco'], ['seis'], ['sete'], ['oito'], ['nove'],
@@ -124,7 +125,7 @@ export const pt = defineLocale({
     '{weekday:1,2,3,4,5} passada', '{weekday:0,6} passado', 'semana passada', 'mês passado', 'ano passado', 'há {n} {dia|dias}', 'há {n} {semana|semanas}',
     'há {n} {mês|meses}', 'há {n} {ano|anos}', 'esta {weekday:1,2,3,4,5}', 'este {weekday:0,6}', '{weekday} da próxima semana', 'este fim de semana', 'fim de semana',
     'anteontem', 'início do mês', 'início do próximo mês', 'início do trimestre', 'início do próximo trimestre',
-    'início do ano', 'início do próximo ano', 'fim do mês passado', 'fim de {month}',
+    'início do ano', 'início do próximo ano', 'fim do mês passado', 'fim de {month}', 'meados de {month}', 'meados do mês',
     'primeira {weekday:1,2,3,4,5} do próximo mês', 'primeiro {weekday:0,6} do próximo mês',
     'última {weekday:1,2,3,4,5} do mês', 'último {weekday:0,6} do mês', 'último dia útil do mês',
     'último dia útil do próximo mês', 'primeiro dia útil do próximo mês', 'último dia útil',

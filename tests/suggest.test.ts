@@ -193,7 +193,7 @@ describe('suggestRange', () => {
   });
 
   it.each([
-    ['last 1', 'last 1 day', ' day'],
+    ['last 1', 'last 14 days', '4 days'],
     ['last 10 d', 'last 10 days', 'ays'],
     ['this m', 'this month', 'onth'],
     ['mon - f', 'mon - friday', 'riday'],

@@ -121,7 +121,8 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
   const signature = SIGNATURE.filter(([key]) => e[key] !== undefined).map(([, letter]) => letter).join('');
 
   // "month" alone says nothing, but "15th of the month" and "first of the year" do.
-  const isNamed = e.day !== undefined && e.month === undefined;
+  // "first week of the year" is week 1, like "first week of 2025".
+  const isNamed = (e.day !== undefined && e.month === undefined) || (e.period?.unit === 'year' && (e.week !== undefined || e.quarter !== undefined));
   if (e.period?.bare && !isNamed && !e.slice && !e.half && !e.operations.some(refersToPeriod)) return null;
 
   if (e.instant !== undefined) return evaluateInstant(e, context);
@@ -147,7 +148,9 @@ function evaluateFrom(e: Expression, context: Context): Evaluation | null {
     return evaluateHalf(e.half.isFirst, unit, base.day, context);
   }
   if (e.slice || e.weekOf || e.lasting) {
-    if (signature === '' || e.operations.length + e.deferred.length > 0 || e.time || e.endOfDay || base.end !== undefined || base.exact) return null;
+    if ((signature === '' && !(e.lasting && e.time)) || e.operations.length + e.deferred.length > 0 || base.end !== undefined || base.exact) return null;
+    if (e.lasting && (e.time || e.now) && !e.slice) return evaluateLastingFrom(e, base, context);
+    if (e.time || e.endOfDay) return null;
     if (e.lasting) return e.slice ? null : evaluateLasting(e.lasting, e.isPeriod === true, base, context);
     return e.slice ? evaluateSlice(e.slice, base, context) : evaluateWeekOf(base, context);
   }
@@ -284,7 +287,7 @@ function evaluateHalf(isFirst: boolean, unit: Container, day: EpochDay, context:
   const last = endOf(unit, day, weekStart, calendar.weekend);
   const second = unit === 'year' ? addMonths(first, 6) : unit === 'month' ? first + 15 : Math.ceil((first + last) / 2);
   const [start, end] = (isFirst ? [first, second - 1] : [second, last]).map((point) => pointOn(point, null, context)) as [Point, Point];
-  return { start, end, precision: 'day', isSpan: true };
+  return { start, end, precision: unit, isSpan: true };
 }
 
 /** "week of May 20". */
@@ -311,6 +314,26 @@ function evaluateLasting(operations: Operation[], isPeriod: boolean, base: Base,
   const isWeek = isPeriod && day === base.day + 7;
   const after = isPeriod ? {} : { after: pointOn(day, defaultTime, context) };
   return { start, end, precision: isWeek ? 'week' : 'day', isSpan: false, ...after };
+}
+
+/** "1 hour starting tomorrow 3pm". */
+function evaluateLastingFrom(e: Expression, base: Base, context: Context): Evaluation | null {
+  // "quarter start 17:00" is a time on that day, and not a quarter that begins at five.
+  if (e.isPeriod) return null;
+  const seconds = timeOf(e, context);
+  if (seconds === null ? !e.now || base.day !== context.today : base.unit !== null) return null;
+  const start = seconds === null ? pointAt(context.now, context) : pointOn(base.day + (e.time?.isNextDay ? 1 : 0), seconds % DAY_SECONDS, context);
+  let day = start.day;
+  let elapsed = 0;
+  for (const operation of e.lasting!) {
+    const result = operate(operation, day, null, context);
+    if (result === null) return null;
+    if (typeof result === 'object') elapsed += result.elapsed;
+    else day = result;
+    checkRange(day);
+  }
+  const end = pointAt(pointOn(day, start.seconds, context).instant + elapsed * 1000, context);
+  return { start, end, precision: 'minute', isSpan: true };
 }
 
 function isUnitOf(unit: Unit): unit is Container {

@@ -112,7 +112,7 @@ describe('suggestions', () => {
     const de = engine({ locale: 'de' });
     expect(texts(de.suggest('mä'))[0]).toBe('märz');
     expect(texts(de.suggest('ma'))[0]).toBe('mai');
-    expect(texts(de.suggest('heute in 14 ta'))[0]).toBe('heute in 14 tage');
+    expect(texts(de.suggest('heute in 14 ta'))[0]).toBe('heute in 14 tagen');
   });
 });
 

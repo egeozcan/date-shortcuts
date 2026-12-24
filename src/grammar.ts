@@ -120,6 +120,7 @@ export interface GrammarOptions {
   hour12: boolean;
   /** Whether "Fri 9" can be a time. */
   bareHours: boolean;
+  allowTime: boolean;
   /** Reads a number on its own as an hour first: the "17" in "tomorrow 9 - 17". */
   preferHour?: boolean;
   /** Whether such an hour comes before the day that it is on: the "5" in "9 to 5 June 3". */
@@ -317,6 +318,7 @@ export class Parser {
           }
           return steps;
         }
+        if (token.within && (token.until || token.by) && this.isHourOfDay(i + 1)) return [];
         return this.prefixed(i, e, 'in').map(([next, result]) => [next, token.within ? { ...result, isWithin: true } : result]);
       case 'number':
         return this.number(i, e, token);
@@ -421,7 +423,7 @@ export class Parser {
   /** What says which one is meant after a name: "Friday next", "vendredi prochain", "week after next". */
   private relativeAt(i: number): { next: number; value: Relative; coming?: true | undefined } | null {
     const token = this.meaning(i);
-    if (token?.type === 'relative') return { next: i + 1, value: token.value, coming: token.coming };
+    if (token?.type === 'relative') return token.counts && this.countsDays(i + 1) ? null : { next: i + 1, value: token.value, coming: token.coming };
     if (token?.type !== 'after' && token?.type !== 'before') return null;
     // "week after next", but not "week after next Friday".
     const value = token.type === 'after' ? 1 : -1;
@@ -430,6 +432,12 @@ export class Parser {
     if (relative?.type !== 'relative' || relative.value !== value || relative.coming) return null;
     if (['weekday', 'month', 'unit', 'number', 'quarterMark'].includes(following)) return null;
     return { next: i + 2, value: value === 1 ? 2 : -2 };
+  }
+
+  /** True for the "3 days" in "May last 3 days", where "last" belongs to them and not to May. */
+  private countsDays(i: number): boolean {
+    const unit = this.meaning(i + 1);
+    return this.meaning(i)?.type === 'number' && unit?.type === 'unit' && (isContainer(unit.unit) || unit.unit === 'day' || unit.unit === 'workday');
   }
 
   private relative(i: number, e: Expression, { value, coming, rolling }: Extract<Meaning, { type: 'relative' }>): Step[] {
@@ -443,7 +451,7 @@ export class Parser {
     const isOf = j > i + 1 && (next?.type === 'month' || next?.type === 'relative' || (next?.type === 'unit' && isContainer(next.unit)));
     if (value === -1 && !rolling && isOf) return [[i + 1, operate(e, { type: 'edge', edge: 'end' })]];
     // "last days" are more than one, but nobody knows how many.
-    if (next?.type === 'unit' && next.plural && (next.unit === 'day' || next.unit === 'workday') && !rolling) return [];
+    if (next?.type === 'unit' && next.plural && next.unit !== 'weekend' && !rolling) return [];
     // "past month" is what has just passed: up to now, and not the calendar month.
     if (rolling && next?.type === 'unit' && next.unit !== 'weekend') return span(j + 1, e, next.unit, value);
     if (value === 2 || value === -2) {
@@ -469,6 +477,8 @@ export class Parser {
     }
     if (next?.type === 'weekday') {
       if (free(e)) steps.push([j + 1, { ...e, weekday: next.weekday, weekdayRelative: coming ? 'coming' : value }]);
+      // "last Friday before June 1" is the Friday before it.
+      if (value === -1 && free(e) && following?.type === 'before' && !this.countsDays(this.skip(j + 1) + 1)) steps.push([j, e]);
       if (value === -1) steps.push([j + 1, { ...operate(e, { type: 'nth', n: -1, of: next.weekday }), count: 'required' }]);
     } else if (next?.type === 'month') {
       // "prossima sett" is next week in Italian.
@@ -477,9 +487,11 @@ export class Parser {
       const unit = this.meaning(j + 1);
       // "el próximo 20 de mayo".
       if (following?.type === 'month' && free(e) && isSmall(next)) steps.push([j + 1, { ...e, day: next.value, yearly: value }]);
-      if (unit?.type === 'unit' && value !== 0) steps.push(...span(j + 2, e, unit.unit, value * next.value));
-      // "last 3 days of June".
-      if (unit?.type === 'unit' && value === -1) steps.push(...slice(j + 2, e, unit.unit, 0, next.value, true));
+      // "last 3 days of June" and the Turkish "mayısın son 3 günü".
+      const part = unit?.type === 'unit' && value === -1 ? slice(j + 2, e, unit.unit, 0, next.value, true) : [];
+      const isNamed = part.length > 0 && (e.month !== undefined || e.period !== undefined);
+      if (unit?.type === 'unit' && value !== 0 && !isNamed) steps.push(...span(j + 2, e, unit.unit, value * next.value));
+      steps.push(...part);
     } else if (next?.type === 'time') {
       // "this evening" and "last night".
       if (free(e) && value !== 1) steps.push(...this.dayPart(j, { ...e, relativeDay: value }, next));
@@ -563,7 +575,7 @@ export class Parser {
     const next = this.meaning(j);
     const steps: Step[] = [];
     const isUnit = (this.meaning(i) as Extract<Meaning, { type: 'month' }>).unit;
-    if (next?.type === 'relative' && e.year === undefined && e.period === undefined && isDirect(next.value) && !isUnit) {
+    if (next?.type === 'relative' && e.year === undefined && e.period === undefined && isDirect(next.value) && !isUnit && !(next.counts && this.countsDays(j + 1))) {
       steps.push([j + 1, { ...e, month, yearly: next.value }]);
     }
     steps.push([i + 1, { ...e, month }]);
@@ -593,7 +605,8 @@ export class Parser {
     if (unit === 'week' && e.day !== undefined && this.hasNamedMonth(i, e) && !e.time && !e.weekOf) steps.push([i + 1, { ...e, weekOf: true }]);
     // The 5 in "Friday next week at 5" is no week.
     // "week of the 20th" and the French "semaine du 20" are the one around that day.
-    const isNumbered = j === i + 1 && this.previous(i)?.type !== 'relative';
+    // "KW. 22".
+    const isNumbered = this.tokens.slice(i + 1, j).every(({ meaning }) => meaning.type === 'filler' && meaning.mark) && this.previous(i)?.type !== 'relative';
     if (next?.type === 'number' && unit === 'week' && isNumbered && next.digits.length > 0 && next.digits.length <= 2) {
       if (free(e, 'weekday', 'year', 'period')) steps.push([j + 1, { ...e, week: next.value }]);
     }
@@ -636,7 +649,7 @@ export class Parser {
     if (next?.type === 'ordinal' && unit === 'day' && !next.weekday && canTakeDay(e, true)) {
       steps.push([j + 1, { ...e, day: next.value, isOrdinal: true }]);
     }
-    if (next?.type === 'number' && unit === 'day' && (isSmall(next) || (!next.digits && next.value > 1 && Number.isInteger(next.value))) && canTakeDay(e) && !(this.options.preferHour && e.weekday !== undefined)) {
+    if (next?.type === 'number' && unit === 'day' && !this.follows('at', j) && (isSmall(next) || (!next.digits && next.value > 1 && Number.isInteger(next.value))) && canTakeDay(e) && !(this.options.preferHour && e.weekday !== undefined)) {
       steps.push([j + 1, { ...e, day: next.value }]);
     }
     if (unit === 'weekend') steps.push(...this.period(i + 1, e, unit, 0, { isOpen: true }));
@@ -669,6 +682,9 @@ export class Parser {
       // "first Monday after June 5" is just the Monday after it.
       if (n === 1 && ['before', 'after'].includes(this.meaning(this.skip(j + 1))?.type ?? '')) steps.push([j, e]);
       steps.push([j + 1, operate(e, { type: 'nth', n, of: next.weekday })]);
+    } else if (next?.type === 'edge' && next.edge === 'middle' && j === i + 1) {
+      // The Spanish "primera mitad" is a half.
+      return [];
     } else if (next?.type === 'half') {
       return n <= 2 ? half(j + 1, e, n === 1, next.unit) : [];
     } else if (next?.type === 'unit') {
@@ -723,6 +739,11 @@ export class Parser {
     }
     const start = typeof prefix === 'number' ? i + 1 : this.skip(i + 1);
     const amounts = this.amounts(start, sign, true);
+    const token = this.meaning(i);
+    if (token?.type === 'ago' && token.alone && !amounts && next?.type === 'unit' && !next.plural && !next.short && next.unit !== 'weekend' && isBlank(e) && i + 2 === this.tokens.length) {
+      // The Czech "před týdnem" is a week ago.
+      steps.push([i + 2, { ...operate(e, { type: 'shift', unit: next.unit, amount: -1 }), isFromToday: true }]);
+    }
     if (!amounts) return steps;
     if (typeof prefix === 'number') {
       if (sign === -1 && this.isDash(i, e)) return steps;
@@ -741,6 +762,12 @@ export class Parser {
       steps.push([end, { ...operate(e, ...amounts.operations), isFromToday: true }]);
     }
     return steps;
+  }
+
+  /** True for "17h", which is a time rather than an amount where a word can mean both "within" and "by". */
+  private isHourOfDay(i: number): boolean {
+    const [amount, unit] = [this.meaning(i), this.meaning(i + 1)];
+    return amount?.type === 'number' && amount.value > 12 && amount.value < 24 && unit?.type === 'unit' && unit.mark === true;
   }
 
   /** True for a minus that is a dash: "14h-16h" where "h" marks times too, and "2024 Q1 - 2024 Q2". */
@@ -1044,6 +1071,7 @@ export class Parser {
       // Between "from" and "to", hours go up to 24 everywhere: "jueves de 13 a 15".
       const isHour = !hour12 || this.options.preferHour || (value >= 1 && value <= 12);
       const near: Step[] = [[i + 1, { ...e, day: value, isNear: true }]];
+      if (!this.options.allowTime) return [...near, ...day()];
       if (!isHour) return day();
       if (!this.options.bareHours && !this.options.preferHour && !e.time) return [...day(), ...hour()];
       return preferHour ? [...hour(), ...near] : [...near, ...hour()];
@@ -1120,8 +1148,14 @@ export class Parser {
     if (isYear && !wantsYear) steps.push(...year());
     // The "2024" in "May 17 2024" is never 20:24, not even if the weekday next to it is wrong.
     const isNamed = e.month !== undefined || e.day !== undefined || e.period !== undefined;
+    // "last Friday of 2024", "Friday in 2025" and "last Friday of the year 2025".
+    const before = this.meaning(i - 1);
+    const isOf = (before?.type === 'filler' && !before.mark && !before.at) || before?.type === 'in' || (before?.type === 'unit' && before.unit === 'year');
+    // "last Friday 2024" is no time either, but "last Friday 2030" could be one.
+    const isRound = Number(digits) % 5 === 0;
+    const isLast = e.weekdayRelative === -1 && !isRound;
     const isYearHere =
-      isYear && (isNamed || (free(e) && !this.options.preferHour) || e.operations.some(({ type }) => type === 'edge'));
+      isYear && (isNamed || isOf || isLast || (free(e) && !this.options.preferHour) || e.operations.some(({ type }) => type === 'edge'));
     // Nobody means 2:02 with "May 17 202", which is about to become a year.
     const isYearBegun = e.month !== undefined && /^(?:19|20)\d$/.test(digits);
     if (digits.length <= 4 && !isYearHere && !isYearBegun) {

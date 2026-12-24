@@ -43,6 +43,26 @@ const DATES: [locale: string, input: string, expected: string[]][] = [
   ['en', 'by ', ['by Friday', 'by tomorrow', 'by end of month']], ['it', 'entro ', ['entro venerdì', 'entro 2 settimane']],
   ['fr', "d'ici ", ["d'ici demain", "d'ici la fin du mois"]], ['fr', 'vendredi en ', ['vendredi en huit']],
   ['en', '0930', ['0930', '09:30']], ['en', 'tody', ['today']],
+  // A day or a part of a month.
+  ['en', 'first day of j', ['first day of june', 'first day of july']], ['en', 'last day of next m', ['last day of next month']],
+  ['en', 'start of j', ['start of june', 'start of july']], ['en', 'first monday in ', ['first monday in May', 'first monday in June']],
+  ['nl', 'eerste maandag in ', ['eerste maandag in mei']], ['es', 'primer lunes de ', ['primer lunes de mayo']],
+  ['es', 'a finales d', ['a finales de mayo', 'a finales de junio']], ['es', 'mediados', ['mediados de mayo']], ['it', 'metà', ['metà maggio']],
+  ['pt', 'meados d', ['meados de maio']], ['de', 'KW ', ['KW 20', 'KW 21']],
+  // A week or a month comes before the months that begin with the same letter.
+  ['en', 'end of m', ['end of month', 'end of march']], ['en', 'start of m', ['start of month']], ['en', 'last day of n', ['last day of next month']],
+  ['en', 'last day of ', ['last day of the month', 'last day of next month']], ['en', 'first workday of n', ['first workday of next month']],
+  ['es', 'fin de m', ['fin de mes', 'fin de marzo']], ['es', 'principio de m', ['principio de mes']], ['de', 'Ende d', ['Ende der Woche', 'Ende des Monats']],
+  // Parts of an hour.
+  ['en', 'tomorrow at h', ['tomorrow at half past 11']], ['nl', 'morgen om h', ['morgen om half 11']], ['nl', 'morgen om half 1', ['morgen om half 1', 'morgen om half 11']],
+  ['es', 'mañana a las 5 y ', ['mañana a las 5 y media', 'mañana a las 5 y cuarto']], ['fr', 'à 5h et ', ['à 5h et demie', 'à 5h et quart']],
+  ['it', 'alle 5 e ', ['alle 5 e mezza']], ['es', 'a las 5 menos ', ['a las 5 menos cuarto']],
+  // Another word for "in", and the case that it asks for.
+  ['it', 'fra 3', ['fra 3 giorni', 'fra 3 settimane']], ['it', 'fra due ', ['fra due giorni']], ['de', 'innerhalb von 3', ['innerhalb von 3 Tagen', 'innerhalb von 3 Wochen']],
+  ['de', 'heute in 3', ['heute in 3 Tagen', 'heute in 3 Monaten']], ['de', 'in einer halben S', ['in einer halben Stunde']],
+  // Letters the wrong way around.
+  ['en', 'in tow weeks', ['in two weeks']], ['en', '3 days aog', ['3 days ago']], ['en', 'edn of month', ['end of month']],
+  ['en', 'end of teh month', ['end of the month']], ['en', 'june 5 5mp', ['june 5 5pm']],
 ];
 
 const RANGES: typeof DATES = [
@@ -62,7 +82,7 @@ const RANGES: typeof DATES = [
   ['de', 'in den letzten ', ['in den letzten 2 Tagen', 'in den letzten 2 Wochen']], ['de', 'in den letzten 7 ', ['in den letzten 7 Tagen']],
   ['de', 'seit dem ', ['seit dem 1. Juni']], ['de', 'vom 1.6. ', ['vom 1.6.', 'vom 1.6. bis Freitag']], ['de', '1.6.-', ['1.6.-Freitag']],
   ['es', 'entre el lunes ', ['entre el lunes y viernes']], ['es', 'primera q', ['primera quincena de mayo']],
-  ['fr', 'entre le ', ['entre le vendredi et samedi', 'entre le lundi et le vendredi']], ['fr', 'dans les 7 ', ['dans les 7', 'dans les 7 prochains jours']],
+  ['fr', 'entre le ', ['entre le lundi et le vendredi', 'entre le vendredi et le dimanche']], ['fr', 'dans les 7 ', ['dans les 7', 'dans les 7 prochains jours']],
   ['fr', 'du 1er juin ', ['du 1er juin', 'du 1er juin au vendredi']], ['fr', 'première q', ['première quinzaine de mai']],
   ['it', 'negli ultimi 7 ', ['negli ultimi 7 giorni']], ['nl', 'laatste 7 ', ['laatste 7 dagen']], ['tr', 'önümüzdeki 2 ', ['önümüzdeki 2 gün']],
   ['en', 'may 1 - ', ['may 1 - today', 'may 1 - tomorrow', 'may 1 - Friday']], ['en', 'last 24 ho', ['last 24 hours']],
@@ -73,6 +93,12 @@ const RANGES: typeof DATES = [
   ['de', 'Juni bis ', ['Juni bis Juli', 'Juni bis August']], ['de', 'seit ', ['seit Freitag', 'seit 3 Tagen']],
   ['fr', 'depuis la ', ['depuis la semaine dernière']], ['fr', "jusqu'à ", ["jusqu'à vendredi", "jusqu'à samedi", "jusqu'à demain"]],
   ['es', 'desde el ', ['desde el viernes']], ['es', 'junio a ', ['junio a julio']], ['pt', 'até p', ['até a próxima semana', 'até o próximo mês']],
+  ['en', 'june 3 for ', ['june 3 for 2 days', 'june 3 for 2 weeks']], ['en', 'june 3 fo', ['june 3 for 2 days']], ['en', 'june 3 for 2 ', ['june 3 for 2 days', 'june 3 for 2 weeks']],
+  ['en', 'tomorrow 3pm for ', ['tomorrow 3pm for 1 hour', 'tomorrow 3pm for 2 hours']], ['fr', '3 juin pendant ', ['3 juin pendant 2 jours']],
+  ['en', 'june 3 - ', ['june 3 - June 7', 'june 3 - June 10']], ['en-GB', '20/5 - ', ['20/5 - 24 May']], ['en-GB', '3 june - ', ['3 june - 7 June']], ['pt', '3 de junho a ', ['3 de junho a 7 de junho']], ['en', 'jan - ', ['jan - February', 'jan - March']],
+  ['en', 'last 1', ['last 14 days', 'last 12 months']], ['en', 'last 9', ['last 9 days', 'last 90 days']], ['en', 'quarter to d', ['quarter to date']],
+  ['fr', "jusqu'à la fin du ", ["jusqu'à la fin du mois"]], ['fr', 'première quinzaine d', ['première quinzaine de mai', "première quinzaine d'août"]],
+  ['es', 'hasta fin de ', ['hasta fin de mes', 'hasta fin de año']], ['pt', 'até o fim do ', ['até o fim do mês']], ['nl', 'tot eind van ', ['tot eind van de maand']],
   ['it', 'fino al ', ['fino al prossimo mese']], ['tr', 'salıdan c', ['salıdan cumaya']], ['nl', 'vandaag tot ', ['vandaag tot morgen']],
 ];
 
@@ -100,6 +126,12 @@ describe('completions', () => {
   ])('leave out what nobody would write in %s: "%s"', (locale, input, wrong) => {
     const dates = engine({ locale });
     for (const text of texts([...dates.suggest(input), ...dates.suggestRange(input)])) expect(text).not.toMatch(wrong);
+  });
+
+  it('put numbers next to nothing that they do not count', () => {
+    const dates = engine();
+    for (const text of texts([...dates.suggest('half past five'), ...dates.suggestRange('june 3 - 5')])) expect(text).not.toMatch(/weeks|5 May$/);
+    for (const text of texts([...dates.suggest('+2w'), ...dates.suggestRange('from mon')])) expect(text).not.toMatch(/workday|from on /);
   });
 
   it('are the same with a default time', () => {

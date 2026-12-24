@@ -57,6 +57,8 @@ export interface LocaleWords {
   start?: string[];
   /** "mid", as in "mid June". */
   middle?: string[];
+  /** Between a start and a length: "Friday for 3 days". */
+  lasting?: string[];
   /** "end", as in "end of next month". */
   end?: string[];
   /** "half", as in "first half of June". */
@@ -299,7 +301,7 @@ export function defineLocale(definition: LocaleDefinition): Locale {
 const WORDS = Object.keys({
   now: 0, today: 0, tomorrow: 0, yesterday: 0, dayAfterTomorrow: 0, dayBeforeYesterday: 0, next: 0, coming: 0, afterNext: 0,
   beforeLast: 0, last: 0, past: 0, ahead: 0, this: 0, ago: 0, in: 0, later: 0, within: 0, by: 0, before: 0, after: 0, starting: 0,
-  start: 0, middle: 0, end: 0, half: 0, halfMonth: 0, halfYear: 0, to: 0, from: 0, and: 0, since: 0, until: 0, am: 0, pm: 0,
+  lasting: 0, start: 0, middle: 0, end: 0, half: 0, halfMonth: 0, halfYear: 0, to: 0, from: 0, and: 0, since: 0, until: 0, am: 0, pm: 0,
   hourMark: 0, hours: 0, minutesPast: 0, minutesTo: 0, nthWorkday: 0, quarterMark: 0, at: 0, on: 0, filler: 0,
 } satisfies Record<keyof LocaleWords, 0>);
 const UNITS = Object.keys({
@@ -309,6 +311,12 @@ const DAY_PARTS = Object.keys({
   morning: 0, noon: 0, afternoon: 0, evening: 0, night: 0, midnight: 0, endOfDay: 0,
 } satisfies Record<DayPart, 0>);
 
+const KEYS = Object.keys({
+  tag: 0, order: 0, hour12: 0, bareHours: 0, weekStart: 0, months: 0, weekdays: 0, units: 0, words: 0, dayParts: 0, minutes: 0,
+  numbers: 0, ordinals: 0, ordinalSuffixes: 0, ordinalDot: 0, shortcuts: 0, phrases: 0, rangePhrases: 0, continuations: 0,
+  messages: 0, regions: 0,
+} satisfies Record<keyof Locale, 0>);
+
 /** A mistake in a list of words is hard to notice otherwise, since nothing but these words stops working. */
 function checkLocale(definition: LocaleDefinition): void {
   const { months, weekdays, phrases = [], rangePhrases = [], continuations = {} } = definition;
@@ -317,6 +325,12 @@ function checkLocale(definition: LocaleDefinition): void {
       throw new TypeError(`${name}: expected a list of texts.`);
     }
   };
+  for (const key of Object.keys(definition)) {
+    if (!KEYS.includes(key)) throw new TypeError(`${key}: this is not one of ${KEYS.join(', ')}.`);
+  }
+  for (const [phrase, minutes] of Object.entries(definition.minutes ?? {})) {
+    if (!Number.isFinite(minutes)) throw new TypeError(`minutes.${phrase}: expected a number.`);
+  }
   for (const [name, known] of [['words', WORDS], ['units', UNITS], ['dayParts', DAY_PARTS]] as const) {
     for (const [key, list] of Object.entries(definition[name] ?? {})) {
       if (!known.includes(key)) throw new TypeError(`${name}: "${key}" is not one of ${known.join(', ')}.`);

@@ -9,15 +9,17 @@ export const styles = /* css */ `
     --_border: var(--date-shortcut-border, color-mix(in srgb, var(--_text) 45%, var(--_background)));
     --_error: var(--date-shortcut-error, #c5221f);
     --_radius: var(--date-shortcut-radius, 6px);
-    display: inline-flex;
-    flex-direction: column;
-    inline-size: 20em;
+    /* As wide as .width where nothing else is said, but able to shrink, also in a fieldset or a grid. */
+    display: inline-grid;
+    grid-template-columns: minmax(0, auto);
+    align-content: start;
     max-inline-size: 100%;
     color: var(--_text);
     font: inherit;
   }
-  :host([mode=range]), :host([mode^=datetime]) { inline-size: 25em; }
-  :host([mode=datetime-range]) { inline-size: 31em; }
+  .width { inline-size: 20em; max-inline-size: 100%; }
+  :host([mode=range]) .width, :host([mode^=datetime]) .width { inline-size: 25em; }
+  :host([mode=datetime-range]) .width { inline-size: 31em; }
   :host([hidden]) { display: none; }
   @supports (color: light-dark(red, red)) {
     :host {

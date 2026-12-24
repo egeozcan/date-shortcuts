@@ -88,7 +88,7 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `eom`, `end of month` | 2024-05-31 |
 | `15th of next month` | 2024-06-15 |
 | `first monday of june` | 2024-06-03 |
-| `last friday of the month` | 2024-05-31 |
+| `last friday of the month`, `last friday before june 1` | 2024-05-31 |
 | `second to last friday of may` | 2024-05-24 |
 | `mid june` | 2024-06-15 |
 | `q3`, `2024 q3`, `3q24` | 2024-07-01 |
@@ -155,12 +155,14 @@ A sign counts until the next one, so `-1y 2m` goes back a year and two months. A
 | `first half of june` | 2024-06-01/2024-06-15 |
 | `h2`, `second half of the year` | 2024-07-01/2024-12-31 |
 | `within 2 weeks` | 2024-05-15/2024-05-29 |
+| `june 3 for 2 weeks` | 2024-06-03/2024-06-16 |
 | `the week before june 5` | 2024-05-29/2024-06-04 |
 | `this and next week` | 2024-05-12/2024-05-25 |
 | `sat and sun` | 2024-05-18/2024-05-19 |
 | `2 weeks starting monday` | 2024-05-20/2024-06-02 |
 | `rest of the month` | 2024-05-15/2024-05-31 |
 | `now until 5pm` | 2024-05-15T10:00/2024-05-15T17:00 |
+| `tomorrow 3pm for 1 hour` | 2024-05-16T15:00/2024-05-16T16:00 |
 | `9am - 5pm`, `9 to 5` | 2024-05-15T09:00/2024-05-15T17:00 |
 | `tomorrow from 9 to 5`, `9 - 5pm tomorrow` | 2024-05-16T09:00/2024-05-16T17:00 |
 | `9-5 friday`, `friday 9-5` | 2024-05-17T09:00/2024-05-17T17:00 |
@@ -191,6 +193,7 @@ Some phrases have no single right meaning. These are the choices made here:
 - **A night belongs to the day it begins on**: `tonight at 1` and `friday night at 1am` are early the next morning, `10pm - 2am friday` ends on Saturday, and `tonight at midnight` is the end of today. `tomorrow 2 at night` is early tomorrow.
 - **`9-5` is a range for `parseRange`** where dates have slashes or dots. Where they have dashes, as in Dutch, it is May 9.
 - **`9 to 5` is a working day**, from 9:00 to 17:00, also where people count to 24. `9 to 17` are days of the month unless there is an hour or a day next to them.
+- **`mon - fri 9 to 5`** is an error, because those are five ranges and not one. `3 to 7 june at noon` begins with the 3rd and ends at noon on the 7th.
 - **`within 2 weeks`** is everything until then for `parseRange`, and the last day of it for `parse`.
 - **The first half of a month** ends on the 15th, and `mid june` is that day too. `middle of the week` is Wednesday, or whatever is in the middle of the workdays.
 - **Amounts in a range** count from its start: `jun 1 .. +2w`. If the start is an amount too, both count from today: `-7d .. +7d`.
@@ -218,15 +221,15 @@ It takes a few milliseconds on a desktop computer, so there is no need to delay 
 
 ## The input element
 
-`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 75 kB minified and gzipped.
+`import 'date-shortcut-parser/element'` registers `<date-shortcut-input>`. It is a form control like the built-in ones: it has a `name` and a `value`, works with `<label>`, `<fieldset disabled>`, reset and validation, and submits with Enter. In TypeScript its type is `DateShortcutInputElement`, and `DateShortcutInputProps` is what can be set on it. It brings all eight languages, about 80 kB minified and gzipped.
 
 | Attribute | |
 | :--- | :--- |
-| `mode` | `date` (default), `datetime`, `range` for ranges of days, or `datetime-range` for ranges with or without hours. |
+| `mode` | `date` (default), `datetime` (a day without a time gets `default-time`, or 00:00), `range` for ranges of days, or `datetime-range` for ranges with or without hours. |
 | `value` | The initial value: an ISO date or any shortcut, such as `today`. A shortcut is resolved once and keeps its date from then on. |
 | `locale` | Default: the closest `lang` attribute, followed when it changes, or English if that language is not available. |
 | `time-zone`, `prefer`, `min`, `max`, `default-time` | See [options](#options). |
-| `name`, `required`, `disabled`, `readonly`, `placeholder`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. |
+| `name`, `required`, `disabled`, `readonly`, `placeholder`, `title`, `aria-label`, `aria-labelledby`, `aria-describedby` | As usual. Without a label, the `title` names the field. |
 
 Shortcuts in `value`, `min`, `max` and your own `shortcuts` may be in English on any page, whatever its language: `min="today"` works in a German field as well. What people type is only read in the language of the field.
 
@@ -237,7 +240,7 @@ Attributes have a property of the same name, such as `timeZone` for `time-zone` 
 | `value` | `2024-05-17`, `2024-05-17T17:00`, `2024-05-13/2024-05-17` or an empty string. Can be set to any shortcut; one that cannot be read leaves the field empty, with a warning in the console. Without a time in `mode`, only the day of a value is used. A value with a `Z` or an offset is converted to the time zone of the field. While something is typed, it stays what it was. Setting it to the same value again does nothing, so that a framework can do so whenever it renders. |
 | `clear()` | Empties the field, including a text that is not a date, for which `value` is empty already. |
 | `result` | The complete [result](#results) or `null`. |
-| `valueAsDate` | The date, or the start of the range, as a `Date`. Read-only. |
+| `valueAsDate` | The date, or the start of the range, as a `Date`. Read-only. A day begins at midnight in the time zone of the field, unlike in `<input type=date>`, where that is midnight in UTC. To store or send a day, use `value`: `toISOString()` can name the day before. |
 | `options` | Options without an attribute: `{ shortcuts, holidays, weekend, … }`. Setting equal ones again does nothing. Functions are equal if they are the same, so keep them outside of what renders again and again. |
 | `suggestion` | The highlighted suggestion or `null`. |
 | `dates` | The engine behind the field. |
@@ -256,6 +259,8 @@ The field never takes a date that nobody asked for. While you type, a suggestion
 A date in the field can be edited in place. Changing the 24 in `Fri, May 24, 2024` to 25 is enough; the field corrects the weekday, which it wrote itself.
 
 Style it with the custom properties `--date-shortcut-accent`, `-accent-text`, `-background`, `-text`, `-muted`, `-border`, `-error` and `-radius`, and with `::part()`: `field`, `input`, `ghost`, `hint`, `list`, `option`, `option-text`, `option-typed`, `option-label`, `option-hint`, `message`. By default it follows the font and the color scheme of the page.
+
+The field is 20em wide, 25em for ranges and for dates with a time, and 31em in the mode `datetime-range`. It shrinks where there is less room. With `display: block`, and in a grid or a column of a flexbox, it is as wide as its container. A `width` works as for any other element.
 
 It also works on right-to-left pages. The element needs a browser from 2023 or later. Importing it on a server is safe and does nothing. To register it under another name, import `defineDateShortcutInput` and call it with that name.
 
@@ -331,7 +336,7 @@ vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === 'date-sho
 | `snap` | Where a dot at the end moves a day off: `nearest` (default), `next`, `previous`. |
 | `dayParts` | Times for `morning` (09:00), `noon`, `afternoon` (15:00), `evening` (18:00), `night` (20:00), `midnight` and `endOfDay` (23:59). |
 
-Mistakes in the options throw a `RangeError` or `TypeError` right away.
+Mistakes in the options throw a `RangeError` or `TypeError` right away, and so does an option that does not exist.
 
 ### Methods
 
@@ -376,7 +381,7 @@ Messages of errors are in English and meant for developers; `dates.locale.messag
 
 Built in are `en`, `de`, `es`, `fr`, `it`, `nl`, `pt` and `tr`. Add a region to get its conventions: `en` is American, `en-GB` puts the day first, counts to 24 and starts the week on Monday.
 
-`createDateShortcuts` contains all languages, about 65 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 50 kB for one:
+`createDateShortcuts` contains all languages, about 70 kB minified and gzipped. With `createFactory` only those you name end up in your bundle, about 50 kB for one:
 
 ```ts
 import { createFactory } from 'date-shortcut-parser/core';
@@ -402,7 +407,7 @@ const sv = defineLocale({
 createDateShortcuts({ locale: sv }).parse('om 3 dagar');
 ```
 
-There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. `{dag|dagar}` picks the singular or the plural; a language with more forms lists them in the order in which counting reaches them, as in the Polish `{tydzień|tygodnie|tygodni}` for 1, 2 and 5. Where a word decides about the form of the next one, `continuations` lists what can follow it, as in German: `{ vor: ['{n} Tagen', 'einer Woche'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. A word in a list that does not exist throws a `TypeError`. A phrase that cannot be read with your words is never offered, so if one is missing from the suggestions, pass it to `parse` to see why. To add words to a built-in language, spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
+There is no grammar to write: word order is left open. Words that `Intl` puts into a date, such as the Swedish `kl.` before a time, are known already. In a few languages, such as Japanese, dates as `Intl` writes them cannot be read back; there, `format` writes `2024-05-17` instead. `phrases` is what completion offers, best first, and `rangePhrases` the same for ranges: `från {weekday} till {until}`, where `{until}` is a day that such a range is likely to end on. `{dag|dagar}` picks the singular or the plural; a language with more forms lists them in the order in which counting reaches them, as in the Polish `{tydzień|tygodnie|tygodni}` for 1, 2 and 5. Where a word decides about the form of the next one, `continuations` lists what can follow it, as in German: `{ vor: ['{n} Tagen', 'einer Woche'] }`. The type `Locale` documents every field, and `src/locales` has complete examples. A list or a field that does not exist throws a `TypeError`. A phrase that cannot be read with your words is never offered, so if one is missing from the suggestions, pass it to `parse` to see why. To add words to a built-in language, spread it and its lists: `{ ...en, words: { ...en.words, tomorrow: [...en.words.tomorrow!, 'tomoz'] } }`.
 
 ## Coming from version 1
 

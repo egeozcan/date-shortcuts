@@ -245,13 +245,15 @@ function readDigits(rest: string, vocabulary: Vocabulary): { length: number; rea
   const digits = /^\d+/.exec(rest)![0];
   const after = rest.slice(digits.length);
   if (digits.length <= 2) {
-    const suffix = vocabulary.ordinalSuffixes.find((s) => after.startsWith(s) && !isLetter(after[s.length]));
+    // The Spanish "1.º" has a dot.
+    const dot = /^\.\p{L}/u.test(after) ? 1 : 0;
+    const suffix = vocabulary.ordinalSuffixes.find((s) => after.startsWith(s, dot) && !isLetter(after[dot + s.length]));
     const ordinal: Meaning = { type: 'ordinal', value: Number(digits) };
     // "2d" is two days in Portuguese and "2e" an ordinal in French: units win over ordinal endings, except in the
     // Italian "la 2a domenica".
-    const isCounted = () => vocabulary.phrases.get(/^ ?(\p{L}+)/u.exec(after.slice(suffix!.length))?.[1] ?? '')?.[0]?.type === 'weekday';
+    const isCounted = () => vocabulary.phrases.get(/^ ?(\p{L}+)/u.exec(after.slice(dot + suffix!.length))?.[1] ?? '')?.[0]?.type === 'weekday';
     if (suffix !== undefined && (!isUnit(suffix, vocabulary) || isCounted())) {
-      return { length: digits.length + suffix.length, readings: [[ordinal]] };
+      return { length: digits.length + dot + suffix.length, readings: [[ordinal]] };
     }
     if (vocabulary.ordinalDot && CLOSING_DOT.test(after)) {
       return { length: digits.length + 1, readings: [[ordinal]] };
@@ -371,7 +373,7 @@ export function lex(input: string, options: LexOptions, depth = 0): Lexeme[] {
     } else if (SNAP.test(rest)) {
       push(1, [[{ type: 'snap' }]]);
     } else if (char === '.' || COMMAS.includes(char)) {
-      push(1, [[{ type: 'filler' }]]);
+      push(1, [[{ type: 'filler', mark: true }]]);
     } else {
       const word = /^\p{L}+/u.exec(rest)?.[0] ?? char;
       throw unknown(map[position]!, map[position + word.length]!);
@@ -485,7 +487,9 @@ function joins(before: Lexeme | undefined, after: Lexeme | undefined): boolean {
     meaning.type === 'quarterMark' || (meaning.type === 'unit' && (meaning.unit === 'week' || meaning.unit === 'quarter'));
   return (
     (is(before, isNumber) && is(after, isMonth)) || (is(before, isMonth) && is(after, isNumber)) ||
-    (is(before, isYear) && is(after, isMark)) || (is(before, isShort) && is(after, isYear))
+    (is(before, isYear) && is(after, isMark)) || (is(before, isShort) && is(after, isYear)) ||
+    // "month-end".
+    (is(before, (meaning) => meaning.type === 'unit') && is(after, (meaning) => meaning.type === 'edge'))
   );
 }
 
