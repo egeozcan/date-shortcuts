@@ -124,6 +124,7 @@ export class Suggester {
   /** What can follow certain words, by those words, the longest first. */
   private readonly continuations: [head: string, phrases: Phrase[]][];
   private readonly forms = new Map<string, Forms>();
+  private readonly rendered = new Map<Phrase, string>();
   /** What follows small words within the phrases: "month" and "week" after "of the". */
   private readonly periods = new Map<string, Set<string>>();
 
@@ -878,8 +879,12 @@ export class Suggester {
     return null;
   }
 
-  private render({ template, weekday, month, last }: Phrase, amount: Amount): string | null {
-    let text = template;
+  private render(phrase: Phrase, amount: Amount): string | null {
+    // Most phrases have no number and are the same every time.
+    let text = this.rendered.get(phrase);
+    if (text !== undefined) return text;
+    const { template, weekday, month, last } = phrase;
+    text = template;
     if (weekday !== undefined) text = text.replace(/\{weekday[^}]*\}/, this.weekdays[weekday]!);
     if (last !== undefined) text = text.replace('{until}', this.weekdays[last]!);
     if (month !== undefined) text = text.replace('{month}', (text.includes('{d}') ? this.monthsOfDays : this.months)[month - 1]!);
@@ -893,6 +898,7 @@ export class Suggester {
       const one = this.plural.select(value) === 'one';
       text = text.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, one ? '$1' : '$2').replace('{n}', written);
     }
+    if (!/\{[dn]\}/.test(template)) this.rendered.set(phrase, text);
     return text;
   }
 

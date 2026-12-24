@@ -24,6 +24,8 @@ export function foldWithMap(input: string): Folded {
     // Most text is ASCII, and all that happens to it is lower case; the rest is slow by comparison.
     if (char > ' ' && char < '\x7f' && char !== '`') {
       folded = char.toLowerCase();
+    } else if (char === ' ') {
+      folded = text.endsWith(' ') ? '' : ' ';
     } else if (/\p{Cf}/u.test(char)) {
       // Marks for the direction of text and the like, which come along when something is copied.
       folded = '';

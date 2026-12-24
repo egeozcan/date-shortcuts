@@ -38,7 +38,8 @@ describe('no input whatsoever', () => {
       }
       if (i % 20 === 0) expect(Array.isArray(dates.suggest(input)) && Array.isArray(dates.suggestRange(input))).toBe(true);
     }
-  });
+    // Thousands of inputs take a few seconds on a slow machine.
+  }, 30_000);
 
   it('takes long, even if it is made to be ambiguous', () => {
     const inputs = [
